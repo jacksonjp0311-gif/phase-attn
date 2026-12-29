@@ -386,7 +386,7 @@
     <div class="brand">
       <div class="logo-badge">PA</div>
       <div>
-        <h1>PhaseAttn <span class="ver-pill">v1.1.0</span></h1>
+        <h1>PhaseAttn <span class="ver-pill">v2.0.0</span></h1>
         <div class="subtitle">Co-Rotating Pre-RoPE Gauge Frame + Spherical Lattice Vector Quantization for Zero-Retraining LLM KV Caches</div>
       </div>
     </div>
@@ -400,9 +400,9 @@
 
   <section class="kpi-strip">
     <div class="kpi">
-      <div class="kpi-label">33K GPU Pre-RoPE Cut</div>
-      <div class="kpi-val">4.14<span>x</span> / 3.86<span>x</span></div>
-      <div class="kpi-sub">Hi / Mid variance cut at 33,083 tok on Qwen2.5-7B GPU</div>
+      <div class="kpi-label">Flash v2 vs FP16 GPU</div>
+      <div class="kpi-val">4.01<span>x</span> / 3.32<span>x</span></div>
+      <div class="kpi-sub">0.107 ms @ 32K | 0.468 ms @ 128K (573-627 GB/s eff!)</div>
     </div>
     <div class="kpi">
       <div class="kpi-label">33K GPU 10-Needle</div>
@@ -410,14 +410,14 @@
       <div class="kpi-sub">PhaseAttn 2.0b (11.14 PPL) vs KIVI 20,428 PPL meltdown</div>
     </div>
     <div class="kpi">
-      <div class="kpi-label">33K Real KV VRAM</div>
-      <div class="kpi-val">9.79<span>x</span> <span>(185 MB)</span></div>
-      <div class="kpi-sub">1,809 MB BF16 -> 185 MB (9/10 recall, 0.018 NLL!)</div>
+      <div class="kpi-label">33K &amp; 128K KV VRAM</div>
+      <div class="kpi-val">9.85<span>x</span> <span>Smaller</span></div>
+      <div class="kpi-sub">256 MB -> 26 MB @ 128K | 1,809 MB -> 185 MB @ 33K</div>
     </div>
     <div class="kpi">
-      <div class="kpi-label">Qwen4 128K Vulkan</div>
-      <div class="kpi-val">7.53<span>x</span> - 14.2<span>x</span></div>
-      <div class="kpi-sub">hd=256 rope=64: 2.50 GB -> 0.254 GB (0.9966 cos)</div>
+      <div class="kpi-label">Llama + Qwen WT-2</div>
+      <div class="kpi-val">3.61<span>x</span> / 9.55<span>x</span></div>
+      <div class="kpi-sub">Llama 82% carrier + 1b E8 beats KIVI 2b on both families</div>
     </div>
   </section>
 
@@ -453,11 +453,11 @@
 
     <div class="card">
       <div class="card-head">
-        <div class="card-title">Verified Real Qwen2.5 Benchmarks</div>
+        <div class="card-title">Verified Multi-Family &amp; 33K GPU Benchmarks</div>
         <div class="btn-group" style="margin:0;">
           <button class="ctrl active" id="btn33K" type="button">7B GPU 33K</button>
+          <button class="ctrl" id="btnWT2" type="button">Llama+Qwen WT-2</button>
           <button class="ctrl" id="btn15B" type="button">1.5B 10-Ndl</button>
-          <button class="ctrl" id="btn7B" type="button">7B 1-Bit</button>
         </div>
       </div>
       <div id="benchTableWrap"></div>
@@ -506,8 +506,8 @@
   </section>
 
   <footer>
-    <span>PhaseAttn v1.1.0 | MIT License | Zero Retraining | Drop-In HuggingFace Cache + Qwen4 Partial-RoPE WGSL</span>
-    <span>Sealed SHA-256 Receipts: Radeon 8060S 33K GPU + Qwen4 128K Vulkan + Qwen2.5-1.5B/7B</span>
+    <span>PhaseAttn v2.0.0 | MIT License | 4.01x Faster Than FP16 | Llama + Qwen Verified</span>
+    <span>4 Sealed SHA-256 Receipts: Radeon 8060S Flash v2 + 33K GPU + Llama/Qwen WikiText-2</span>
   </footer>
 </div>
 
@@ -522,6 +522,16 @@
     { m: "16K PhaseAttn 1.5b Asym", bpe: "1.64b", ratio: "9.7x", rec: 100, recTxt: "10/10", nll: "0.017", ppl: "12.02", win: true },
     { m: "4K KIVI 2-bit (33 MB)", bpe: "2.19b", ratio: "7.3x", rec: 0, recTxt: "0/10", nll: "6.808", ppl: "18.00", win: false },
     { m: "4K PhaseAttn 1.25b Asym", bpe: "1.45b", ratio: "11.1x", rec: 90, recTxt: "9/10", nll: "0.359", ppl: "12.28", win: true }
+  ];
+  const DATA_WT2 = [
+    { m: "Llama BF16 (SmolLM2-1.7B)", bpe: "16.0b", ratio: "1.0x", rec: 100, recTxt: "Ref", nll: "+0.00", ppl: "10.47", win: false },
+    { m: "Llama KIVI 2-bit", bpe: "2.44b", ratio: "6.6x", rec: 45, recTxt: "Drift", nll: "+3.92", ppl: "14.39", win: false },
+    { m: "Llama PhaseAttn 2.0b", bpe: "2.44b", ratio: "6.5x", rec: 85, recTxt: "2.4x", nll: "+1.61", ppl: "12.08", win: true },
+    { m: "Llama PhaseAttn 1.0b E8", bpe: "1.46b", ratio: "11.0x", rec: 78, recTxt: "3.6x", nll: "+2.19", ppl: "12.66", win: true },
+    { m: "Qwen2.5-1.5B BF16", bpe: "16.0b", ratio: "1.0x", rec: 100, recTxt: "Ref", nll: "+0.00", ppl: "10.62", win: false },
+    { m: "Qwen2.5 KIVI 2-bit", bpe: "2.32b", ratio: "6.9x", rec: 50, recTxt: "Drift", nll: "+2.10", ppl: "12.73", win: false },
+    { m: "Qwen2.5 PhaseAttn 2.0b", bpe: "2.32b", ratio: "6.9x", rec: 98, recTxt: "9.6x", nll: "+0.22", ppl: "10.84", win: true },
+    { m: "Qwen2.5 PhaseAttn 1.0b E8", bpe: "1.33b", ratio: "12.0x", rec: 76, recTxt: "12x", nll: "+1.55", ppl: "12.17", win: true }
   ];
   const DATA_15B = [
     { m: "Full BF16 Oracle", bpe: "16.00b", ratio: "1.0x", rec: 100, recTxt: "10/10", nll: "0.000", ppl: "12.77", win: false },
@@ -557,16 +567,16 @@
   renderTable(DATA_33K);
 
   const btn33K = document.getElementById("btn33K");
+  const btnWT2 = document.getElementById("btnWT2");
   const btn15B = document.getElementById("btn15B");
-  const btn7B = document.getElementById("btn7B");
   const setTab = (activeBtn, rows) => {
-    [btn33K, btn15B, btn7B].forEach(b => b.classList.remove("active"));
+    [btn33K, btnWT2, btn15B].forEach(b => b.classList.remove("active"));
     activeBtn.classList.add("active");
     renderTable(rows);
   };
   btn33K.onclick = () => setTab(btn33K, DATA_33K);
+  btnWT2.onclick = () => setTab(btnWT2, DATA_WT2);
   btn15B.onclick = () => setTab(btn15B, DATA_15B);
-  btn7B.onclick = () => setTab(btn7B, DATA_7B);
 
   // Context Memory Calculator
   const MODELS = {

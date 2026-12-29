@@ -115,7 +115,29 @@ Measured directly on **AMD Radeon 8060S GPU (ROCm 7.13)** across 4,350 to 33,083
 | 33,083 tok | **`PhaseAttn` `phase-2bit`** | **241.3 MB** | **7.50x (2.13b)** | **10/10 (100%)** | **0.497** | **11.14** |
 | 33,083 tok | **`PhaseAttn` `phase-1.5bit-asym`** | **184.8 MB** | **9.79x (1.63b)** | **9/10 (90%)** | **0.018** | **12.27** |
 
-### 3.4 Bare-Metal AMD Radeon 8060S Vulkan/WebGPU Compute Kernel (`Qwen2.5 hd=128` & `Qwen4 Partial-RoPE hd=256`)
+### 3.4 `PhaseAttn-Flash` v2.0 Bare-Metal Speedup Over Full FP16 (AMD Radeon 8060S Vulkan)
+
+Combining **Identity A (Exact Deferred Value Unmixing, `< 1e-5` error)** and **Identity B (Split RoPE/NoPE Query-LUT Scoring, `< 1e-4` error)** in `shaders/wgsl/phase_attn_v2_flash.wgsl` keeps 128K-token KV caches inside the Radeon 8060S 32 MB Infinity Cache (`26 MB` vs `256 MB` FP16) and physically outperforms Full FP16 Split-K FlashDecoding by **3.32x to 4.01x in raw wall-clock latency**:
+
+| Full Fused Attention (`hd=256, rope=64, 2 KV`) | FP16 VRAM | PhaseAttn v2 VRAM (Cut) | FP16 ms (Achieved BW) | PhaseAttn v2 ms (Eff BW) | Wall Speedup |
+|---|---:|---:|---:|---:|---:|
+| 32,768 tokens (32K) | 64.0 MB | 6.5 MB (9.85x) | 0.430 ms (156.2 GB/s) | **0.107 ms (627.1 GB/s)** | **4.01x FASTER** |
+| 131,072 tokens (128K) | 256.0 MB | 26.0 MB (9.85x) | 1.555 ms (172.7 GB/s) | **0.468 ms (573.0 GB/s)** | **3.32x FASTER** |
+
+### 3.5 Cross-Family Universality on Standard Public `WikiText-2` (`Llama` + `Qwen`)
+
+Evaluated on `Salesforce/wikitext` (`wikitext-2-raw-v1` test split, `1,536` prefill -> `512` continuation tokens). Independent `LlamaForCausalLM` (`HuggingFaceTB/SmolLM2-1.7B-Instruct`, `hd=64, rope_theta=130,000`) exhibits **3.61x Hi-Freq / 2.57x Mid-Freq variance cuts** and **70.8%-81.7% static carrier energy**:
+
+| Model Family | Method | Phys BPE (Cut) | WikiText-2 PPL | Delta vs BF16 |
+|---|---|---:|---:|---:|
+| Llama (`SmolLM2-1.7B`) | BF16 Oracle | 16.00 (1.00x) | 10.468 | +0.000 |
+| Llama (`SmolLM2-1.7B`) | KIVI 2-bit / 1-bit | 2.44 / 1.45 | 14.391 / 18.339 | +3.923 / +7.871 |
+| Llama (`SmolLM2-1.7B`) | **`PhaseAttn` 2.0b / 1.0b E8** | **2.44 / 1.46** | **12.075 / 12.657** | **+1.607 / +2.189** |
+| Qwen (`Qwen2.5-1.5B`) | BF16 Oracle | 16.00 (1.00x) | 10.623 | +0.000 |
+| Qwen (`Qwen2.5-1.5B`) | KIVI 2-bit / 1-bit | 2.32 / 1.33 | 12.725 / 13.267 | +2.102 / +2.644 |
+| Qwen (`Qwen2.5-1.5B`) | **`PhaseAttn` 2.0b / 1.5b / 1.0b E8** | **2.32 / 1.83 / 1.33** | **10.843 / 11.039 / 12.169** | **+0.220 / +0.416 / +1.545** |
+
+### 3.6 Standalone Bare-Metal AMD Radeon 8060S Vulkan Key-Score Kernel (`Qwen2.5 hd=128` & `Qwen4 hd=256`)
 
 | Workload | FP16 VRAM | VQ4D-256 VRAM (Cut) | E8-256 VRAM (Cut) | Pack VQ4D | Score VQ4D | Score E8 | Logit Cos Sim |
 |---|---:|---:|---:|---:|---:|---:|---:|

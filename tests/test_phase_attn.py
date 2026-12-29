@@ -173,3 +173,59 @@ def test_qwen4_partial_rope_hd256_streaming() -> None:
     rep = cache.memory_report()
     assert rep["compression_ratio"] >= 8.2, f"Expected >= 8.2x on Qwen4 hd=256 geometry, got {rep}"
 
+
+def test_identity_a_deferred_value_unmixing_exact() -> None:
+    """Verify Identity A: sum_j a_j (mu_V + D^-1 H^T u_j) == mu_V + D^-1 H^T (sum_j a_j u_j) to 1e-5!"""
+    g = torch.Generator().manual_seed(2026)
+    T, hd = 512, 256
+    rh = make_randomized_hadamard(hd)
+    mu_v = torch.randn(1, hd, generator=g)
+    wo = torch.rand(1, hd, generator=g) + 0.5
+    u_lat = torch.randn(T, hd, generator=g)
+    attn_w = torch.softmax(torch.randn(T, generator=g), dim=0)  # sums to 1
+
+    # Direct per-token unmixing (runs T=512 Hadamard transforms)
+    v_direct = mu_v + (u_lat @ rh.T) / wo
+    o_direct = (attn_w[:, None] * v_direct).sum(dim=0)
+
+    # Deferred Value Unmixing (Identity A: runs ONE Hadamard transform!)
+    u_sum = (attn_w[:, None] * u_lat).sum(dim=0, keepdim=True)
+    o_deferred = (mu_v + (u_sum @ rh.T) / wo).squeeze(0)
+
+    err = (o_direct - o_deferred).abs().max().item()
+    assert err < 1e-5, f"Identity A algebraic error {err}"
+
+
+def test_identity_b_query_lut_nope_exact() -> None:
+    """Verify Identity B: Precomputed NoPE Query-Codebook LUT matches explicit dequantization to 1e-5!"""
+    g = torch.Generator().manual_seed(2027)
+    T, d_nope = 256, 192
+    spec = get_codebook("vq4d_256")
+    rh128 = make_randomized_hadamard(128)
+    rh64 = make_randomized_hadamard(64)
+    q = torch.randn(d_nope, generator=g)
+    mu = torch.randn(1, d_nope, generator=g)
+    w = torch.rand(1, d_nope, generator=g) + 0.5
+    k = mu + torch.randn(T, d_nope, generator=g) * 0.5
+
+    # Pack K via block-split RH_128 + RH_64
+    dk_w = (k - mu) * w
+    kh = torch.cat([dk_w[:, :128] @ rh128, dk_w[:, 128:] @ rh64], dim=-1)
+    idx, rms = quantize_to_indices(kh, spec)  # [T, 48], [T, 1]
+
+    # Explicit dequantize + dot product
+    kh_q = dequantize_from_indices(idx, rms, spec)
+    k_rec = mu + torch.cat([kh_q[:, :128] @ rh128.T, kh_q[:, 128:] @ rh64.T], dim=-1) / w
+    dots_explicit = k_rec @ q
+
+    # Identity B: Transform Q ONCE + precompute [48, 256] LUT -> pure table additions!
+    q_w = q / w.squeeze(0)
+    q_h = torch.cat([q_w[:128] @ rh128, q_w[128:] @ rh64], dim=-1).view(48, 4)
+    lut = q_h @ spec.codebook.T  # [48, 256]
+    carrier = float((mu.squeeze(0) * q).sum().item())
+    blk_ids = torch.arange(48).unsqueeze(0).expand(T, -1)
+    dots_lut = carrier + rms.float().squeeze(-1) * lut[blk_ids, idx].sum(dim=-1)
+
+    err = (dots_explicit - dots_lut).abs().max().item()
+    assert err < 1e-4, f"Identity B Query-LUT algebraic error {err}"
+

@@ -1,3 +1,5 @@
+mod v2_flash;
+
 use bytemuck::{Pod, Zeroable};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -109,23 +111,49 @@ fn build_e8_codebook_flat() -> Vec<f32> {
 }
 
 fn build_vq4d_256_codebook_flat() -> Vec<f32> {
-    // Deterministic 256 x 4 spherical Gaussian codebook (exact 4D lattice approximation for GPU kernel bench)
+    // Deterministic Lloyd-optimized 256 x 4 spherical Gaussian codebook (zero model data!)
     let mut state: u64 = 0x5EED_2026_0401;
     let mut next_u = || -> f32 {
         state = state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
-        let u = ((state >> 40) as f32 + 0.5) / ((1u32 << 24) as f32);
-        u.clamp(1e-6, 1.0 - 1e-6)
+        (((state >> 40) as f32 + 0.5) / ((1u32 << 24) as f32)).clamp(1e-6, 1.0 - 1e-6)
     };
-    let mut out = Vec::with_capacity(256 * 4);
-    for _ in 0..512 {
+    let n_samples = 8192usize;
+    let mut xs = Vec::with_capacity(n_samples * 4);
+    for _ in 0..(n_samples * 2) {
         let u1 = next_u();
         let u2 = next_u();
         let r = (-2.0_f32 * u1.ln()).sqrt();
         let theta = 2.0_f32 * std::f32::consts::PI * u2;
-        out.push(r * theta.cos());
-        out.push(r * theta.sin());
+        xs.push(r * theta.cos());
+        xs.push(r * theta.sin());
     }
-    out
+    let mut cb = xs[0..(256 * 4)].to_vec();
+    for _ in 0..8 {
+        let mut sums = vec![0.0_f32; 256 * 4];
+        let mut cnts = vec![0u32; 256];
+        let n2: Vec<f32> = (0..256).map(|ci| {
+            let b = ci * 4;
+            cb[b]*cb[b] + cb[b+1]*cb[b+1] + cb[b+2]*cb[b+2] + cb[b+3]*cb[b+3]
+        }).collect();
+        for s in 0..n_samples {
+            let x = &xs[s * 4..(s + 1) * 4];
+            let (mut bi, mut bs) = (0usize, -1e30_f32);
+            for ci in 0..256 {
+                let b = ci * 4;
+                let sc = 2.0*(x[0]*cb[b] + x[1]*cb[b+1] + x[2]*cb[b+2] + x[3]*cb[b+3]) - n2[ci];
+                if sc > bs { bs = sc; bi = ci; }
+            }
+            cnts[bi] += 1;
+            for k in 0..4 { sums[bi * 4 + k] += x[k]; }
+        }
+        for ci in 0..256 {
+            if cnts[ci] > 0 {
+                let inv = 1.0_f32 / (cnts[ci] as f32);
+                for k in 0..4 { cb[ci * 4 + k] = sums[ci * 4 + k] * inv; }
+            }
+        }
+    }
+    cb
 }
 
 fn run_bench(num_tokens: u32, num_heads: u32, iters: u32) -> Value {
@@ -463,15 +491,20 @@ fn main() {
     let b_128mb = run_bench(32768, 16, 10);
     let b_q4_32k = run_qwen4_hd256_bench(32768, 2, 15);
     let b_q4_128k = run_qwen4_hd256_bench(131072, 2, 10);
+    let cb_vq4d = build_vq4d_256_codebook_flat();
+    let cb_e8 = build_e8_codebook_flat();
+    let v2_32k = v2_flash::run_v2_flash_bench(32768, 2, 128, 15, &cb_vq4d, &cb_e8);
+    let v2_128k = v2_flash::run_v2_flash_bench(131072, 2, 256, 10, &cb_vq4d, &cb_e8);
 
     let mut receipt = json!({
         "project": "PhaseAttn",
-        "version": "1.1.0",
+        "version": "2.0.0",
         "receipt_type": "bare_metal_webgpu_kernel_benchmark",
         "adapter": b_16k["adapter_name"],
         "backend": b_16k["adapter_backend"],
         "benchmarks": [b_4k, b_16k, b_32k, b_128mb],
         "qwen4_partial_rope_hd256_benchmarks": [b_q4_32k, b_q4_128k],
+        "phaseattn_v2_flash_vs_fp16": [v2_32k, v2_128k],
     });
     let digest = receipt_sha256(&receipt);
     receipt["receipt_sha256"] = Value::String(digest);
@@ -806,6 +839,11 @@ mod tests {
         let q4 = run_qwen4_hd256_bench(512, 2, 3);
         let q4_cos = q4["vq4d_logit_cosine_sim"].as_f64().unwrap();
         assert!(q4_cos > 0.99, "Expected Qwen4 hd=256 GPU cosine similarity > 0.99, got {}", q4_cos);
+        let cb4 = build_vq4d_256_codebook_flat();
+        let cbe = build_e8_codebook_flat();
+        let v2 = v2_flash::run_v2_flash_bench(1024, 2, 16, 3, &cb4, &cbe);
+        let v2_cos = v2["attention_output_cosine_sim"].as_f64().unwrap();
+        assert!(v2_cos > 0.92, "Expected PhaseAttn-Flash v2.0 (K2/V1-E8) output cosine similarity > 0.92, got {}", v2_cos);
         let mut r = json!({"project": "PhaseAttn", "cos": cos_sim, "q4_cos": q4_cos});
         let h = receipt_sha256(&r);
         r["receipt_sha256"] = Value::String(h.clone());

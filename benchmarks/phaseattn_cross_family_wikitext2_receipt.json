@@ -1,0 +1,228 @@
+{
+  "project": "PhaseAttn",
+  "version": "2.0.0",
+  "receipt_type": "cross_family_wikitext2_universality_verification",
+  "dataset": "Salesforce/wikitext (wikitext-2-raw-v1, test split)",
+  "hardware": "AMD Ryzen AI MAX+ 395 (16 CPU threads, 0.0 MB GPU VRAM, BF16 reference)",
+  "models": [
+    {
+      "model": "HuggingFaceTB/SmolLM2-1.7B-Instruct",
+      "architecture": "LlamaForCausalLM",
+      "num_layers": 24,
+      "num_q_heads": 32,
+      "num_kv_heads": 32,
+      "head_dim": 64,
+      "rope_theta": 130000,
+      "prefill_tokens": 1536,
+      "eval_tokens": 512,
+      "gauge_physics": {
+        "num_layers": 24,
+        "head_dim": 64,
+        "bands": {
+          "high_freq": {
+            "pair_range": [
+              0,
+              7
+            ],
+            "post_rope_variance": 1.9997,
+            "pre_rope_gauge_variance": 0.5542,
+            "variance_reduction_x": 3.6081,
+            "range_reduction_x": 1.5666,
+            "carrier_energy_pct": 70.75
+          },
+          "mid_freq": {
+            "pair_range": [
+              8,
+              23
+            ],
+            "post_rope_variance": 2.2065,
+            "pre_rope_gauge_variance": 0.8598,
+            "variance_reduction_x": 2.5662,
+            "range_reduction_x": 1.3173,
+            "carrier_energy_pct": 81.69
+          },
+          "low_freq": {
+            "pair_range": [
+              24,
+              31
+            ],
+            "post_rope_variance": 1.6965,
+            "pre_rope_gauge_variance": 1.6848,
+            "variance_reduction_x": 1.007,
+            "range_reduction_x": 1.0028,
+            "carrier_energy_pct": 79.23
+          }
+        }
+      },
+      "results": [
+        {
+          "method": "bf16_oracle",
+          "effective_physical_bpe": 16.0,
+          "compression_ratio": 1.0,
+          "wikitext2_ppl": 10.4676,
+          "ppl_delta": 0.0
+        },
+        {
+          "method": "kivi_2bit_postrope",
+          "effective_physical_bpe": 2.4393,
+          "compression_ratio": 6.559,
+          "wikitext2_ppl": 14.3906,
+          "ppl_delta": 3.923
+        },
+        {
+          "method": "kivi_1bit_postrope",
+          "effective_physical_bpe": 1.4523,
+          "compression_ratio": 11.017,
+          "wikitext2_ppl": 18.3389,
+          "ppl_delta": 7.8713
+        },
+        {
+          "method": "phase-2bit",
+          "effective_physical_bpe": 2.4447,
+          "compression_ratio": 6.545,
+          "physical_bytes": 46141440,
+          "bf16_bytes": 301989888,
+          "wikitext2_ppl": 12.0749,
+          "ppl_delta": 1.6073
+        },
+        {
+          "method": "phase-1.5bit-asym",
+          "effective_physical_bpe": 1.9512,
+          "compression_ratio": 8.2,
+          "physical_bytes": 36827136,
+          "bf16_bytes": 301989888,
+          "wikitext2_ppl": 18.1269,
+          "ppl_delta": 7.6593
+        },
+        {
+          "method": "phase-1.25bit-asym",
+          "effective_physical_bpe": 1.7044,
+          "compression_ratio": 9.387,
+          "physical_bytes": 32169984,
+          "bf16_bytes": 301989888,
+          "wikitext2_ppl": 14.7421,
+          "ppl_delta": 4.2745
+        },
+        {
+          "method": "phase-1bit-e8",
+          "effective_physical_bpe": 1.4577,
+          "compression_ratio": 10.976,
+          "physical_bytes": 27512832,
+          "bf16_bytes": 301989888,
+          "wikitext2_ppl": 12.6569,
+          "ppl_delta": 2.1893
+        }
+      ]
+    },
+    {
+      "model": "Qwen/Qwen2.5-1.5B-Instruct",
+      "architecture": "Qwen2ForCausalLM",
+      "num_layers": 28,
+      "num_q_heads": 12,
+      "num_kv_heads": 2,
+      "head_dim": 128,
+      "rope_theta": 1000000.0,
+      "prefill_tokens": 1536,
+      "eval_tokens": 512,
+      "gauge_physics": {
+        "num_layers": 28,
+        "head_dim": 128,
+        "bands": {
+          "high_freq": {
+            "pair_range": [
+              0,
+              15
+            ],
+            "post_rope_variance": 1.6393,
+            "pre_rope_gauge_variance": 0.4382,
+            "variance_reduction_x": 3.7412,
+            "range_reduction_x": 1.641,
+            "carrier_energy_pct": 69.36
+          },
+          "mid_freq": {
+            "pair_range": [
+              16,
+              47
+            ],
+            "post_rope_variance": 1.5652,
+            "pre_rope_gauge_variance": 0.769,
+            "variance_reduction_x": 2.0354,
+            "range_reduction_x": 1.233,
+            "carrier_energy_pct": 69.19
+          },
+          "low_freq": {
+            "pair_range": [
+              48,
+              63
+            ],
+            "post_rope_variance": 2.4298,
+            "pre_rope_gauge_variance": 2.4278,
+            "variance_reduction_x": 1.0008,
+            "range_reduction_x": 1.0003,
+            "carrier_energy_pct": 68.81
+          }
+        }
+      },
+      "results": [
+        {
+          "method": "bf16_oracle",
+          "effective_physical_bpe": 16.0,
+          "compression_ratio": 1.0,
+          "wikitext2_ppl": 10.6234,
+          "ppl_delta": 0.0
+        },
+        {
+          "method": "kivi_2bit_postrope",
+          "effective_physical_bpe": 2.3159,
+          "compression_ratio": 6.909,
+          "wikitext2_ppl": 12.7254,
+          "ppl_delta": 2.102
+        },
+        {
+          "method": "kivi_1bit_postrope",
+          "effective_physical_bpe": 1.329,
+          "compression_ratio": 12.039,
+          "wikitext2_ppl": 13.267,
+          "ppl_delta": 2.6437
+        },
+        {
+          "method": "phase-2bit",
+          "effective_physical_bpe": 2.3213,
+          "compression_ratio": 6.893,
+          "physical_bytes": 6389376,
+          "bf16_bytes": 44040192,
+          "wikitext2_ppl": 10.8431,
+          "ppl_delta": 0.2197
+        },
+        {
+          "method": "phase-1.5bit-asym",
+          "effective_physical_bpe": 1.8278,
+          "compression_ratio": 8.754,
+          "physical_bytes": 5031040,
+          "bf16_bytes": 44040192,
+          "wikitext2_ppl": 11.0389,
+          "ppl_delta": 0.4155
+        },
+        {
+          "method": "phase-1.25bit-asym",
+          "effective_physical_bpe": 1.5811,
+          "compression_ratio": 10.12,
+          "physical_bytes": 4351872,
+          "bf16_bytes": 44040192,
+          "wikitext2_ppl": 11.5681,
+          "ppl_delta": 0.9447
+        },
+        {
+          "method": "phase-1bit-e8",
+          "effective_physical_bpe": 1.3343,
+          "compression_ratio": 11.991,
+          "physical_bytes": 3672704,
+          "bf16_bytes": 44040192,
+          "wikitext2_ppl": 12.1686,
+          "ppl_delta": 1.5452
+        }
+      ]
+    }
+  ],
+  "receipt_sha256": "a2fcfe84f18c4705fd86c29c45948b5e04ebc766eea707017e41695736d08906"
+}

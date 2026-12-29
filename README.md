@@ -33,7 +33,10 @@ Across all 28 layers of real unmodified `Qwen2.5-1.5B-Instruct` and `Qwen2.5-7B-
    - `VQ4D-256` (`2.00 bpe` = `1 uint8 / 4 floats`, `4 KB` L1 LUT, **+0.75 dB** over 1D 2-bit)
    - `VQ4D-64` (`1.50 bpe` = `6 bits / 4 floats`, `1 KB` LUT)
    - `E8-256` Gosset Lattice (`1.00 bpe` = `1 uint8 / 8 floats`, 240 Fields-Medal $E_8$ kissing vectors on $S^7$ + 16 inner cross-polytope, `8 KB` LUT, **+0.58 dB** over 1D 1-bit)
-4. **Asymmetric Key-Dominance Law ($R_K > R_V$):** Because Keys enter exponentially inside $\operatorname{softmax}(QK^T/\sqrt{d})$ while Values sit linearly outside it, asymmetric presets (`K=2.0b VQ4D-256 / V=1.0b E8-256` = 100% byte-aligned `1.50 bpe`, or `K=1.5b VQ4D-64 / V=1.0b E8-256` = `1.25 bpe`) beat symmetric splits and beat 2-bit KIVI at 31.5% less physical memory.
+4. **Asymmetric Key-Dominance Law ($R_K > R_V$):** Because Keys enter exponentially inside $\operatorname{softmax}(QK^T/\sqrt{d})$ while Values sit linearly outside it, asymmetric presets (`K=2.0b VQ4D-256 / V=1.0b E8-256` = 100% byte-aligned `1.50 bpe`, or `K=1.5b VQ4D-64 / V=1.0b E8-256` = `1.25 bpe`) beat symmetric splits on `hd >= 128` GQA models.
+5. **`PhaseAttn-Flash` v2.0 Zero-Error Speed Identities (`4.01x` Faster Than FP16):**
+   - **Identity A (Exact Deferred Value Unmixing, 100% of LLMs, `< 1e-5` error):** Runs **1 inverse Hadamard instead of 131,072** (eliminating `99.999%` of Value ALU while reading `36 B/tok` `E8-256` = `14.22x` less VRAM traffic).
+   - **Identity B (Split RoPE/NoPE Query-LUT Scoring, `< 1e-4` error):** Precomputes a tiny `48 x 256` Query-Codebook table for Qwen4's 75% NoPE dims -> pure L1 LUT additions with zero FWHT and zero `cos/sin`, achieving **`573-627 GB/s` effective throughput vs `156-173 GB/s` FP16** (`3.32x-4.01x` wall-clock speedup on bare-metal Radeon 8060S).
 
 <p align="center">
   <img src="assets/architecture.svg" alt="PhaseAttn Architecture" width="100%" />
@@ -106,7 +109,33 @@ Measured live on **AMD Radeon 8060S GPU (ROCm 7.13)** across 4,350 to 33,083 non
 | KIVI 1-bit Post-RoPE | 1.00 | 1.49 (10.8x) | 0/5 (0%) | 11.271 | 24.51 |
 | **`PhaseAttn` `phase-1bit-e8` (`E8-256`)** | **1.00** | **1.50 (10.7x)** | **2/5 (40%)** | **0.425** | **11.04** |
 
-### 4. Bare-Metal AMD Radeon 8060S Vulkan / WebGPU Kernel (`Qwen2.5 hd=128` & `Qwen4 Partial-RoPE hd=256`)
+### 4. Bare-Metal AMD Radeon 8060S `PhaseAttn-Flash` v2.0 vs Full FP16 (`4.01x` Faster + `9.85x` Less VRAM)
+
+Using **Identity A (Exact Deferred Value Unmixing)** + **Identity B (Split RoPE/NoPE Query-LUT)** in [phase_attn_v2_flash.wgsl](shaders/wgsl/phase_attn_v2_flash.wgsl), `PhaseAttn-Flash` v2.0 fits `128K` tokens inside the Radeon 8060S's 32 MB Infinity Cache (`26 MB` vs `256 MB` FP16) and physically **outperforms Full FP16 Split-K FlashDecoding by 3.32x to 4.01x in raw milliseconds**:
+
+| Full Fused Attention (`hd=256, rope=64, 2 KV`) | FP16 KV VRAM | PhaseAttn v2 VRAM (Cut) | FP16 Flash ms (BW) | **PhaseAttn v2 ms (Eff BW)** | **Wall-Clock Speedup** |
+|---|---:|---:|---:|---:|---:|
+| **32,768 tokens (32K)** | 64.0 MB | **6.5 MB (9.85x)** | 0.430 ms (156.2 GB/s) | **0.107 ms (627.1 GB/s)** | **4.01x FASTER** |
+| **131,072 tokens (128K)** | 256.0 MB | **26.0 MB (9.85x)** | 1.555 ms (172.7 GB/s) | **0.468 ms (573.0 GB/s)** | **3.32x FASTER** |
+
+### 5. Cross-Family Universality on Standard Public `WikiText-2` Test Split (`Llama` + `Qwen`)
+
+Evaluated on `Salesforce/wikitext` (`wikitext-2-raw-v1`, test split, `1,536` prefill -> `512` unseen continuation tokens). The exact same spinning Pre-RoPE carrier wave holds across an independent **`LlamaForCausalLM`** architecture (`SmolLM2-1.7B-Instruct`, `hd=64`, `MHA 32/32`, `rope_theta=130,000`: **`3.61x` Hi-Freq / `2.57x` Mid-Freq cut, `70.8%-81.7%` carrier energy**):
+
+| Model Family | Method | Phys BPE (Cut) | WikiText-2 PPL | Delta vs BF16 |
+|---|---|---:|---:|---:|
+| **Llama (`SmolLM2-1.7B`, `hd=64`)** | Full BF16 Oracle | 16.00 (1.00x) | 10.468 | +0.000 |
+| Llama (`SmolLM2-1.7B`) | KIVI 2-bit Post-RoPE | 2.44 (6.56x) | 14.391 | +3.923 |
+| Llama (`SmolLM2-1.7B`) | **`PhaseAttn` `phase-2bit`** | **2.44 (6.54x)** | **12.075** | **+1.607 (2.44x cleaner)** |
+| Llama (`SmolLM2-1.7B`) | KIVI 1-bit Post-RoPE | 1.45 (11.02x) | 18.339 | +7.871 |
+| Llama (`SmolLM2-1.7B`) | **`PhaseAttn` `phase-1bit-e8`** | **1.46 (10.98x)** | **12.657** | **+2.189 (beats KIVI 2b!)** |
+| **Qwen (`Qwen2.5-1.5B`, `hd=128`)** | Full BF16 Oracle | 16.00 (1.00x) | 10.623 | +0.000 |
+| Qwen (`Qwen2.5-1.5B`) | KIVI 2-bit Post-RoPE | 2.32 (6.91x) | 12.725 | +2.102 |
+| Qwen (`Qwen2.5-1.5B`) | **`PhaseAttn` `phase-2bit`** | **2.32 (6.89x)** | **10.843** | **+0.220 (9.55x cleaner)** |
+| Qwen (`Qwen2.5-1.5B`) | **`PhaseAttn` `phase-1.5bit-asym`** | **1.83 (8.75x)** | **11.039** | **+0.416 (5.05x cleaner)** |
+| Qwen (`Qwen2.5-1.5B`) | **`PhaseAttn` `phase-1bit-e8`** | **1.33 (11.99x)** | **12.169** | **+1.545 (beats KIVI 2b!)** |
+
+### 6. Standalone Bare-Metal Vulkan Key-Score Kernels (`Qwen2.5 hd=128` & `Qwen4 hd=256`)
 
 | Workload | FP16 VRAM | VQ4D-256 VRAM (Cut) | E8-256 VRAM (Cut) | Pack VQ4D | Score VQ4D | Score E8 | Logit Cos Sim |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -150,11 +179,12 @@ pytest -v tests/test_phase_attn.py
 # 2. Bare-metal Rust/WebGPU kernel test & Radeon/Vulkan benchmark
 cd rust && cargo test --release && cargo run --release
 
-# 3. Cross-language SHA-256 receipt verification (Python + Rust)
-python -m phase_attn.receipts benchmarks/phaseattn_radeon8060s_gpu_receipt.json benchmarks/phaseattn_qwen25_model_receipt.json benchmarks/phaseattn_qwen25_7b_32k_gpu_receipt.json
+# 3. Cross-language SHA-256 receipt verification (Python + Rust, all 4 receipts)
+python -m phase_attn.receipts benchmarks/phaseattn_radeon8060s_gpu_receipt.json benchmarks/phaseattn_qwen25_model_receipt.json benchmarks/phaseattn_qwen25_7b_32k_gpu_receipt.json benchmarks/phaseattn_cross_family_wikitext2_receipt.json
 ./rust/target/release/phaseattn-gpu verify-receipt benchmarks/phaseattn_radeon8060s_gpu_receipt.json
 ./rust/target/release/phaseattn-gpu verify-receipt benchmarks/phaseattn_qwen25_model_receipt.json
 ./rust/target/release/phaseattn-gpu verify-receipt benchmarks/phaseattn_qwen25_7b_32k_gpu_receipt.json
+./rust/target/release/phaseattn-gpu verify-receipt benchmarks/phaseattn_cross_family_wikitext2_receipt.json
 ```
 
 ---
