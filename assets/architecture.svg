@@ -1,0 +1,136 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 510" width="1280" height="510">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#050205"/>
+      <stop offset="100%" stop-color="#0e040a"/>
+    </linearGradient>
+    <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#ff3b5c"/>
+    </marker>
+    <marker id="arrSoft" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#ff8a3d"/>
+    </marker>
+  </defs>
+
+  <rect width="1280" height="510" fill="url(#bg)"/>
+  <rect x="20" y="20" width="1240" height="470" rx="16" fill="none" stroke="#ff1e42" stroke-opacity="0.32" stroke-width="1.5"/>
+
+  <text x="48" y="58" fill="#ffffff" font-family="Segoe UI, Arial, sans-serif" font-size="22" font-weight="700">PhaseAttn End-to-End Physical KV-Cache Architecture</text>
+  <text x="48" y="80" fill="#a88b94" font-family="Consolas, monospace" font-size="12.5">Causal Streaming Prefill + Online Decode | Zero Retraining | Drop-In PyTorch Cache + Bare-Metal Vulkan WGSL</text>
+
+  <!-- Input Column -->
+  <g transform="translate(46, 122)">
+    <rect width="174" height="128" rx="11" fill="#14070e" stroke="#ff1e42" stroke-width="1.5"/>
+    <text x="14" y="26" fill="#ff6b82" font-family="Consolas, monospace" font-size="11.5" font-weight="700">POST-RoPE KEYS</text>
+    <text x="14" y="50" fill="#ffffff" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="700">K_post [B, H, T, d]</text>
+    <text x="14" y="74" fill="#c7b2b9" font-family="Consolas, monospace" font-size="11">BF16 (16.0 bpe)</text>
+    <text x="14" y="94" fill="#ff8a3d" font-family="Consolas, monospace" font-size="11">Spinning carrier wave</text>
+    <text x="14" y="112" fill="#a88b94" font-family="Consolas, monospace" font-size="10.5">70% static energy!</text>
+  </g>
+
+  <g transform="translate(46, 286)">
+    <rect width="174" height="128" rx="11" fill="#14070e" stroke="#ff5e78" stroke-opacity="0.65" stroke-width="1.5"/>
+    <text x="14" y="26" fill="#ff9aad" font-family="Consolas, monospace" font-size="11.5" font-weight="700">ATTENTION VALUES</text>
+    <text x="14" y="50" fill="#ffffff" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="700">V [B, H, T, d]</text>
+    <text x="14" y="74" fill="#c7b2b9" font-family="Consolas, monospace" font-size="11">BF16 (16.0 bpe)</text>
+    <text x="14" y="94" fill="#c7b2b9" font-family="Consolas, monospace" font-size="11">Linear in softmax</text>
+    <text x="14" y="112" fill="#a88b94" font-family="Consolas, monospace" font-size="10.5">Weighted by W_O</text>
+  </g>
+
+  <!-- Stage 1 Key: Co-Rotating Pre-RoPE Gauge -->
+  <line x1="220" y1="186" x2="256" y2="186" stroke="#ff3b5c" stroke-width="2" marker-end="url(#arr)"/>
+  <g transform="translate(260, 114)">
+    <rect width="236" height="144" rx="11" fill="#190711" stroke="#ff1e42" stroke-width="1.8"/>
+    <text x="14" y="24" fill="#ff5e78" font-family="Consolas, monospace" font-size="11" font-weight="700">LAW 1: PRE-RoPE GAUGE</text>
+    <text x="14" y="47" fill="#ffffff" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" font-weight="700">Unwind + Carrier Split</text>
+    <text x="14" y="72" fill="#f7d6dc" font-family="Consolas, monospace" font-size="11.5">z_pre = exp(-i theta t) z</text>
+    <text x="14" y="92" fill="#f7d6dc" font-family="Consolas, monospace" font-size="11.5">dK = z_pre - mu_K (FP16)</text>
+    <rect x="14" y="106" width="208" height="24" rx="6" fill="#ff1e42" fill-opacity="0.18"/>
+    <text x="22" y="122" fill="#ff8ea0" font-family="Consolas, monospace" font-size="11" font-weight="700">4.01x Hi-Freq Variance Cut</text>
+  </g>
+
+  <!-- Stage 1 Value: Static W_O Preconditioning -->
+  <line x1="220" y1="350" x2="256" y2="350" stroke="#ff3b5c" stroke-width="2" marker-end="url(#arr)"/>
+  <g transform="translate(260, 286)">
+    <rect width="236" height="128" rx="11" fill="#16070f" stroke="#ff5e78" stroke-opacity="0.7" stroke-width="1.5"/>
+    <text x="14" y="24" fill="#ff9aad" font-family="Consolas, monospace" font-size="11" font-weight="700">LAW 2B: STATIC W_O NORM</text>
+    <text x="14" y="47" fill="#ffffff" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" font-weight="700">Output-Space Equalization</text>
+    <text x="14" y="72" fill="#f7d6dc" font-family="Consolas, monospace" font-size="11.5">dV = (V - mu_V) * ||W_O||</text>
+    <text x="14" y="94" fill="#c7b2b9" font-family="Consolas, monospace" font-size="11">Precomputed from o_proj</text>
+    <text x="14" y="112" fill="#ff8ea0" font-family="Consolas, monospace" font-size="10.5">0.0 ms runtime cost</text>
+  </g>
+
+  <!-- Stage 2: Water-Filling + Orthogonal RH128 -->
+  <line x1="496" y1="186" x2="532" y2="186" stroke="#ff3b5c" stroke-width="2" marker-end="url(#arr)"/>
+  <line x1="496" y1="350" x2="532" y2="350" stroke="#ff3b5c" stroke-width="2" marker-end="url(#arr)"/>
+  <g transform="translate(536, 114)">
+    <rect width="224" height="300" rx="11" fill="#17060f" stroke="#ff1e42" stroke-opacity="0.75" stroke-width="1.6"/>
+    <text x="14" y="26" fill="#ff5e78" font-family="Consolas, monospace" font-size="11" font-weight="700">LAW 2A: GAUSSIANIZATION</text>
+    <text x="14" y="50" fill="#ffffff" font-family="Segoe UI, Arial, sans-serif" font-size="15.5" font-weight="700">Water-Fill + RH128</text>
+    <line x1="14" y1="64" x2="210" y2="64" stroke="#ff1e42" stroke-opacity="0.28"/>
+
+    <text x="14" y="90" fill="#f7d6dc" font-family="Consolas, monospace" font-size="11.5">Keys:  w_K = sigma^-0.25</text>
+    <text x="14" y="112" fill="#f7d6dc" font-family="Consolas, monospace" font-size="11.5">U_K = (dK * w_K) @ RH128</text>
+
+    <rect x="14" y="136" width="196" height="62" rx="8" fill="#0c0308" stroke="#ff1e42" stroke-opacity="0.4"/>
+    <text x="24" y="158" fill="#ff748b" font-family="Consolas, monospace" font-size="11" font-weight="700">EXACT ORTHOGONAL FWHT</text>
+    <text x="24" y="176" fill="#d8c7cd" font-family="Consolas, monospace" font-size="10.5">RH^T RH = I (err &lt; 1e-5)</text>
+    <text x="24" y="191" fill="#d8c7cd" font-family="Consolas, monospace" font-size="10.5">7 barriers in WGSL SMEM</text>
+
+    <text x="14" y="226" fill="#f7d6dc" font-family="Consolas, monospace" font-size="11.5">Values: U_V = dV @ RH128</text>
+    <text x="14" y="250" fill="#c7b2b9" font-family="Consolas, monospace" font-size="11">Spreads outliers into</text>
+    <text x="14" y="268" fill="#ffffff" font-family="Consolas, monospace" font-size="11.5" font-weight="700">isotropic N(0, I_d)!</text>
+  </g>
+
+  <!-- Stage 3: Spherical Lattice VQ + Asymmetric Key-Dominance -->
+  <line x1="760" y1="264" x2="796" y2="264" stroke="#ff3b5c" stroke-width="2" marker-end="url(#arr)"/>
+  <g transform="translate(800, 114)">
+    <rect width="218" height="300" rx="11" fill="#1b0711" stroke="#ff1e42" stroke-width="2"/>
+    <text x="14" y="26" fill="#ff5e78" font-family="Consolas, monospace" font-size="11" font-weight="700">LAWS 3 &amp; 4: LATTICE VQ</text>
+    <text x="14" y="50" fill="#ffffff" font-family="Segoe UI, Arial, sans-serif" font-size="15.5" font-weight="700">Asymmetric Sphere VQ</text>
+    <line x1="14" y1="64" x2="204" y2="64" stroke="#ff1e42" stroke-opacity="0.35"/>
+
+    <rect x="14" y="80" width="190" height="58" rx="8" fill="#290915" stroke="#ff3b5c"/>
+    <text x="22" y="100" fill="#ffffff" font-family="Consolas, monospace" font-size="11.5" font-weight="700">VQ4D-256 (2.00 bpe)</text>
+    <text x="22" y="117" fill="#ff9aad" font-family="Consolas, monospace" font-size="10.5">1 uint8 / 4f | 4 KB LUT</text>
+    <text x="22" y="131" fill="#d8c7cd" font-family="Consolas, monospace" font-size="10">+0.75 dB vs 1D Lloyd</text>
+
+    <rect x="14" y="148" width="190" height="58" rx="8" fill="#14050c" stroke="#ff5e78" stroke-opacity="0.6"/>
+    <text x="22" y="168" fill="#ffffff" font-family="Consolas, monospace" font-size="11.5" font-weight="700">VQ4D-64 (1.50 bpe)</text>
+    <text x="22" y="185" fill="#ff9aad" font-family="Consolas, monospace" font-size="10.5">6b / 4f packed | 1 KB LUT</text>
+    <text x="22" y="199" fill="#d8c7cd" font-family="Consolas, monospace" font-size="10">24 bytes / 128-dim tok</text>
+
+    <rect x="14" y="216" width="190" height="68" rx="8" fill="#14050c" stroke="#ff8a3d" stroke-opacity="0.7"/>
+    <text x="22" y="236" fill="#ffffff" font-family="Consolas, monospace" font-size="11.5" font-weight="700">E8-256 Gosset (1.00b)</text>
+    <text x="22" y="253" fill="#ffbe94" font-family="Consolas, monospace" font-size="10.5">240 S^7 + 16 inner | 8 KB</text>
+    <text x="22" y="268" fill="#d8c7cd" font-family="Consolas, monospace" font-size="10">1 uint8 / 8f (Key-Dom V!)</text>
+  </g>
+
+  <!-- Stage 4: Packed Cache & Bare-Metal Decode -->
+  <line x1="1018" y1="264" x2="1050" y2="264" stroke="#ff3b5c" stroke-width="2" marker-end="url(#arr)"/>
+  <g transform="translate(1054, 114)">
+    <rect width="182" height="300" rx="11" fill="#12050b" stroke="#ff1e42" stroke-opacity="0.75" stroke-width="1.6"/>
+    <text x="14" y="26" fill="#ff5e78" font-family="Consolas, monospace" font-size="11" font-weight="700">PACKED KV STORE</text>
+    <text x="14" y="50" fill="#ffffff" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="700">Physical uint8 RAM</text>
+    <line x1="14" y1="64" x2="168" y2="64" stroke="#ff1e42" stroke-opacity="0.3"/>
+
+    <text x="14" y="88" fill="#d8c7cd" font-family="Consolas, monospace" font-size="10.5">- Packed K uint8</text>
+    <text x="14" y="106" fill="#d8c7cd" font-family="Consolas, monospace" font-size="10.5">- Packed V uint8</text>
+    <text x="14" y="124" fill="#d8c7cd" font-family="Consolas, monospace" font-size="10.5">- FP16 per-tok RMS</text>
+    <text x="14" y="142" fill="#d8c7cd" font-family="Consolas, monospace" font-size="10.5">- FP16 mu_K, w_K, mu_V</text>
+    <text x="14" y="160" fill="#d8c7cd" font-family="Consolas, monospace" font-size="10.5">- 4 BOS + 16 Recent</text>
+
+    <rect x="12" y="182" width="158" height="104" rx="8" fill="#230711" stroke="#ff1e42"/>
+    <text x="20" y="202" fill="#ff748b" font-family="Consolas, monospace" font-size="10.5" font-weight="700">RADEON 8060S WGSL</text>
+    <text x="20" y="222" fill="#ffffff" font-family="Consolas, monospace" font-size="12" font-weight="700">0.055 ms @ 4K</text>
+    <text x="20" y="240" fill="#ffffff" font-family="Consolas, monospace" font-size="12" font-weight="700">0.469 ms @ 32K</text>
+    <text x="20" y="258" fill="#ff9aad" font-family="Consolas, monospace" font-size="10.5">cos_sim = 0.9986</text>
+    <text x="20" y="275" fill="#d8c7cd" font-family="Consolas, monospace" font-size="10.5">7.11x - 12.8x VRAM</text>
+  </g>
+
+  <!-- Bottom Causal Streaming Banner -->
+  <rect x="46" y="434" width="1190" height="36" rx="8" fill="#13050c" stroke="#ff1e42" stroke-opacity="0.35"/>
+  <text x="64" y="457" fill="#e9d8de" font-family="Consolas, monospace" font-size="12">
+    <tspan fill="#ff5e78" font-weight="700">CAUSAL STREAMING INVARIANT:</tspan> Gauge frame (mu_K, w_K, mu_V) freezes on first prefill flush; every new decode token packs causally in O(d log d) without touching prior bytes.
+  </text>
+</svg>

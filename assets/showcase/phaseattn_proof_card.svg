@@ -1,0 +1,140 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 640" width="1280" height="640">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#050205"/>
+      <stop offset="100%" stop-color="#0e0309"/>
+    </linearGradient>
+    <linearGradient id="gRed" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#c40c2f"/>
+      <stop offset="100%" stop-color="#ff3b5c"/>
+    </linearGradient>
+    <linearGradient id="gAmb" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#8a4414"/>
+      <stop offset="100%" stop-color="#ff8a3d"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1280" height="640" fill="url(#bg)"/>
+  <rect x="20" y="20" width="1240" height="600" rx="16" fill="none" stroke="#ff1e42" stroke-opacity="0.35" stroke-width="1.5"/>
+
+  <text x="48" y="58" fill="#ffffff" font-family="Segoe UI, Arial, sans-serif" font-size="23" font-weight="800">PhaseAttn Multi-Scale Real-Weight Proof Card (Qwen2.5-1.5B + Qwen2.5-7B + Radeon 8060S)</text>
+  <text x="48" y="80" fill="#a88b94" font-family="Consolas, monospace" font-size="12.5">100% Query-Agnostic Compression (Documents Compressed Before Questions Arrive) | Zero Retraining | Sealed SHA-256 Receipts</text>
+
+  <!-- LEFT CARD: Qwen2.5-1.5B 10-Needle Benchmark -->
+  <g transform="translate(48, 104)">
+    <rect width="582" height="368" rx="12" fill="#10050b" stroke="#ff1e42" stroke-opacity="0.4"/>
+    <text x="20" y="30" fill="#ff5e78" font-family="Consolas, monospace" font-size="12.5" font-weight="700">QWEN2.5-1.5B-INSTRUCT | HARD 10-NEEDLE (1,321 TOKENS)</text>
+    <text x="20" y="48" fill="#a88b94" font-family="Consolas, monospace" font-size="11">Recall Bars + Exact Answer NLL + Unseen Continuation PPL (BF16 = 12.77)</text>
+
+    <!-- Row 1: BF16 -->
+    <g transform="translate(20, 74)">
+      <text x="0" y="13" fill="#c7b2b9" font-family="Consolas, monospace" font-size="11.5">Full BF16 (16.0b)</text>
+      <rect x="195" y="2" width="180" height="14" rx="3" fill="#594a50"/>
+      <text x="385" y="13" fill="#ffffff" font-family="Consolas, monospace" font-size="11">10/10 | 0.000 | 12.77</text>
+    </g>
+    <!-- Row 2: KIVI 2b -->
+    <g transform="translate(20, 112)">
+      <text x="0" y="13" fill="#ffbe94" font-family="Consolas, monospace" font-size="11.5">KIVI 2-bit (6.8x)</text>
+      <rect x="195" y="2" width="90" height="14" rx="3" fill="url(#gAmb)"/>
+      <text x="385" y="13" fill="#ffbe94" font-family="Consolas, monospace" font-size="11"> 5/10 | 1.847 | 16.55</text>
+    </g>
+    <!-- Row 3: PhaseAttn 2.0b VQ4D-256 -->
+    <g transform="translate(20, 150)">
+      <rect x="-8" y="-6" width="558" height="30" rx="6" fill="#ff1e42" fill-opacity="0.14" stroke="#ff3b5c"/>
+      <text x="0" y="13" fill="#ffffff" font-family="Consolas, monospace" font-size="11.5" font-weight="700">PhaseAttn 2.0b VQ4D</text>
+      <rect x="195" y="2" width="180" height="14" rx="3" fill="url(#gRed)"/>
+      <text x="385" y="13" fill="#ffffff" font-family="Consolas, monospace" font-size="11" font-weight="700">10/10 | 0.001 | 12.74</text>
+    </g>
+    <!-- Row 4: PhaseAttn 1.5b K2/V1-E8 Asym -->
+    <g transform="translate(20, 192)">
+      <rect x="-8" y="-6" width="558" height="28" rx="6" fill="#ff1e42" fill-opacity="0.09" stroke="#ff3b5c" stroke-opacity="0.6"/>
+      <text x="0" y="13" fill="#ffffff" font-family="Consolas, monospace" font-size="11.5" font-weight="700">PhaseAttn 1.5b K2/V1</text>
+      <rect x="195" y="2" width="180" height="14" rx="3" fill="url(#gRed)"/>
+      <text x="385" y="13" fill="#ffffff" font-family="Consolas, monospace" font-size="11" font-weight="700">10/10 | 0.016 | 14.09</text>
+    </g>
+    <!-- Row 5: PhaseAttn 1.25b Asym -->
+    <g transform="translate(20, 230)">
+      <text x="0" y="13" fill="#ff9aad" font-family="Consolas, monospace" font-size="11.5" font-weight="700">PhaseAttn 1.25b Asym</text>
+      <rect x="195" y="2" width="90" height="14" rx="3" fill="url(#gRed)"/>
+      <text x="385" y="13" fill="#ff9aad" font-family="Consolas, monospace" font-size="11" font-weight="700"> 5/10 | 0.162 | 15.18</text>
+    </g>
+    <!-- Row 6: KIVI 1b -->
+    <g transform="translate(20, 268)">
+      <text x="0" y="13" fill="#a88b94" font-family="Consolas, monospace" font-size="11.5">KIVI 1-bit (11.7x)</text>
+      <rect x="195" y="2" width="6" height="14" rx="2" fill="#8a4414"/>
+      <text x="385" y="13" fill="#a88b94" font-family="Consolas, monospace" font-size="11"> 0/10 | 5.245 | 24.38</text>
+    </g>
+    <!-- Row 7: PhaseAttn 1.0b E8 -->
+    <g transform="translate(20, 306)">
+      <text x="0" y="13" fill="#e9d8de" font-family="Consolas, monospace" font-size="11.5">PhaseAttn 1.0b E8</text>
+      <rect x="195" y="2" width="6" height="14" rx="2" fill="#ff3b5c"/>
+      <text x="385" y="13" fill="#e9d8de" font-family="Consolas, monospace" font-size="11"> 0/10 | 2.814 | 18.12</text>
+    </g>
+    <text x="20" y="350" fill="#ff748b" font-family="Consolas, monospace" font-size="11">1.5b Byte-Aligned K2/V1-E8 hits 10/10 (100%) using 21% less RAM than KIVI!</text>
+  </g>
+
+  <!-- RIGHT CARD: Qwen2.5-7B 5-Needle Multi-Scale Cross-Validation -->
+  <g transform="translate(650, 104)">
+    <rect width="582" height="368" rx="12" fill="#10050b" stroke="#ff1e42" stroke-opacity="0.4"/>
+    <text x="20" y="30" fill="#ff5e78" font-family="Consolas, monospace" font-size="12.5" font-weight="700">QWEN2.5-7B-INSTRUCT (14.2 GB) | MULTI-SCALE PROOF</text>
+    <text x="20" y="48" fill="#a88b94" font-family="Consolas, monospace" font-size="11">28 Layers, 28 Q / 4 KV Heads | BF16 Reference PPL = 5.27</text>
+
+    <!-- Row 1: BF16 -->
+    <g transform="translate(20, 74)">
+      <text x="0" y="13" fill="#c7b2b9" font-family="Consolas, monospace" font-size="11.5">Full BF16 (16.0b)</text>
+      <rect x="200" y="2" width="175" height="14" rx="3" fill="#594a50"/>
+      <text x="385" y="13" fill="#ffffff" font-family="Consolas, monospace" font-size="11">5/5 | 0.000 |  5.27</text>
+    </g>
+    <!-- Row 2: KIVI 2b -->
+    <g transform="translate(20, 112)">
+      <text x="0" y="13" fill="#ffbe94" font-family="Consolas, monospace" font-size="11.5">KIVI 2-bit (6.5x)</text>
+      <rect x="200" y="2" width="175" height="14" rx="3" fill="url(#gAmb)"/>
+      <text x="385" y="13" fill="#ffbe94" font-family="Consolas, monospace" font-size="11">5/5 | 0.192 |  5.86</text>
+    </g>
+    <!-- Row 3: PhaseAttn 2.0b VQ4D -->
+    <g transform="translate(20, 150)">
+      <rect x="-8" y="-6" width="558" height="30" rx="6" fill="#ff1e42" fill-opacity="0.14" stroke="#ff3b5c"/>
+      <text x="0" y="13" fill="#ffffff" font-family="Consolas, monospace" font-size="11.5" font-weight="700">PhaseAttn 2.0b VQ4D</text>
+      <rect x="200" y="2" width="175" height="14" rx="3" fill="url(#gRed)"/>
+      <text x="385" y="13" fill="#ffffff" font-family="Consolas, monospace" font-size="11" font-weight="700">5/5 | 0.000 |  5.31</text>
+    </g>
+    <!-- Row 4: PhaseAttn 1.5b K2/V1-E8 Asym -->
+    <g transform="translate(20, 192)">
+      <text x="0" y="13" fill="#ff9aad" font-family="Consolas, monospace" font-size="11.5" font-weight="700">PhaseAttn 1.5b K2/V1</text>
+      <rect x="200" y="2" width="175" height="14" rx="3" fill="url(#gRed)"/>
+      <text x="385" y="13" fill="#ff9aad" font-family="Consolas, monospace" font-size="11" font-weight="700">5/5 | 0.000 |  6.02</text>
+    </g>
+    <!-- Row 5: PhaseAttn 1.25b Asym -->
+    <g transform="translate(20, 230)">
+      <text x="0" y="13" fill="#e9d8de" font-family="Consolas, monospace" font-size="11.5">PhaseAttn 1.25b Asym</text>
+      <rect x="200" y="2" width="105" height="14" rx="3" fill="#b81434"/>
+      <text x="385" y="13" fill="#e9d8de" font-family="Consolas, monospace" font-size="11">3/5 | 0.002 |  7.38</text>
+    </g>
+    <!-- Row 6: KIVI 1-bit -->
+    <g transform="translate(20, 268)">
+      <text x="0" y="13" fill="#a88b94" font-family="Consolas, monospace" font-size="11.5">KIVI 1-bit (10.8x)</text>
+      <rect x="200" y="2" width="6" height="14" rx="2" fill="#8a4414"/>
+      <text x="385" y="13" fill="#a88b94" font-family="Consolas, monospace" font-size="11">0/5 | 11.27 | 24.51</text>
+    </g>
+    <!-- Row 7: PhaseAttn 1.0b E8 -->
+    <g transform="translate(20, 306)">
+      <rect x="-8" y="-6" width="558" height="28" rx="6" fill="#ff1e42" fill-opacity="0.09" stroke="#ff3b5c" stroke-opacity="0.5"/>
+      <text x="0" y="13" fill="#ffffff" font-family="Consolas, monospace" font-size="11.5" font-weight="700">PhaseAttn 1.0b E8</text>
+      <rect x="200" y="2" width="70" height="14" rx="3" fill="url(#gRed)"/>
+      <text x="385" y="13" fill="#ffffff" font-family="Consolas, monospace" font-size="11" font-weight="700">2/5 | 0.425 | 11.04</text>
+    </g>
+    <text x="20" y="350" fill="#ff748b" font-family="Consolas, monospace" font-size="11">At 1.0b: E8 Gosset cuts Answer NLL 26.5x and PPL 2.22x vs 1-bit KIVI!</text>
+  </g>
+
+  <!-- BOTTOM STRIP: Bare-Metal AMD Radeon 8060S WebGPU/Vulkan Receipt Summary -->
+  <g transform="translate(48, 492)">
+    <rect width="1184" height="104" rx="12" fill="#16060e" stroke="#ff1e42" stroke-width="1.6"/>
+    <text x="22" y="28" fill="#ff5e78" font-family="Consolas, monospace" font-size="12" font-weight="700">BARE-METAL AMD RADEON(TM) 8060S GRAPHICS (VULKAN WGSL COMPUTE RECEIPT)</text>
+    <text x="22" y="54" fill="#ffffff" font-family="Consolas, monospace" font-size="13">
+      4K Tokens (4 KV): <tspan fill="#ff748b" font-weight="700">0.055 ms</tspan> (76.2 GB/s eff, cos 0.9986)   |   16K Tokens: <tspan fill="#ff748b" font-weight="700">0.239 ms</tspan> (cos 0.9975)   |   32K Tokens: <tspan fill="#ff748b" font-weight="700">0.469 ms</tspan> (cos 0.9967)
+    </text>
+    <text x="22" y="80" fill="#c7b2b9" font-family="Consolas, monospace" font-size="12">
+      Physical VRAM per 4 KV heads @ 32K: <tspan fill="#ffbe94">FP16 32.0 MB</tspan>  -&gt;  <tspan fill="#ffffff" font-weight="700">VQ4D-256 4.50 MB (7.11x cut)</tspan>  |  <tspan fill="#ff748b" font-weight="700">E8-256 2.50 MB (12.80x cut)</tspan>
+    </text>
+  </g>
+</svg>

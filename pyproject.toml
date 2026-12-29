@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "phase-attn"
+version = "1.0.0"
+description = "Co-Rotating Pre-RoPE Gauge KV-Cache Compression via Spherical Lattice & Polar-Ring Vector Quantization"
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.10"
+authors = [
+    {name = "James Jackson", email = "235741794+jacksonjp0311-gif@users.noreply.github.com"}
+]
+dependencies = [
+    "numpy>=1.24",
+    "torch>=2.1",
+]
+
+[project.optional-dependencies]
+hf = ["transformers>=4.45"]
+dev = ["pytest>=8.0"]
+
+[project.scripts]
+phase-attn-verify = "phase_attn.receipts:cli_verify"
+
+[tool.setuptools.packages.find]
+where = ["python"]

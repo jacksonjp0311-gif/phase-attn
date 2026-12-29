@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 400" width="1280" height="400">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#050205"/>
+      <stop offset="55%" stop-color="#0e0309"/>
+      <stop offset="100%" stop-color="#060205"/>
+    </linearGradient>
+    <radialGradient id="glowR" cx="78%" cy="50%" r="36%">
+      <stop offset="0%" stop-color="#ff1e42" stop-opacity="0.34"/>
+      <stop offset="55%" stop-color="#9e0823" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#050205" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="laser" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#ff1e42"/>
+      <stop offset="55%" stop-color="#ff5e78"/>
+      <stop offset="100%" stop-color="#ff1e42" stop-opacity="0.2"/>
+    </linearGradient>
+    <filter id="neon" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="4" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#ff1e42" stroke-opacity="0.065" stroke-width="1"/>
+    </pattern>
+  </defs>
+
+  <rect width="1280" height="400" fill="url(#bg)"/>
+  <rect width="1280" height="400" fill="url(#grid)"/>
+  <rect width="1280" height="400" fill="url(#glowR)"/>
+
+  <!-- Top and bottom laser framing lines -->
+  <rect x="28" y="24" width="1224" height="352" rx="18" fill="none" stroke="#ff1e42" stroke-opacity="0.35" stroke-width="1.5"/>
+  <rect x="28" y="24" width="460" height="3" rx="1.5" fill="url(#laser)" filter="url(#neon)"/>
+
+  <!-- Right side geometric RoPE Complex Phase & Spherical Lattice Graphic -->
+  <g transform="translate(990, 200)">
+    <circle r="138" fill="none" stroke="#ff1e42" stroke-opacity="0.20" stroke-width="1.2" stroke-dasharray="6 5"/>
+    <circle r="102" fill="none" stroke="#ff1e42" stroke-opacity="0.48" stroke-width="1.6"/>
+    <circle r="60" fill="none" stroke="#ff5e78" stroke-opacity="0.65" stroke-width="1.6"/>
+    <circle r="22" fill="#ff1e42" fill-opacity="0.16" stroke="#ff5e78" stroke-width="1.4"/>
+    <line x1="-152" y1="0" x2="152" y2="0" stroke="#ff1e42" stroke-opacity="0.22" stroke-width="1"/>
+    <line x1="0" y1="-152" x2="0" y2="152" stroke="#ff1e42" stroke-opacity="0.22" stroke-width="1"/>
+
+    <!-- Helical unwinding trajectory from outer carrier orbit into zero-mean gauge core -->
+    <path d="M 132 -36 C 115 -108, 25 -134, -52 -106 C -112 -82, -118 -8, -74 52 C -42 92, 24 88, 52 44 C 72 14, 52 -32, 18 -38 C -8 -42, -26 -18, -14 6 C -6 18, 12 16, 10 0"
+          fill="none" stroke="#ff1e42" stroke-width="2.6" filter="url(#neon)"/>
+
+    <!-- 11 outer ring lattice nodes + 5 inner ring nodes -->
+    <g fill="#ffffff" stroke="#ff1e42" stroke-width="2" filter="url(#neon)">
+      <circle cx="102" cy="0" r="4.5"/><circle cx="85" cy="56" r="4.5"/><circle cx="42" cy="93" r="4.5"/>
+      <circle cx="-15" cy="101" r="4.5"/><circle cx="-67" cy="77" r="4.5"/><circle cx="-98" cy="29" r="4.5"/>
+      <circle cx="-98" cy="-29" r="4.5"/><circle cx="-67" cy="-77" r="4.5"/><circle cx="-15" cy="-101" r="4.5"/>
+      <circle cx="42" cy="-93" r="4.5"/><circle cx="85" cy="-56" r="4.5"/>
+    </g>
+    <g fill="#ff5e78" stroke="#ffffff" stroke-width="1.5">
+      <circle cx="60" cy="0" r="4"/><circle cx="19" cy="57" r="4"/><circle cx="-48" cy="35" r="4"/>
+      <circle cx="-48" cy="-35" r="4"/><circle cx="19" cy="-57" r="4"/>
+    </g>
+    <circle cx="0" cy="0" r="5" fill="#ffffff" filter="url(#neon)"/>
+    <text x="0" y="160" text-anchor="middle" fill="#c9a8b2" font-family="Consolas, monospace" font-size="11.5" letter-spacing="1.2">z_pre(t) = exp(-i theta_m t) z_post(t) - mu_m</text>
+  </g>
+
+  <!-- Left Title Block -->
+  <g transform="translate(64, 78)">
+    <rect x="0" y="0" width="256" height="28" rx="14" fill="#ff1e42" fill-opacity="0.16" stroke="#ff1e42" stroke-opacity="0.55"/>
+    <text x="16" y="18.5" fill="#ff748b" font-family="Consolas, monospace" font-size="11.5" font-weight="700" letter-spacing="1.0">RELEASE v1.0.0 | MIT LICENSE</text>
+
+    <text x="0" y="96" fill="#ffffff" font-family="Segoe UI, Arial, sans-serif" font-size="70" font-weight="800" letter-spacing="-1">Phase<tspan fill="#ff1e42" filter="url(#neon)">Attn</tspan></text>
+
+    <text x="2" y="134" fill="#e9d8de" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="500">Co-Rotating Pre-RoPE Gauge &amp; Spherical Lattice KV-Cache Compression</text>
+    <text x="2" y="162" fill="#a88b94" font-family="Consolas, monospace" font-size="13.5">Zero-Retraining Drop-In HuggingFace Cache + Bare-Metal Vulkan/WebGPU WGSL Kernels</text>
+
+    <!-- 4 Crisp KPI Pills -->
+    <g transform="translate(0, 198)">
+      <rect x="0" y="0" width="166" height="62" rx="10" fill="#12060c" stroke="#ff1e42" stroke-opacity="0.45"/>
+      <text x="14" y="22" fill="#a88b94" font-family="Consolas, monospace" font-size="10.5">PRE-RoPE VAR CUT</text>
+      <text x="14" y="48" fill="#ffffff" font-family="Consolas, monospace" font-size="21" font-weight="700">4.01<tspan fill="#ff5e78">x</tspan></text>
+
+      <rect x="180" y="0" width="186" height="62" rx="10" fill="#12060c" stroke="#ff1e42" stroke-opacity="0.45"/>
+      <text x="194" y="22" fill="#a88b94" font-family="Consolas, monospace" font-size="10.5">10-NEEDLE @ 2.0b</text>
+      <text x="194" y="48" fill="#ffffff" font-family="Consolas, monospace" font-size="21" font-weight="700">10/10 <tspan fill="#ff5e78" font-size="14">0.001 NLL</tspan></text>
+
+      <rect x="380" y="0" width="174" height="62" rx="10" fill="#12060c" stroke="#ff1e42" stroke-opacity="0.45"/>
+      <text x="394" y="22" fill="#a88b94" font-family="Consolas, monospace" font-size="10.5">QWEN2.5-7B PPL</text>
+      <text x="394" y="48" fill="#ffffff" font-family="Consolas, monospace" font-size="21" font-weight="700">+0.04 <tspan fill="#ff5e78" font-size="13">vs BF16</tspan></text>
+
+      <rect x="568" y="0" width="180" height="62" rx="10" fill="#12060c" stroke="#ff1e42" stroke-opacity="0.45"/>
+      <text x="582" y="22" fill="#a88b94" font-family="Consolas, monospace" font-size="10.5">WGSL VRAM CUT</text>
+      <text x="582" y="48" fill="#ffffff" font-family="Consolas, monospace" font-size="21" font-weight="700">7.1<tspan fill="#ff5e78">x</tspan>-12.8<tspan fill="#ff5e78">x</tspan></text>
+    </g>
+  </g>
+</svg>

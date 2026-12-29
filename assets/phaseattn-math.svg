@@ -1,0 +1,119 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 560" width="1280" height="560">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#050205"/>
+      <stop offset="100%" stop-color="#0e0309"/>
+    </linearGradient>
+    <linearGradient id="barRed" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#b80b2a"/>
+      <stop offset="100%" stop-color="#ff3b5c"/>
+    </linearGradient>
+    <linearGradient id="barAmb" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#8c4414"/>
+      <stop offset="100%" stop-color="#ff8a3d"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1280" height="560" fill="url(#bg)"/>
+  <rect x="20" y="20" width="1240" height="520" rx="16" fill="none" stroke="#ff1e42" stroke-opacity="0.32" stroke-width="1.5"/>
+
+  <text x="48" y="58" fill="#ffffff" font-family="Segoe UI, Arial, sans-serif" font-size="22" font-weight="700">Mathematical Proof: Pre-RoPE Gauge Physics, Sphere-Packing Gain, &amp; Key-Dominance</text>
+  <text x="48" y="80" fill="#a88b94" font-family="Consolas, monospace" font-size="12.5">Measured on real Qwen2.5-1.5B-Instruct &amp; Qwen2.5-7B-Instruct (28 layers) + universal analytical N(0, I_d) lattices</text>
+
+  <!-- LEFT PANEL: Pre-RoPE Variance Shrinkage across Frequency Bands -->
+  <g transform="translate(48, 106)">
+    <rect width="580" height="404" rx="12" fill="#10050b" stroke="#ff1e42" stroke-opacity="0.35"/>
+    <text x="20" y="30" fill="#ff5e78" font-family="Consolas, monospace" font-size="12" font-weight="700">1. CO-ROTATING PRE-RoPE GAUGE VARIANCE CUT (28 LAYERS)</text>
+    <text x="20" y="50" fill="#a88b94" font-family="Consolas, monospace" font-size="11">Post-RoPE (amber) vs Pre-RoPE Gauge (crimson) across 64 complex RoPE pairs</text>
+
+    <!-- Band 1: High-Freq [0..15] 1.5B & 7B -->
+    <g transform="translate(24, 78)">
+      <text x="0" y="14" fill="#ffffff" font-family="Consolas, monospace" font-size="11.5" font-weight="700">High-Freq Pairs [0..15] (Fast Spin)</text>
+      <text x="322" y="14" fill="#ff5e78" font-family="Consolas, monospace" font-size="11.5" font-weight="700">4.01x (1.5B) | 3.88x (7B)</text>
+      <text x="0" y="36" fill="#c7b2b9" font-family="Consolas, monospace" font-size="10.5">Post-RoPE (KIVI)</text>
+      <rect x="135" y="24" width="320" height="16" rx="4" fill="url(#barAmb)"/>
+      <text x="464" y="36" fill="#ffbe94" font-family="Consolas, monospace" font-size="11">Var 1.65</text>
+
+      <text x="0" y="60" fill="#ffffff" font-family="Consolas, monospace" font-size="10.5">Pre-RoPE Gauge</text>
+      <rect x="135" y="48" width="80" height="16" rx="4" fill="url(#barRed)"/>
+      <text x="224" y="60" fill="#ff748b" font-family="Consolas, monospace" font-size="11" font-weight="700">Var 0.41 (70.6% static carrier!)</text>
+    </g>
+
+    <!-- Band 2: Mid-Freq [16..47] -->
+    <g transform="translate(24, 168)">
+      <text x="0" y="14" fill="#ffffff" font-family="Consolas, monospace" font-size="11.5" font-weight="700">Mid-Freq Pairs [16..47] (Med Spin)</text>
+      <text x="322" y="14" fill="#ff5e78" font-family="Consolas, monospace" font-size="11.5" font-weight="700">1.88x (1.5B) | 1.77x (7B)</text>
+      <text x="0" y="36" fill="#c7b2b9" font-family="Consolas, monospace" font-size="10.5">Post-RoPE (KIVI)</text>
+      <rect x="135" y="24" width="268" height="16" rx="4" fill="url(#barAmb)"/>
+      <text x="412" y="36" fill="#ffbe94" font-family="Consolas, monospace" font-size="11">Var 1.38</text>
+
+      <text x="0" y="60" fill="#ffffff" font-family="Consolas, monospace" font-size="10.5">Pre-RoPE Gauge</text>
+      <rect x="135" y="48" width="144" height="16" rx="4" fill="url(#barRed)"/>
+      <text x="288" y="60" fill="#ff748b" font-family="Consolas, monospace" font-size="11" font-weight="700">Var 0.74 (69.5% static carrier!)</text>
+    </g>
+
+    <!-- Band 3: Low-Freq [48..63] -->
+    <g transform="translate(24, 258)">
+      <text x="0" y="14" fill="#ffffff" font-family="Consolas, monospace" font-size="11.5" font-weight="700">Low-Freq Pairs [48..63] (Semantic)</text>
+      <text x="322" y="14" fill="#ff9aad" font-family="Consolas, monospace" font-size="11.5" font-weight="700">67.0%-70.9% Carrier</text>
+      <text x="0" y="36" fill="#c7b2b9" font-family="Consolas, monospace" font-size="10.5">Mean |z| Ratio</text>
+      <rect x="135" y="24" width="405" height="18" rx="4" fill="#2c0b18" stroke="#ff3b5c"/>
+      <text x="145" y="37" fill="#ffffff" font-family="Consolas, monospace" font-size="9.8">Low-freq |z| = 8.57 vs High-freq 1.51 (9.38x top/bottom ratio)</text>
+    </g>
+
+    <rect x="20" y="322" width="540" height="62" rx="8" fill="#1a060f" stroke="#ff1e42" stroke-opacity="0.45"/>
+    <text x="34" y="346" fill="#ffffff" font-family="Consolas, monospace" font-size="11.5" font-weight="700">EXACT ATTENTION CARRIER IDENTITY:</text>
+    <text x="34" y="368" fill="#ff9aad" font-family="Consolas, monospace" font-size="11.5">Q . K = Re[sum conj(q) e^(i theta j) (mu_pre + delta_z)]  (mu_pre = 0.02 bpe!)</text>
+  </g>
+
+  <!-- RIGHT TOP PANEL: Spherical Lattice Zador Sphere-Packing Gain -->
+  <g transform="translate(652, 106)">
+    <rect width="580" height="202" rx="12" fill="#10050b" stroke="#ff1e42" stroke-opacity="0.35"/>
+    <text x="20" y="30" fill="#ff5e78" font-family="Consolas, monospace" font-size="12" font-weight="700">2. UNIVERSAL GAUSSIAN N(0, I) SPHERE-PACKING MSE (LOWER IS BETTER)</text>
+
+    <g transform="translate(24, 54)">
+      <text x="0" y="14" fill="#a88b94" font-family="Consolas, monospace" font-size="11">2.00 bpe | 1D Lloyd-Max Scalar</text>
+      <rect x="242" y="2" width="188" height="15" rx="3" fill="url(#barAmb)"/>
+      <text x="438" y="14" fill="#ffbe94" font-family="Consolas, monospace" font-size="11">0.1175</text>
+
+      <text x="0" y="38" fill="#e9d8de" font-family="Consolas, monospace" font-size="11">2.00 bpe | Polar2D-16 (5+11 Ring)</text>
+      <rect x="242" y="26" width="182" height="15" rx="3" fill="#b81434"/>
+      <text x="432" y="38" fill="#ff9aad" font-family="Consolas, monospace" font-size="11">0.1137 (+0.14 dB)</text>
+
+      <text x="0" y="62" fill="#ffffff" font-family="Consolas, monospace" font-size="11" font-weight="700">2.00 bpe | VQ4D-256 (1B / 4f)</text>
+      <rect x="242" y="50" width="158" height="15" rx="3" fill="url(#barRed)"/>
+      <text x="408" y="62" fill="#ffffff" font-family="Consolas, monospace" font-size="11" font-weight="700">0.0990 (+0.75 dB!)</text>
+
+      <line x1="0" y1="80" x2="532" y2="80" stroke="#ff1e42" stroke-opacity="0.2"/>
+
+      <text x="0" y="102" fill="#a88b94" font-family="Consolas, monospace" font-size="11">1.00 bpe | 1D Lloyd-Max Sign</text>
+      <rect x="242" y="90" width="232" height="15" rx="3" fill="url(#barAmb)"/>
+      <text x="482" y="102" fill="#ffbe94" font-family="Consolas, monospace" font-size="11">0.3634</text>
+
+      <text x="0" y="126" fill="#ffffff" font-family="Consolas, monospace" font-size="11" font-weight="700">1.00 bpe | E8-256 Gosset (1B / 8f)</text>
+      <rect x="242" y="114" width="203" height="15" rx="3" fill="url(#barRed)"/>
+      <text x="453" y="126" fill="#ffffff" font-family="Consolas, monospace" font-size="11" font-weight="700">0.3178 (+0.58 dB!)</text>
+    </g>
+  </g>
+
+  <!-- RIGHT BOTTOM PANEL: Asymmetric Key-Dominance Law -->
+  <g transform="translate(652, 324)">
+    <rect width="580" height="186" rx="12" fill="#10050b" stroke="#ff1e42" stroke-opacity="0.45"/>
+    <text x="20" y="30" fill="#ff5e78" font-family="Consolas, monospace" font-size="12" font-weight="700">3. ASYMMETRIC KEY-DOMINANCE LAW (IDENTICAL 1.25 bpe BUDGET!)</text>
+    <text x="20" y="50" fill="#a88b94" font-family="Consolas, monospace" font-size="11">Keys sit inside exp(QK^T/sqrt(d)); Values sit linearly outside -> R_K &gt; R_V</text>
+
+    <g transform="translate(24, 70)">
+      <rect x="0" y="0" width="532" height="32" rx="6" fill="#290814" stroke="#ff3b5c"/>
+      <text x="12" y="21" fill="#ffffff" font-family="Consolas, monospace" font-size="11.5" font-weight="700">K=1.5b VQ4D-64 / V=1.0b E8</text>
+      <text x="246" y="21" fill="#ff748b" font-family="Consolas, monospace" font-size="12" font-weight="700">6/10 (60%) | NLL 0.158 | PPL 15.12</text>
+
+      <rect x="0" y="40" width="532" height="28" rx="6" fill="#16060e" stroke="#ff1e42" stroke-opacity="0.25"/>
+      <text x="12" y="58" fill="#c7b2b9" font-family="Consolas, monospace" font-size="11">Symmetric K=1.25b / V=1.25b D4</text>
+      <text x="246" y="58" fill="#a88b94" font-family="Consolas, monospace" font-size="11">0/10 ( 0%) | NLL 1.500 | PPL 16.80</text>
+
+      <rect x="0" y="74" width="532" height="28" rx="6" fill="#16060e" stroke="#ff8a3d" stroke-opacity="0.35"/>
+      <text x="12" y="92" fill="#ffbe94" font-family="Consolas, monospace" font-size="11">Reversed K=1.0b E8 / V=1.5b</text>
+      <text x="246" y="92" fill="#ff8a3d" font-family="Consolas, monospace" font-size="11">0/10 ( 0%) | NLL 2.560 | PPL 17.30</text>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,14 @@
+[package]
+name = "phaseattn-gpu"
+version = "1.0.0"
+edition = "2021"
+description = "Bare-metal WebGPU/Vulkan compute kernel for PhaseAttn Co-Rotating Pre-RoPE Gauge Spherical Lattice KV-Cache pack, unpack, and attention scoring."
+license = "MIT"
+
+[dependencies]
+bytemuck = { version = "1.18", features = ["derive"] }
+pollster = "0.4"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+sha2 = "0.10"
+wgpu = "24.0"

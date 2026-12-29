@@ -1,0 +1,284 @@
+{
+  "project": "PhaseAttn",
+  "version": "1.0.0",
+  "receipt_type": "real_open_weight_llm_kv_compression_verification",
+  "hardware": "AMD Ryzen AI MAX+ 395 (16 CPU threads, 0.0 MB GPU VRAM, BF16 reference)",
+  "qwen25_1_5b_dropin_10needle": {
+    "model": "Qwen/Qwen2.5-1.5B-Instruct",
+    "ctx_tokens": 1321,
+    "cont_tokens": 167,
+    "gauge_physics": {
+      "num_layers": 28,
+      "head_dim": 128,
+      "bands": {
+        "high_freq": {
+          "pair_range": [
+            0,
+            15
+          ],
+          "post_rope_variance": 1.6601,
+          "pre_rope_gauge_variance": 0.4145,
+          "variance_reduction_x": 4.0054,
+          "range_reduction_x": 1.67,
+          "carrier_energy_pct": 70.59
+        },
+        "mid_freq": {
+          "pair_range": [
+            16,
+            47
+          ],
+          "post_rope_variance": 1.5153,
+          "pre_rope_gauge_variance": 0.7328,
+          "variance_reduction_x": 2.0679,
+          "range_reduction_x": 1.24,
+          "carrier_energy_pct": 70.82
+        },
+        "low_freq": {
+          "pair_range": [
+            48,
+            63
+          ],
+          "post_rope_variance": 2.6016,
+          "pre_rope_gauge_variance": 2.6005,
+          "variance_reduction_x": 1.0004,
+          "range_reduction_x": 1.0,
+          "carrier_energy_pct": 67.36
+        }
+      }
+    },
+    "kivi_2bit_baseline": {
+      "preset": "kivi_2bit_postrope",
+      "nominal_payload_bpe": 2.0,
+      "effective_physical_bpe": 2.35,
+      "compression_ratio": 6.81,
+      "needle_hits": 5,
+      "needle_total": 10,
+      "answer_nll": 1.847,
+      "continuation_ppl": 16.55
+    },
+    "kivi_1bit_baseline": {
+      "preset": "kivi_1bit_postrope",
+      "nominal_payload_bpe": 1.0,
+      "effective_physical_bpe": 1.36,
+      "compression_ratio": 11.76,
+      "needle_hits": 0,
+      "needle_total": 10,
+      "answer_nll": 5.245,
+      "continuation_ppl": 24.38
+    },
+    "dropin_cache_results": [
+      {
+        "preset": "bf16_oracle",
+        "nominal_payload_bpe": 16.0,
+        "effective_physical_bpe": 16.0,
+        "physical_bytes": 37875712,
+        "bf16_bytes": 37875712,
+        "compression_ratio": 1.0,
+        "needle_hits": 10,
+        "needle_total": 10,
+        "answer_nll": 0.0002,
+        "continuation_ppl": 12.7736
+      },
+      {
+        "preset": "phase-2bit",
+        "nominal_payload_bpe": 2.0,
+        "effective_physical_bpe": 2.3532,
+        "physical_bytes": 5570656,
+        "bf16_bytes": 37875712,
+        "compression_ratio": 6.799,
+        "needle_hits": 10,
+        "needle_total": 10,
+        "answer_nll": 0.0005,
+        "continuation_ppl": 12.7402
+      },
+      {
+        "preset": "phase-1.5bit-asym",
+        "nominal_payload_bpe": 1.5,
+        "effective_physical_bpe": 1.8608,
+        "physical_bytes": 4404960,
+        "bf16_bytes": 37875712,
+        "compression_ratio": 8.598,
+        "needle_hits": 10,
+        "needle_total": 10,
+        "answer_nll": 0.0162,
+        "continuation_ppl": 14.0895
+      },
+      {
+        "preset": "phase-1.5bit",
+        "nominal_payload_bpe": 1.5,
+        "effective_physical_bpe": 1.8608,
+        "physical_bytes": 4404960,
+        "bf16_bytes": 37875712,
+        "compression_ratio": 8.598,
+        "needle_hits": 7,
+        "needle_total": 10,
+        "answer_nll": 0.2028,
+        "continuation_ppl": 14.2537
+      },
+      {
+        "preset": "phase-1.25bit-asym",
+        "nominal_payload_bpe": 1.25,
+        "effective_physical_bpe": 1.6146,
+        "physical_bytes": 3822112,
+        "bf16_bytes": 37875712,
+        "compression_ratio": 9.91,
+        "needle_hits": 5,
+        "needle_total": 10,
+        "answer_nll": 0.1616,
+        "continuation_ppl": 15.1806
+      },
+      {
+        "preset": "phase-1bit-e8",
+        "nominal_payload_bpe": 1.0,
+        "effective_physical_bpe": 1.3684,
+        "physical_bytes": 3239264,
+        "bf16_bytes": 37875712,
+        "compression_ratio": 11.693,
+        "needle_hits": 0,
+        "needle_total": 10,
+        "answer_nll": 2.8655,
+        "continuation_ppl": 18.1758
+      }
+    ]
+  },
+  "qwen25_7b_multiscale_5needle": {
+    "model": "Qwen/Qwen2.5-7B-Instruct",
+    "ctx_tokens": 863,
+    "cont_tokens": 85,
+    "gauge_physics": {
+      "High-Freq [0..15]": {
+        "post_var": 1.6335,
+        "pre_var": 0.421,
+        "var_cut_x": 3.8805,
+        "carrier_energy_pct": 70.2
+      },
+      "Mid-Freq  [16..47]": {
+        "post_var": 1.3398,
+        "pre_var": 0.7578,
+        "var_cut_x": 1.7681,
+        "carrier_energy_pct": 67.25
+      },
+      "Low-Freq  [48..63]": {
+        "post_var": 2.536,
+        "pre_var": 2.5359,
+        "var_cut_x": 1.0,
+        "carrier_energy_pct": 70.87
+      }
+    },
+    "results": [
+      {
+        "method": "0_full_bf16",
+        "payload_bpe": 16.0,
+        "physical_bpe": 16.0,
+        "compression_ratio": 1.0,
+        "needle_hits": 5,
+        "needle_total": 5,
+        "answer_nll": 0.0,
+        "continuation_ppl": 5.2739
+      },
+      {
+        "method": "1_kivi_2bit_postrope",
+        "payload_bpe": 2.0,
+        "physical_bpe": 2.4647,
+        "compression_ratio": 6.492,
+        "needle_hits": 5,
+        "needle_total": 5,
+        "answer_nll": 0.1917,
+        "continuation_ppl": 5.8638
+      },
+      {
+        "method": "2_phaseattn_2b_vq4d256",
+        "payload_bpe": 2.0,
+        "physical_bpe": 2.4737,
+        "compression_ratio": 6.468,
+        "needle_hits": 5,
+        "needle_total": 5,
+        "answer_nll": 0.0,
+        "continuation_ppl": 5.3056
+      },
+      {
+        "method": "3_phaseattn_1.5b_K2_V1E8_asym",
+        "payload_bpe": 1.5,
+        "physical_bpe": 1.9853,
+        "compression_ratio": 8.059,
+        "needle_hits": 5,
+        "needle_total": 5,
+        "answer_nll": 0.0,
+        "continuation_ppl": 6.0201
+      },
+      {
+        "method": "4_phaseattn_1.5b_vq4d64_sym",
+        "payload_bpe": 1.5,
+        "physical_bpe": 1.9853,
+        "compression_ratio": 8.059,
+        "needle_hits": 4,
+        "needle_total": 5,
+        "answer_nll": 0.0,
+        "continuation_ppl": 6.1267
+      },
+      {
+        "method": "5_phaseattn_1.25b_K1.5_V1E8",
+        "payload_bpe": 1.25,
+        "physical_bpe": 1.7411,
+        "compression_ratio": 9.19,
+        "needle_hits": 3,
+        "needle_total": 5,
+        "answer_nll": 0.0023,
+        "continuation_ppl": 7.3833
+      },
+      {
+        "method": "6_kivi_1bit_postrope",
+        "payload_bpe": 1.0,
+        "physical_bpe": 1.4878,
+        "compression_ratio": 10.754,
+        "needle_hits": 0,
+        "needle_total": 5,
+        "answer_nll": 11.2707,
+        "continuation_ppl": 24.5055
+      },
+      {
+        "method": "7_phaseattn_1.0b_E8_gosset",
+        "payload_bpe": 1.0,
+        "physical_bpe": 1.4969,
+        "compression_ratio": 10.689,
+        "needle_hits": 2,
+        "needle_total": 5,
+        "answer_nll": 0.4245,
+        "continuation_ppl": 11.0393
+      },
+      {
+        "method": "8_postrope_vq4d256_no_gauge",
+        "payload_bpe": 2.0,
+        "physical_bpe": 2.4737,
+        "compression_ratio": 6.468,
+        "needle_hits": 5,
+        "needle_total": 5,
+        "answer_nll": 0.0,
+        "continuation_ppl": 5.3949
+      }
+    ]
+  },
+  "honest_falsifications": [
+    {
+      "id": "X1",
+      "hypothesis": "Naive all-head ultrasound SLSC across W_O V",
+      "outcome": "Falsified: 0/3 recall, 0.63 AUROC (trained Qwen heads are near-orthogonal, CF=0.0815 vs 1/12=0.0833)."
+    },
+    {
+      "id": "X2",
+      "hypothesis": "Local avg_pool(9) high-pass spike detection for multi-token needles",
+      "outcome": "Falsified: adjacent passkey digits cancel each other inside local average window."
+    },
+    {
+      "id": "X3",
+      "hypothesis": "Single-pass Logit-Lens late-layer flip/KL hallucination detector",
+      "outcome": "Falsified: 0.50-0.61 AUROC vs 0.8485 for plain softmax entropy."
+    },
+    {
+      "id": "X4",
+      "hypothesis": "Query-agnostic token eviction (H2O, SnapKV-blind, StreamingLLM) at 4x-10x",
+      "outcome": "Falsified: 0/5 to 1/5 recall when questions arrive after document compression."
+    }
+  ],
+  "receipt_sha256": "54c3ab16ca26d05b9b5fc8058ad992f60645274e6e7605756dd44d596d2c5003"
+}
