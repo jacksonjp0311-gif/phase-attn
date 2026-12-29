@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "phase-attn"
-version = "2.0.0"
+version = "3.0.0"
 description = "Co-Rotating Pre-RoPE Gauge KV-Cache Compression via Spherical Lattice & Polar-Ring Vector Quantization"
 readme = "README.md"
 license = {text = "MIT"}

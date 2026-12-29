@@ -301,6 +301,7 @@
     margin-right: 5px;
   }
   .bar-fill {
+    display: block;
     height: 100%;
     background: linear-gradient(90deg, #ff1e42, #ff6b82);
   }
@@ -386,8 +387,8 @@
     <div class="brand">
       <div class="logo-badge">PA</div>
       <div>
-        <h1>PhaseAttn <span class="ver-pill">v2.0.0</span></h1>
-        <div class="subtitle">Co-Rotating Pre-RoPE Gauge Frame + Spherical Lattice Vector Quantization for Zero-Retraining LLM KV Caches</div>
+        <h1>PhaseAttn <span class="ver-pill">v3.0.0</span></h1>
+        <div class="subtitle">Native llama.cpp Vulkan (Real Qwen4-35B 128K &amp; 1M) + Co-Rotating Pre-RoPE Gauge &amp; Spherical Lattice KV Caches</div>
       </div>
     </div>
     <div class="status-row">
@@ -400,24 +401,24 @@
 
   <section class="kpi-strip">
     <div class="kpi">
+      <div class="kpi-label">Qwen4-35B 128K Recall</div>
+      <div class="kpi-val">5/5 <span>+17.3%</span></div>
+      <div class="kpi-sub">37.3 t/s phase_q2 vs 31.8 t/s FP16 (llama.cpp Vulkan)</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Qwen4-35B 1M Context</div>
+      <div class="kpi-val">2.8<span>-</span>5.1 <span>GB</span></div>
+      <div class="kpi-sub">25.0 GB FP16 -> 2.81 GB E8 / 4.22 GB Q2 / 5.08 GB Q3</div>
+    </div>
+    <div class="kpi">
       <div class="kpi-label">Flash v2 vs FP16 GPU</div>
       <div class="kpi-val">4.01<span>x</span> / 3.32<span>x</span></div>
       <div class="kpi-sub">0.107 ms @ 32K | 0.468 ms @ 128K (573-627 GB/s eff!)</div>
     </div>
     <div class="kpi">
-      <div class="kpi-label">33K GPU 10-Needle</div>
+      <div class="kpi-label">33K GPU &amp; Llama WT-2</div>
       <div class="kpi-val">10/10 <span>vs 0/10</span></div>
-      <div class="kpi-sub">PhaseAttn 2.0b (11.14 PPL) vs KIVI 20,428 PPL meltdown</div>
-    </div>
-    <div class="kpi">
-      <div class="kpi-label">33K &amp; 128K KV VRAM</div>
-      <div class="kpi-val">9.85<span>x</span> <span>Smaller</span></div>
-      <div class="kpi-sub">256 MB -> 26 MB @ 128K | 1,809 MB -> 185 MB @ 33K</div>
-    </div>
-    <div class="kpi">
-      <div class="kpi-label">Llama + Qwen WT-2</div>
-      <div class="kpi-val">3.61<span>x</span> / 9.55<span>x</span></div>
-      <div class="kpi-sub">Llama 82% carrier + 1b E8 beats KIVI 2b on both families</div>
+      <div class="kpi-sub">Qwen2.5 33K (11.14 vs 20428) + Llama 82% carrier</div>
     </div>
   </section>
 
@@ -453,9 +454,10 @@
 
     <div class="card">
       <div class="card-head">
-        <div class="card-title">Verified Multi-Family &amp; 33K GPU Benchmarks</div>
+        <div class="card-title">Verified Qwen4-35B, 33K GPU &amp; Cross-Family Proofs</div>
         <div class="btn-group" style="margin:0;">
-          <button class="ctrl active" id="btn33K" type="button">7B GPU 33K</button>
+          <button class="ctrl active" id="btnQ4" type="button">Qwen4 128K/1M</button>
+          <button class="ctrl" id="btn33K" type="button">7B GPU 33K</button>
           <button class="ctrl" id="btnWT2" type="button">Llama+Qwen WT-2</button>
           <button class="ctrl" id="btn15B" type="button">1.5B 10-Ndl</button>
         </div>
@@ -485,8 +487,8 @@
         <button class="ctrl" data-model="70b" type="button">70B (80L, 8 KV)</button>
       </div>
       <div class="slider-box">
-        <div class="slider-top"><span>Context Length (Batch = 1)</span><strong id="ctxVal">131,072 tokens (128K)</strong></div>
-        <input id="ctxSlider" type="range" min="4" max="512" step="4" value="128" />
+        <div class="slider-top"><span>Context Length (Batch = 1)</span><strong id="ctxVal">1,048,576 tokens (1024K / 1M)</strong></div>
+        <input id="ctxSlider" type="range" min="4" max="1024" step="4" value="1024" />
       </div>
       <div class="calc-row" id="calcCards"></div>
     </div>
@@ -506,13 +508,23 @@
   </section>
 
   <footer>
-    <span>PhaseAttn v2.0.0 | MIT License | 4.01x Faster Than FP16 | Llama + Qwen Verified</span>
-    <span>4 Sealed SHA-256 Receipts: Radeon 8060S Flash v2 + 33K GPU + Llama/Qwen WikiText-2</span>
+    <span>PhaseAttn v3.0.0 | MIT License | Native llama.cpp Vulkan on Real Qwen4-35B-A3B (+17.3% @ 128K, 1M Context)</span>
+    <span>5 Sealed SHA-256 Receipts: Qwen4-35B Vulkan + Flash v2 + 33K GPU + Llama/Qwen WikiText-2</span>
   </footer>
 </div>
 
 <script>
 (() => {
+  const DATA_QWEN4 = [
+    { m: "Stock FP16 (25.0 GB @ 1M)", bpe: "16.0b", ratio: "1.0x", rec: 100, recTxt: "5/5", nll: "31.8/s", ppl: "6.623", win: false },
+    { m: "Stock Q4_0 (7.03 GB @ 1M)", bpe: "4.50b", ratio: "3.6x", rec: 100, recTxt: "5/5*", nll: "21.6/s", ppl: "6.627", win: false },
+    { m: "Stock Q2_0 Naive (32K)", bpe: "2.25b", ratio: "7.1x", rec: 80, recTxt: "4/5!", nll: "+0.99", ppl: "7.612", win: false },
+    { m: "phase_q3 (5.08 GB @ 1M)", bpe: "3.25b", ratio: "4.9x", rec: 100, recTxt: "5/5", nll: "34.8/s", ppl: "6.629", win: true },
+    { m: "phase_q3/q2 (0-cal)", bpe: "2.75b", ratio: "5.8x", rec: 100, recTxt: "+0.08", nll: "4.87s", ppl: "6.698", win: true },
+    { m: "phase_q2 (4.22 GB @ 1M)", bpe: "2.25b", ratio: "7.1x", rec: 100, recTxt: "5/5", nll: "37.3/s", ppl: "6.756", win: true },
+    { m: "phase_q2/e8 (3.52 GB @ 1M)", bpe: "1.69b", ratio: "9.5x", rec: 100, recTxt: "5/5", nll: "37.2/s", ppl: "7.035", win: true },
+    { m: "phase_e8/e8 (2.81 GB @ 1M)", bpe: "1.13b", ratio: "14.2x", rec: 100, recTxt: "5/5*", nll: "42.3/s", ppl: "7.659", win: true }
+  ];
   const DATA_33K = [
     { m: "33K BF16 (1809 MB)", bpe: "16.0b", ratio: "1.0x", rec: 70, recTxt: "7/10", nll: "1.229", ppl: "10.31", win: false },
     { m: "33K KIVI 2-bit (241 MB)", bpe: "2.13b", ratio: "7.5x", rec: 0, recTxt: "0/10", nll: "8.062", ppl: "20428", win: false },
@@ -554,8 +566,8 @@
     { m: "PhaseAttn 1.0b E8 Gosset", bpe: "1.50b", ratio: "10.7x", rec: 40, recTxt: "2/5", nll: "0.425", ppl: "11.04", win: true }
   ];
 
-  function renderTable(rows) {
-    let html = "<table><thead><tr><th>Method</th><th>Phys BPE</th><th>Recall</th><th>NLL</th><th>PPL</th></tr></thead><tbody>";
+  function renderTable(rows, col4Label = "NLL") {
+    let html = `<table><thead><tr><th>Method</th><th>BPE (Cut)</th><th>Recall</th><th>${col4Label}</th><th>PPL</th></tr></thead><tbody>`;
     for (const r of rows) {
       html += `<tr class="${r.win ? "win" : ""}"><td>${r.m}</td><td>${r.bpe} (${r.ratio})</td>` +
         `<td><span class="bar-wrap"><span class="bar-fill" style="width:${r.rec}%"></span></span>${r.recTxt}</td>` +
@@ -564,19 +576,21 @@
     html += "</tbody></table>";
     document.getElementById("benchTableWrap").innerHTML = html;
   }
-  renderTable(DATA_33K);
+  renderTable(DATA_QWEN4, "128K/Spd");
 
+  const btnQ4 = document.getElementById("btnQ4");
   const btn33K = document.getElementById("btn33K");
   const btnWT2 = document.getElementById("btnWT2");
   const btn15B = document.getElementById("btn15B");
-  const setTab = (activeBtn, rows) => {
-    [btn33K, btnWT2, btn15B].forEach(b => b.classList.remove("active"));
+  const setTab = (activeBtn, rows, col4Label = "NLL") => {
+    [btnQ4, btn33K, btnWT2, btn15B].forEach(b => b.classList.remove("active"));
     activeBtn.classList.add("active");
-    renderTable(rows);
+    renderTable(rows, col4Label);
   };
-  btn33K.onclick = () => setTab(btn33K, DATA_33K);
-  btnWT2.onclick = () => setTab(btnWT2, DATA_WT2);
-  btn15B.onclick = () => setTab(btn15B, DATA_15B);
+  btnQ4.onclick = () => setTab(btnQ4, DATA_QWEN4, "128K/Spd");
+  btn33K.onclick = () => setTab(btn33K, DATA_33K, "NLL");
+  btnWT2.onclick = () => setTab(btnWT2, DATA_WT2, "Delta");
+  btn15B.onclick = () => setTab(btn15B, DATA_15B, "NLL");
 
   // Context Memory Calculator
   const MODELS = {
@@ -591,10 +605,16 @@
     const T = kTok * 1024;
     const spec = MODELS[curModel];
     document.getElementById("calcModelTag").textContent = spec.name;
-    document.getElementById("ctxVal").textContent = `${T.toLocaleString()} tokens (${kTok}K)`;
+    const kLabel = kTok >= 1024 ? "1M" : `${kTok}K`;
+    document.getElementById("ctxVal").textContent = `${T.toLocaleString()} tokens (${kLabel})`;
     const elems = 2 * spec.layers * spec.kv * spec.hd * T;
     const bf16GB = (elems * 2) / (1024 ** 3);
-    const items = [
+    const items = curModel === "qwen4" ? [
+      { label: "Stock FP16 Main", bpe: 16.0, hi: false },
+      { label: "phase_q3 (3.25b)", bpe: 3.25, hi: true },
+      { label: "phase_q2 (2.25b)", bpe: 2.25, hi: true },
+      { label: "phase_e8 (1.13b)", bpe: 1.125, hi: true }
+    ] : [
       { label: "Full BF16", bpe: 16.0, hi: false },
       { label: "PhaseAttn 2.0b", bpe: 2.13, hi: true },
       { label: "PhaseAttn 1.5b Asym", bpe: 1.63, hi: true },

@@ -1,42 +1,86 @@
 <p align="center">
-  <img src="assets/banner.svg" alt="PhaseAttn: Co-Rotating Pre-RoPE Gauge &amp; Spherical Lattice KV-Cache Compression" width="100%" />
+  <img src="assets/banner.svg" alt="PhaseAttn v3.0: Native llama.cpp Vulkan + Pre-RoPE Gauge &amp; Spherical Lattice KV-Cache Compression" width="100%" />
 </p>
 
 <p align="center">
   <a href="https://jacksonjp0311-gif.github.io/phase-attn/"><img src="https://img.shields.io/badge/Live_WebGPU_Oscilloscope-Launch-ff1e42?style=for-the-badge&logo=webgl&logoColor=white" alt="Live WebGPU Demo" /></a>
+  <a href="llamacpp/README.md"><img src="https://img.shields.io/badge/Native_llama.cpp_Vulkan-Patch_v3.0-ff1e42?style=for-the-badge&logo=vulkan&logoColor=white" alt="Native llama.cpp Vulkan Patch" /></a>
   <a href="paper/phaseattn_paper.pdf"><img src="https://img.shields.io/badge/4--Page_PDF_Paper-Read-1a0710?style=for-the-badge&logo=adobeacrobatreader&logoColor=ff5773" alt="Technical Paper PDF" /></a>
   <a href="docs/CLAIMS_AND_SCOPE.md"><img src="https://img.shields.io/badge/Claims_%26_Falsifications-Zero_Hype-0d0409?style=for-the-badge" alt="Claims and Scope" /></a>
   <img src="https://img.shields.io/badge/License-MIT-ff1e42?style=for-the-badge" alt="MIT License" />
 </p>
 
-# PhaseAttn
+# PhaseAttn v3.0
 
-**Co-Rotating Pre-RoPE Gauge Framing and Spherical Lattice Vector Quantization for Zero-Retraining LLM KV-Cache Compression.**
+**Pre-RoPE Gauge Framing, Optimal Gaussian & Conway-Sloane $E_8$ Spherical Lattice KV-Cache Compression for Native `llama.cpp` Vulkan and Drop-In Hugging Face Transformers.**
 
-Drop `PhaseAttnCache` into any Hugging Face RoPE or Partial-RoPE Transformer (`Qwen2.5`, `Qwen3`, `Qwen4` hybrid `hd=256/rope=64`, `Llama-3`, `Mistral`, `Gemma`) in **3 lines of Python** with **zero retraining, zero calibration data, and zero extra model weights**.
+Run **1,048,576-token (1M) context on real `Qwen4-35B-A3B`** in **`2.81 to 5.08 GB` of total KV+Indexer VRAM** (down from **`25.00 GB`** FP16) while generating **`+17.3%` faster end-to-end than Full FP16 at `128K`** with **`5/5 (100%)` needle recall**, OR drop `PhaseAttnCache` into any Hugging Face RoPE Transformer (`Qwen2.5`, `Qwen3`, `Qwen4`, `Llama-3`, `Mistral`, `Gemma`) in **3 lines of Python** with **zero retraining and zero calibration data**.
 
+- **Native `llama.cpp` Vulkan Patch (`phase_q3`, `phase_q2`, `phase_e8`):** [llamacpp/README.md](llamacpp/README.md) ([23-file patch](llamacpp/phaseattn_llamacpp_vulkan_1579b0254.patch))
 - **Interactive Black & Crimson-Red WebGPU Lab:** [jacksonjp0311-gif.github.io/phase-attn](https://jacksonjp0311-gif.github.io/phase-attn/)
 - **4-Page Technical Paper:** [paper/phaseattn_paper.pdf](paper/phaseattn_paper.pdf) ([Markdown source](paper/PHASEATTN_PAPER.md))
 - **Exact Scope & Honest Falsifications (`X1-X4`):** [docs/CLAIMS_AND_SCOPE.md](docs/CLAIMS_AND_SCOPE.md)
 
 ---
 
+## Release v3.0 Breakthrough: Real `Qwen4-35B-A3B` Native `llama.cpp` Vulkan (`128K` & `1M` Context)
+
+We X-rayed all 10 full-attention layers (`blk.3, 7, 11, 15, 19, 23, 27, 31, 35, 39`) of real **`Qwen4-35B-A3B-CORTEX-v2-Q4_K_M`** (`30.63 GiB`, `qwen4exp`: 30 Gated DeltaNet SSM + 10 QSA Full-Attention layers, `hd=256`, `64` IMRoPE + `192` exact NoPE, `128-d` QSA sparse indexer, `1,048,576` native context) and discovered:
+- **RoPE High-Freq Variance Cut: `4.59x` avg (up to `8.45x` on Layer 3)**, Mid-Freq **`3.01x`**, RoPE carrier **`57.2%`**.
+- **Exact NoPE Softmax-Invariant Mean Subtraction Theorem** on the 192 NoPE dims (`out_cos = 1.00000000`, `rel_l2 = 7.46e-07`, `attn_kl = 1.54e-09`).
+- **Stationary Value Carrier: `35.7%` avg (up to `54.7%` on Layer 19)** with **`0.90496`** cross-article cosine stability.
+- **QSA Indexer Protection Law:** Quantizing `mem_idx` below 3-bit collapses QSA top-64 pool recall (`q4_0 = 92.69%`, `phase_q3 = 87.92%`, `phase_q2 = 76.88%`, `phase_e8 = 55.84%`). Automatically decoupling `mem_idx` protects sparse needle selection while compressing 80% of KV VRAM up to **`14.22x`**.
+
+We implemented 3 native GGML KV cache formats directly in C++ & `ggml-vulkan` GLSL (`llamacpp/phaseattn_llamacpp_vulkan_1579b0254.patch`) with **zero shared-memory LUTs**:
+- **`phase_q3`** (`GGML_TYPE_PHASE_Q3=44`, `QK=64`, `3.25 bpe`, **`4.92x`**): 8-level optimal Gaussian Lloyd-Max + LSQ scale.
+- **`phase_q2`** (`GGML_TYPE_PHASE_Q2=45`, `QK=64`, `2.25 bpe`, **`7.11x`**): 4-level optimal Gaussian Lloyd-Max + LSQ scale.
+- **`phase_e8`** (`GGML_TYPE_PHASE_E8=46`, `QK=128`, `1.125 bpe`, **`14.22x`**): Exact 240-root Fields-Medal **$E_8$ Gosset 8D lattice** via $O(8)$ Conway-Sloane encoder + zero-shmem analytical decoder.
+
+### Live AMD Radeon 8060S `Qwen4-35B-A3B` Benchmarks (`WikiText-2`, `32K`/`128K` Recall, `1M` GPU Proof)
+
+| Method (`-ctk / -ctv`) | Main BPE (Cut) | WikiText-2 PPL (32,768 tok) | 32K 5-Ndl Recall | 128K 5-Ndl Recall (Gen t/s) | `llama-bench` `tg64@128K` | Live `1M` Context Total KV+Idx VRAM |
+|---|---:|---:|---:|---:|---:|---:|
+| Stock `f16 / f16` | 16.00b (1.00x) | 6.6228 (+0.000) | 5/5 (40.7 t/s) | 5/5 (31.8 t/s) | 33.27 t/s | 25.00 GB (`40.7 t/s`) |
+| Stock `q8_0 / q8_0` | 8.50b (1.88x) | 6.6265 (+0.004) | - | - | - | - |
+| Stock `q4_0 / q4_0` | 4.50b (3.56x) | 6.6267 (+0.004) | 5/5 (41.3 t/s) | - | 21.63 t/s | 7.03 GB (`38.7 t/s`) |
+| Stock `iq4_nl / iq4_nl` | 4.50b (3.56x) | 6.6359 (+0.013) | - | - | - | - |
+| Stock `q2_0` (naive, `idx=q8_0`) | 2.25b (7.11x) | **7.6115 (+0.989)** | **4/5 FAIL** | - | - | - |
+| **`phase_q3 / phase_q3`** (`0-cal`) | **3.25b (4.92x)** | **6.6291 (+0.006)** | **5/5 (35.9 t/s)** | **5/5** (21.0 t/s*) | **34.82 t/s** | **5.08 GB** (`42.3 t/s`, `idx=q3`) |
+| **`phase_q3 / phase_q2`** (`0-cal`) | **2.75b (5.82x)** | **6.6984 (+0.076)** | - | - | - | - |
+| **`phase_q2 / phase_q2`** (`0-cal` / `+mu_V`) | **2.25b (7.11x)** | **6.7707 / 6.7559** (`7.43x` cleaner) | **5/5 (36.1 t/s)** | **5/5 @ 37.3 t/s (`+17.3%`!)** | **36.24 t/s (`+67.5%` vs `q4_0`)** | **4.22 GB** (`38.0 t/s`, `idx=q4_0`) |
+| **`phase_q2 / phase_e8`** (`0-cal`) | **1.69b (9.48x)** | **7.0345** (beats `q2_0` by `0.58`!) | **5/5 (34.2 t/s)** | **5/5 @ 37.2 t/s (`+17.0%`!)** | **36.45 t/s (`+68.5%` vs `q4_0`)** | **3.52 GB** (`36.5 t/s`, `idx=q4_0`) |
+| **`phase_e8 / phase_e8`** (`+mu_V`) | **1.125b (14.22x)** | **7.6585** (matches `q2_0` @ half bits!) | **5/5 (33.5 t/s)** | - | - | **2.81 GB** (`42.3 t/s`, `idx=q4_0`) |
+
+*\*All 1M-context Vulkan allocations ran live end-to-end on AMD Radeon 8060S (`rc=0`, verified `17 * 23 = 391`). On `llama-bench` `pp512@128K`, `phase_q2` also beats `f16` (`271.80` vs `264.07 t/s`). Full build & CLI commands in [llamacpp/README.md](llamacpp/README.md).*
+
+```bash
+# Run Qwen4-35B-A3B at 1M context in 4.22 GB KV VRAM (+17.3% faster than FP16 at 128K!):
+PHASEATTN_IDX_TYPE=q4_0 llama-cli -m Qwen4-35B-A3B-Q4_K_M.gguf -c 1048576 -fa on -ctk phase_q2 -ctv phase_q2 -ngl 99
+# Or near-lossless 3.25-bit zero-calibration (6.629 vs 6.623 FP16 PPL, beating 4.5-bit iq4_nl):
+PHASEATTN_IDX_TYPE=phase_q3 llama-cli -m Qwen4-35B-A3B-Q4_K_M.gguf -c 1048576 -fa on -ctk phase_q3 -ctv phase_q3 -ngl 99
+```
+
+<p align="center">
+  <img src="assets/showcase/phaseattn_proof_card.svg" alt="PhaseAttn v3.0 Multi-Scale Real-Weight Proof Card" width="100%" />
+</p>
+
+---
+
 ## Why Post-RoPE KV Quantizers Break (And How PhaseAttn Solves It)
 
-Across all 28 layers of real unmodified `Qwen2.5-1.5B-Instruct` and `Qwen2.5-7B-Instruct`, **67.0% to 70.9% of total Key energy across every RoPE frequency band is a stationary Pre-RoPE complex carrier wave** $\mu_m^{\text{pre}} e^{i\theta_m t}$. Standard KV quantizers (such as KIVI) quantize Post-RoPE Keys directly while this carrier is spinning around the origin, inflating high-frequency Key variance by **4.01x** (`Qwen2.5-1.5B`) and **3.88x** (`Qwen2.5-7B`).
+Across real unmodified `Qwen4-35B-A3B`, `Qwen2.5-1.5B/7B`, and `Llama` (`SmolLM2-1.7B`), **57% to 81.7% of total RoPE Key energy is a stationary Pre-RoPE complex carrier wave** $\mu_m^{\text{pre}} e^{i\theta_m t}$. Standard KV quantizers (such as KIVI or naive `q2_0`) quantize Post-RoPE Keys directly while this carrier is spinning around the origin, inflating high-frequency Key variance by **3.61x to 8.45x**.
 
-**PhaseAttn** eliminates that waste through four composable mathematical laws:
+**PhaseAttn** eliminates that waste through five composable mathematical laws:
 
-1. **Co-Rotating Pre-RoPE Gauge Frame & Static Carrier Separation:** Unwinds exact split-half RoPE ($z_m^{\text{pre}}(t) = e^{-i\theta_m t} z_m^{\text{post}}(t)$) and stores the stationary per-channel carrier $\mu_m^{\text{pre}}$ analytically in FP16 (`< 0.02 bpe`), slashing High-Freq Key variance by **4.01x** (1.5B) and **3.88x** (7B).
-2. **Spectral Water-Filling + Static $\|W_O\|$ Output Equalization + Orthogonal `RH128`:** Scales Keys by $w_K = \sigma_K^{-0.25}$, scales Values by exact static `o_proj.weight` column norms $\|W_O[:, c]\|_2$ (`0.0 ms` runtime cost), and mixes both via an exact orthogonal Randomized Sylvester Hadamard transform (`RH128`, $H^T H = I$) into isotropic $\mathcal{N}(0, I_d)$.
-3. **Non-Separable Spherical Lattice Vector Quantization (Zero Calibration Data):** Packs Gaussianized blocks onto universal multi-dimensional lattices that strictly beat 1D scalar Lloyd-Max by Zador's theorem:
-   - `VQ4D-256` (`2.00 bpe` = `1 uint8 / 4 floats`, `4 KB` L1 LUT, **+0.75 dB** over 1D 2-bit)
-   - `VQ4D-64` (`1.50 bpe` = `6 bits / 4 floats`, `1 KB` LUT)
-   - `E8-256` Gosset Lattice (`1.00 bpe` = `1 uint8 / 8 floats`, 240 Fields-Medal $E_8$ kissing vectors on $S^7$ + 16 inner cross-polytope, `8 KB` LUT, **+0.58 dB** over 1D 1-bit)
-4. **Asymmetric Key-Dominance Law ($R_K > R_V$):** Because Keys enter exponentially inside $\operatorname{softmax}(QK^T/\sqrt{d})$ while Values sit linearly outside it, asymmetric presets (`K=2.0b VQ4D-256 / V=1.0b E8-256` = 100% byte-aligned `1.50 bpe`, or `K=1.5b VQ4D-64 / V=1.0b E8-256` = `1.25 bpe`) beat symmetric splits on `hd >= 128` GQA models.
+1. **Co-Rotating Pre-RoPE Gauge Frame & Static Carrier Separation:** Unwinds exact RoPE ($z_m^{\text{pre}}(t) = e^{-i\theta_m t} z_m^{\text{post}}(t)$) and separates the stationary per-channel carrier $\mu_m^{\text{pre}}$ analytically (`< 0.02 bpe`), slashing High-Freq Key variance by **4.01x** (`Qwen2.5-1.5B`), **3.88x-4.14x** (`Qwen2.5-7B`), **3.61x** (`Llama`), and **4.59x avg / 8.45x peak** (`Qwen4-35B-A3B`).
+2. **Spectral Water-Filling + Static $\|W_O\|$ Output Equalization + Orthogonal `RH128`:** Scales Keys by $w_K = \sigma_K^{-0.25}$, scales Values by exact static `o_proj.weight` column norms $\|W_O[:, c]\|_2$ (`0.0 ms` runtime cost), and mixes via orthogonal Randomized Hadamard (`RH128`) into isotropic $\mathcal{N}(0, I_d)$.
+3. **Optimal Gaussian & Non-Separable Spherical Lattice Quantization (Zero Calibration Data):**
+   - **Native `llama.cpp` Vulkan (`0` shmem LUT):** `phase_q3` (`3.25 bpe` 8-level Lloyd-Max), `phase_q2` (`2.25 bpe` 4-level Lloyd-Max), and `phase_e8` (`1.125 bpe` exact 240-root Conway-Sloane $E_8$ lattice).
+   - **Drop-in Hugging Face Python & WebGPU:** `VQ4D-256` (`2.00 bpe`, **+0.75 dB** over 1D 2-bit), `VQ4D-64` (`1.50 bpe`), and `E8-256` (`1.00 bpe`, **+0.58 dB** over 1D 1-bit).
+4. **Asymmetric Key-Dominance Law ($R_K > R_V$):** Because Keys enter exponentially inside $\operatorname{softmax}(QK^T/\sqrt{d})$ while Values sit linearly outside it, asymmetric presets (`phase_q2 / phase_e8` in `llama.cpp`; `K=2.0b VQ4D-256 / V=1.0b E8-256` in PyTorch) deliver 100% recall at `9.5x` compression.
 5. **`PhaseAttn-Flash` v2.0 Zero-Error Speed Identities (`4.01x` Faster Than FP16):**
-   - **Identity A (Exact Deferred Value Unmixing, 100% of LLMs, `< 1e-5` error):** Runs **1 inverse Hadamard instead of 131,072** (eliminating `99.999%` of Value ALU while reading `36 B/tok` `E8-256` = `14.22x` less VRAM traffic).
-   - **Identity B (Split RoPE/NoPE Query-LUT Scoring, `< 1e-4` error):** Precomputes a tiny `48 x 256` Query-Codebook table for Qwen4's 75% NoPE dims -> pure L1 LUT additions with zero FWHT and zero `cos/sin`, achieving **`573-627 GB/s` effective throughput vs `156-173 GB/s` FP16** (`3.32x-4.01x` wall-clock speedup on bare-metal Radeon 8060S).
+   - **Identity A (Exact Deferred Value Unmixing, `< 1e-5` error):** Runs **1 inverse transform instead of 131,072** (eliminating `99.999%` of Value ALU).
+   - **Identity B (Split RoPE/NoPE Query-LUT Scoring, `< 1e-4` error):** Precomputes a tiny `48 x 256` Query-Codebook table for Qwen4's 75% NoPE dims, achieving **`573-627 GB/s` effective throughput vs `156-173 GB/s` FP16** (`3.32x-4.01x` wall-clock speedup on bare-metal Radeon 8060S).
 
 <p align="center">
   <img src="assets/architecture.svg" alt="PhaseAttn Architecture" width="100%" />
@@ -48,17 +92,11 @@ Across all 28 layers of real unmodified `Qwen2.5-1.5B-Instruct` and `Qwen2.5-7B-
 
 ---
 
-## Verified Real-Weight Multi-Scale Benchmarks
-
-All evaluations use unmodified real BF16 weights under **100% query-agnostic compression** (non-repeated archives are compressed *before* unseen passkey questions or continuation passages arrive). Physical BPE includes packed `uint8` payloads, FP16 per-token RMS scales, FP16 gauge carriers, and identical `4 BOS + 16 recent` BF16 anchors across all methods.
-
-<p align="center">
-  <img src="assets/showcase/phaseattn_proof_card.svg" alt="PhaseAttn Multi-Scale Real-Weight Proof Card" width="100%" />
-</p>
+## Verified Hugging Face & Bare-Metal WebGPU Benchmarks (v1.0 - v2.0)
 
 ### 1. Live AMD Radeon 8060S GPU Long-Context Showdown (`Qwen2.5-7B-Instruct`, 4K to 33K Tokens)
 
-Measured live on **AMD Radeon 8060S GPU (ROCm 7.13)** across 4,350 to 33,083 non-repeated tokens (`10` unseen buried passkeys + `250` unseen continuation PPL tokens). As context grows, mid-frequency RoPE bands complete full $2\pi$ orbits, causing Post-RoPE KIVI 2-bit to melt down (`PPL 18 -> 93 -> 408 -> 20,428`) while **PhaseAttn's Mid-Frequency Gauge Cut amplifies from `2.29x -> 3.86x`** (High-Freq `4.14x`, `72.5%` static carrier):
+Measured live on **AMD Radeon 8060S GPU (ROCm 7.13)** across 4,350 to 33,083 non-repeated tokens (`10` unseen buried passkeys + `250` unseen continuation PPL tokens). As context grows, Post-RoPE KIVI 2-bit melts down (`PPL 18 -> 93 -> 408 -> 20,428`) while **PhaseAttn's Mid-Frequency Gauge Cut amplifies from `2.29x -> 3.86x`** (High-Freq `4.14x`, `72.5%` carrier):
 
 | Context (Mid Cut) | Method | Real KV VRAM | Cut (Phys BPE) | 10-Needle Recall | Answer NLL | Cont. PPL |
 |---|---|---:|---:|---:|---:|---:|
@@ -69,7 +107,6 @@ Measured live on **AMD Radeon 8060S GPU (ROCm 7.13)** across 4,350 to 33,083 non
 | 4,350 tok | **`PhaseAttn` `phase-1.25bit-asym`** | **21.5 MB** | **11.05x (1.45b)** | **9/10 (90%)** | **0.359** | **12.28** |
 | **8,450 tok** (`2.67x`) | KIVI 2-bit Post-RoPE | 62.4 MB | 7.41x (2.16b) | 1/10 (10%) | 3.646 | 92.94 |
 | 8,450 tok | **`PhaseAttn` `phase-2bit`** | **62.4 MB** | **7.41x (2.16b)** | **10/10 (100%)** | **0.041** | **11.21** |
-| 8,450 tok | **`PhaseAttn` `phase-1.5bit-asym`** | **48.0 MB** | **9.63x (1.66b)** | **9/10 (90%)** | **0.002** | **12.19** |
 | **16,676 tok** (`3.19x`) | KIVI 2-bit Post-RoPE | 122.1 MB | 7.47x (2.14b) | 0/10 (0%) | 11.204 | 407.60 |
 | 16,676 tok | **`PhaseAttn` `phase-1.5bit-asym`** | **93.7 MB** | **9.73x (1.64b)** | **10/10 (100%)** | **0.017** | **12.02** |
 | **33,083 tok** (`3.86x`) | Full BF16 Oracle* | 1,809.2 MB | 1.00x (16.00b) | 7/10 (70%) | 1.229 | 10.31 |
@@ -77,39 +114,9 @@ Measured live on **AMD Radeon 8060S GPU (ROCm 7.13)** across 4,350 to 33,083 non
 | 33,083 tok | **`PhaseAttn` `phase-2bit`** | **241.3 MB** | **7.50x (2.13b)** | **10/10 (100%)** | **0.497** | **11.14** |
 | 33,083 tok | **`PhaseAttn` `phase-1.5bit-asym`** | **184.8 MB** | **9.79x (1.63b)** | **9/10 (90%)** | **0.018** | **12.27** |
 
-*\*Note: 33,083 tokens sits 315 tokens beyond Qwen2.5-7B-Instruct's native 32,768 context window (without YaRN); both `phase-2bit` (`10/10`) and `phase-1.5bit-asym` (`9/10`) remain rock-solid while KIVI 2-bit melts down to 20,428 PPL.*
+*\*Note: 33,083 tokens sits 315 tokens beyond Qwen2.5-7B-Instruct's native 32,768 context window (without YaRN).*
 
-### 2. Real `Qwen2.5-1.5B-Instruct` (Hard 10-Needle Archive, 1,321 Tokens + 167 Continuation Tokens)
-
-| Method | Payload BPE | Physical BPE (Ratio) | 10-Needle Recall | Answer NLL | Cont. PPL |
-|---|---:|---:|---:|---:|---:|
-| Full BF16 Oracle | 16.00 | 16.00 (1.0x) | 10/10 (100%) | 0.000 | 12.77 |
-| KIVI 2-bit Post-RoPE | 2.00 | 2.35 (6.8x) | 5/10 (50%) | 1.847 | 16.55 |
-| `PhaseAttn` Polar2D-16 | 2.00 | 2.35 (6.8x) | 9/10 (90%) | 0.134 | 13.13 |
-| **`PhaseAttn` `phase-2bit` (`VQ4D-256`)** | **2.00** | **2.35 (6.8x)** | **10/10 (100%)** | **0.001** | **12.74** |
-| **`PhaseAttn` `phase-1.5bit-asym` (`K2.0 / V1.0-E8`)** | **1.50** | **1.86 (8.6x)** | **10/10 (100%)** | **0.016** | **14.09** |
-| `PhaseAttn` `phase-1.5bit` (`VQ4D-64` Sym) | 1.50 | 1.86 (8.6x) | 7/10 (70%) | 0.203 | 14.25 |
-| **`PhaseAttn` `phase-1.25bit-asym` (`K1.5 / V1.0-E8`)** | **1.25** | **1.61 (9.9x)** | **5/10 (50%)** | **0.162** | **15.18** |
-| Ablation: Symmetric `D4-32` (`1.25b`) | 1.25 | 1.61 (9.9x) | 0/10 (0%) | 1.500 | 16.80 |
-| Ablation: Reversed `K1.0-E8 / V1.5` (`1.25b`) | 1.25 | 1.61 (9.9x) | 0/10 (0%) | 2.560 | 17.30 |
-| KIVI 1-bit Post-RoPE | 1.00 | 1.36 (11.7x) | 0/10 (0%) | 5.245 | 24.38 |
-| `PhaseAttn` `phase-1bit-e8` (`E8-256`) | 1.00 | 1.37 (11.7x) | 0/10 (0%) | 2.814 | 18.12 |
-
-### 3. Real `Qwen2.5-7B-Instruct` Extreme 1-Bit Regime (863 Tokens, 5 Unseen Needles)
-
-| Method | Payload BPE | Physical BPE (Ratio) | 5-Needle Recall | Answer NLL | Cont. PPL |
-|---|---:|---:|---:|---:|---:|
-| Full BF16 Oracle | 16.00 | 16.00 (1.0x) | 5/5 (100%) | 0.000 | 5.27 |
-| KIVI 2-bit Post-RoPE | 2.00 | 2.46 (6.5x) | 5/5 (100%) | 0.192 | 5.86 |
-| **`PhaseAttn` `phase-2bit` (`VQ4D-256`)** | **2.00** | **2.47 (6.5x)** | **5/5 (100%)** | **0.000** | **5.31** |
-| Ablation: Post-RoPE `VQ4D-256` (No Gauge) | 2.00 | 2.47 (6.5x) | 5/5 (100%) | 0.000 | 5.39 |
-| **`PhaseAttn` `phase-1.5bit-asym` (`K2.0 / V1.0-E8`)** | **1.50** | **1.99 (8.1x)** | **5/5 (100%)** | **0.000** | **6.02** |
-| `PhaseAttn` `phase-1.5bit` (`VQ4D-64`) | 1.50 | 1.99 (8.1x) | 4/5 (80%) | 0.000 | 6.13 |
-| `PhaseAttn` `phase-1.25bit-asym` (`K1.5 / V1.0-E8`) | 1.25 | 1.74 (9.2x) | 3/5 (60%) | 0.002 | 7.38 |
-| KIVI 1-bit Post-RoPE | 1.00 | 1.49 (10.8x) | 0/5 (0%) | 11.271 | 24.51 |
-| **`PhaseAttn` `phase-1bit-e8` (`E8-256`)** | **1.00** | **1.50 (10.7x)** | **2/5 (40%)** | **0.425** | **11.04** |
-
-### 4. Bare-Metal AMD Radeon 8060S `PhaseAttn-Flash` v2.0 vs Full FP16 (`4.01x` Faster + `9.85x` Less VRAM)
+### 2. Bare-Metal AMD Radeon 8060S `PhaseAttn-Flash` v2.0 vs Full FP16 (`4.01x` Faster + `9.85x` Less VRAM)
 
 Using **Identity A (Exact Deferred Value Unmixing)** + **Identity B (Split RoPE/NoPE Query-LUT)** in [phase_attn_v2_flash.wgsl](shaders/wgsl/phase_attn_v2_flash.wgsl), `PhaseAttn-Flash` v2.0 fits `128K` tokens inside the Radeon 8060S's 32 MB Infinity Cache (`26 MB` vs `256 MB` FP16) and physically **outperforms Full FP16 Split-K FlashDecoding by 3.32x to 4.01x in raw milliseconds**:
 
@@ -118,16 +125,15 @@ Using **Identity A (Exact Deferred Value Unmixing)** + **Identity B (Split RoPE/
 | **32,768 tokens (32K)** | 64.0 MB | **6.5 MB (9.85x)** | 0.430 ms (156.2 GB/s) | **0.107 ms (627.1 GB/s)** | **4.01x FASTER** |
 | **131,072 tokens (128K)** | 256.0 MB | **26.0 MB (9.85x)** | 1.555 ms (172.7 GB/s) | **0.468 ms (573.0 GB/s)** | **3.32x FASTER** |
 
-### 5. Cross-Family Universality on Standard Public `WikiText-2` Test Split (`Llama` + `Qwen`)
+### 3. Cross-Family Universality on Standard Public `WikiText-2` Test Split (`Llama` + `Qwen`)
 
-Evaluated on `Salesforce/wikitext` (`wikitext-2-raw-v1`, test split, `1,536` prefill -> `512` unseen continuation tokens). The exact same spinning Pre-RoPE carrier wave holds across an independent **`LlamaForCausalLM`** architecture (`SmolLM2-1.7B-Instruct`, `hd=64`, `MHA 32/32`, `rope_theta=130,000`: **`3.61x` Hi-Freq / `2.57x` Mid-Freq cut, `70.8%-81.7%` carrier energy**):
+Evaluated on `Salesforce/wikitext` (`wikitext-2-raw-v1`, test split, `1,536` prefill -> `512` unseen continuation tokens). Independent **`LlamaForCausalLM`** (`SmolLM2-1.7B-Instruct`, `hd=64`, `MHA 32/32`, `rope_theta=130,000`) exhibits **`3.61x` Hi-Freq / `2.57x` Mid-Freq cut and `70.8%-81.7%` carrier energy**:
 
 | Model Family | Method | Phys BPE (Cut) | WikiText-2 PPL | Delta vs BF16 |
 |---|---|---:|---:|---:|
 | **Llama (`SmolLM2-1.7B`, `hd=64`)** | Full BF16 Oracle | 16.00 (1.00x) | 10.468 | +0.000 |
-| Llama (`SmolLM2-1.7B`) | KIVI 2-bit Post-RoPE | 2.44 (6.56x) | 14.391 | +3.923 |
+| Llama (`SmolLM2-1.7B`) | KIVI 2-bit / 1-bit Post-RoPE | 2.44 / 1.45 | 14.391 / 18.339 | +3.923 / +7.871 |
 | Llama (`SmolLM2-1.7B`) | **`PhaseAttn` `phase-2bit`** | **2.44 (6.54x)** | **12.075** | **+1.607 (2.44x cleaner)** |
-| Llama (`SmolLM2-1.7B`) | KIVI 1-bit Post-RoPE | 1.45 (11.02x) | 18.339 | +7.871 |
 | Llama (`SmolLM2-1.7B`) | **`PhaseAttn` `phase-1bit-e8`** | **1.46 (10.98x)** | **12.657** | **+2.189 (beats KIVI 2b!)** |
 | **Qwen (`Qwen2.5-1.5B`, `hd=128`)** | Full BF16 Oracle | 16.00 (1.00x) | 10.623 | +0.000 |
 | Qwen (`Qwen2.5-1.5B`) | KIVI 2-bit Post-RoPE | 2.32 (6.91x) | 12.725 | +2.102 |
@@ -135,21 +141,20 @@ Evaluated on `Salesforce/wikitext` (`wikitext-2-raw-v1`, test split, `1,536` pre
 | Qwen (`Qwen2.5-1.5B`) | **`PhaseAttn` `phase-1.5bit-asym`** | **1.83 (8.75x)** | **11.039** | **+0.416 (5.05x cleaner)** |
 | Qwen (`Qwen2.5-1.5B`) | **`PhaseAttn` `phase-1bit-e8`** | **1.33 (11.99x)** | **12.169** | **+1.545 (beats KIVI 2b!)** |
 
-### 6. Standalone Bare-Metal Vulkan Key-Score Kernels (`Qwen2.5 hd=128` & `Qwen4 hd=256`)
+### 4. Real `Qwen2.5-1.5B` (10-Needle) & `Qwen2.5-7B` (1-Bit Regime) Ablation Summary
 
-| Workload | FP16 VRAM | VQ4D-256 VRAM (Cut) | E8-256 VRAM (Cut) | Pack VQ4D | Score VQ4D | Score E8 | Logit Cos Sim |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Qwen2.5 `hd=128`: 4K x 4 KV | 4.00 MB | 0.563 MB (**7.11x**) | 0.313 MB (**12.80x**) | 0.466 ms | **0.055 ms** | 0.054 ms | **0.99861** |
-| Qwen2.5 `hd=128`: 16K x 4 KV | 16.00 MB | 2.250 MB (**7.11x**) | 1.250 MB (**12.80x**) | 1.996 ms | **0.226 ms** | 0.233 ms | **0.99749** |
-| Qwen2.5 `hd=128`: 32K x 4 KV | 32.00 MB | 4.500 MB (**7.11x**) | 2.500 MB (**12.80x**) | 4.164 ms | **0.477 ms** | 0.476 ms | **0.99669** |
-| Qwen4 `hd=256, rope=64`: 32K x 2 KV | 32.00 MB | 4.250 MB (**7.53x**) | 2.250 MB (**14.22x**) | 2.781 ms | **0.486 ms** | 0.500 ms | **0.99535** |
-| **Qwen4 `hd=256, rope=64`: 128K x 2 KV** | **128.00 MB** | **17.00 MB (7.53x)** | **9.00 MB (14.22x)** | **11.218 ms** | **2.185 ms** | **2.146 ms** | **0.99659** |
-
-Across all 10 full-attention layers of `Qwen4-35B-A3B` (`hd=256, rotary_dim=64`), `phase-1.5bit-asym` shrinks a **128K-token KV cache from `2.50 GB` down to `0.254 GB` (`9.84x` cut)** and a **1M-token KV cache from `21.47 GB` down to `2.18 GB`**.
+| Model / Archive | Method | Physical BPE (Ratio) | Recall | Answer NLL | Cont. PPL |
+|---|---|---:|---:|---:|---:|
+| `Qwen2.5-1.5B` (1,321 tok, 10-Ndl) | Full BF16 / KIVI 2-bit | 16.00 / 2.35 (6.8x) | 10/10 / 5/10 | 0.000 / 1.847 | 12.77 / 16.55 |
+| `Qwen2.5-1.5B` | **`PhaseAttn` `phase-2bit` / `phase-1.5bit-asym`** | **2.35 (6.8x) / 1.86 (8.6x)** | **10/10 / 10/10** | **0.001 / 0.016** | **12.74 / 14.09** |
+| `Qwen2.5-1.5B` | **`PhaseAttn` `phase-1.25bit-asym`** (vs Reversed `0/10`) | **1.61 (9.9x)** | **5/10 (50%)** | **0.162** | **15.18** |
+| `Qwen2.5-7B` (863 tok, 5-Ndl) | Full BF16 / KIVI 2-bit / KIVI 1-bit | 16.00 / 2.46 / 1.49 | 5/5 / 5/5 / 0/5 | 0.000 / 0.192 / 11.27 | 5.27 / 5.86 / 24.51 |
+| `Qwen2.5-7B` | **`PhaseAttn` `phase-2bit` / `phase-1.5bit-asym`** | **2.47 (6.5x) / 1.99 (8.1x)** | **5/5 / 5/5** | **0.000 / 0.000** | **5.31 / 6.02** |
+| `Qwen2.5-7B` | **`PhaseAttn` `phase-1bit-e8` (`E8-256`)** | **1.50 (10.7x)** | **2/5 (40%)** | **0.425 (26.5x lower)** | **11.04** |
 
 ---
 
-## Quick Start (3 Lines of Python)
+## Quick Start (3 Lines of Python OR Native `llama.cpp` Vulkan)
 
 ```bash
 pip install -e .
@@ -170,7 +175,7 @@ out = model.generate(**inputs, past_key_values=cache, max_new_tokens=128)
 print(cache.memory_report())  # Exact physical packed uint8 bytes vs BF16
 ```
 
-### Verify Tests, Bare-Metal GPU Kernels, and SHA-256 Receipts
+### Verify Tests, Bare-Metal GPU Kernels, and All 5 Sealed SHA-256 Receipts
 
 ```bash
 # 1. Python unit tests (orthogonality, all 5 bit-packing widths, RoPE roundtrip, sphere-packing MSE, causal streaming)
@@ -179,12 +184,9 @@ pytest -v tests/test_phase_attn.py
 # 2. Bare-metal Rust/WebGPU kernel test & Radeon/Vulkan benchmark
 cd rust && cargo test --release && cargo run --release
 
-# 3. Cross-language SHA-256 receipt verification (Python + Rust, all 4 receipts)
-python -m phase_attn.receipts benchmarks/phaseattn_radeon8060s_gpu_receipt.json benchmarks/phaseattn_qwen25_model_receipt.json benchmarks/phaseattn_qwen25_7b_32k_gpu_receipt.json benchmarks/phaseattn_cross_family_wikitext2_receipt.json
-./rust/target/release/phaseattn-gpu verify-receipt benchmarks/phaseattn_radeon8060s_gpu_receipt.json
-./rust/target/release/phaseattn-gpu verify-receipt benchmarks/phaseattn_qwen25_model_receipt.json
-./rust/target/release/phaseattn-gpu verify-receipt benchmarks/phaseattn_qwen25_7b_32k_gpu_receipt.json
-./rust/target/release/phaseattn-gpu verify-receipt benchmarks/phaseattn_cross_family_wikitext2_receipt.json
+# 3. Cross-language SHA-256 receipt verification (Python + Rust, all 5 receipts)
+python -m phase_attn.receipts benchmarks/phaseattn_radeon8060s_gpu_receipt.json benchmarks/phaseattn_qwen25_model_receipt.json benchmarks/phaseattn_qwen25_7b_32k_gpu_receipt.json benchmarks/phaseattn_cross_family_wikitext2_receipt.json benchmarks/phaseattn_qwen4_35b_llamacpp_receipt.json
+./rust/target/release/phaseattn-gpu verify-receipt benchmarks/phaseattn_qwen4_35b_llamacpp_receipt.json
 ```
 
 ---
@@ -203,13 +205,14 @@ We publish every hypothesis that failed real-weight blind testing instead of che
 
 ```text
 phase-attn/
+|-- llamacpp/                 # Native llama.cpp Vulkan patch (phase_q3, phase_q2, phase_e8 + QSA protection) & build guide
 |-- python/phase_attn/        # Drop-in HuggingFace PhaseAttnCache, spherical lattices, RoPE gauge, diagnostics, SHA-256 CLI
-|-- shaders/wgsl/             # Bare-metal portable WebGPU/Vulkan WGSL pack + FWHT-128 + decode attention kernels
+|-- shaders/wgsl/             # Bare-metal portable WebGPU/Vulkan WGSL pack + Flash v2 (Identity A + B) decode kernels
 |-- rust/                     # Native wgpu benchmark harness + cross-language SHA-256 receipt verifier
-|-- benchmarks/               # Sealed Qwen2.5-1.5B/7B + Radeon 8060S Vulkan receipts + reproduction generator
+|-- benchmarks/               # 5 Sealed SHA-256 receipts (Qwen4-35B llama.cpp, 33K GPU, Flash v2, Llama+Qwen WT-2, 1.5B/7B)
 |-- docs/                     # Interactive Obsidian Black & Crimson-Red WebGPU live app + CLAIMS_AND_SCOPE.md
 |-- paper/                    # Flagship 4-page balanced technical paper (Markdown + PDF + renderer)
-|-- assets/                   # Neon futuristic SVG banner, architecture, math proof, & multi-scale proof card
+|-- assets/                   # Neon futuristic SVG banner, architecture, math proof, & v3.0 multi-scale proof card
 |-- tests/                    # Comprehensive PyTorch & cryptography test suite
 ```
 

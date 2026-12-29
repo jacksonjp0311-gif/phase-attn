@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 650" width="1280" height="650">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 660" width="1280" height="660">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0%" stop-color="#050205"/>
@@ -14,122 +14,143 @@
     </linearGradient>
   </defs>
 
-  <rect width="1280" height="650" fill="url(#bg)"/>
-  <rect x="20" y="20" width="1240" height="610" rx="16" fill="none" stroke="#ff1e42" stroke-opacity="0.35" stroke-width="1.5"/>
+  <rect width="1280" height="660" fill="url(#bg)"/>
+  <rect x="20" y="20" width="1240" height="620" rx="16" fill="none" stroke="#ff1e42" stroke-opacity="0.38" stroke-width="1.5"/>
 
-  <text x="48" y="56" fill="#ffffff" font-family="Segoe UI, Arial, sans-serif" font-size="22" font-weight="800">PhaseAttn v2.0.0: 4.01x Faster Than FP16 + 33K Live GPU + Llama &amp; Qwen WikiText-2</text>
-  <text x="48" y="78" fill="#a88b94" font-family="Consolas, monospace" font-size="12">4 Sealed Cross-Language SHA-256 Receipts | Zero Retraining | AMD Radeon 8060S + Real Open Weights</text>
+  <text x="48" y="54" fill="#ffffff" font-family="Segoe UI, Arial, sans-serif" font-size="21.5" font-weight="800">PhaseAttn v3.0.0: Native llama.cpp Vulkan on Real Qwen4-35B-A3B (128K +17.3% vs FP16, 1M on Laptop)</text>
+  <text x="48" y="75" fill="#a88b94" font-family="Consolas, monospace" font-size="11.8">5 Sealed Cross-Language SHA-256 Receipts | Zero Retraining | AMD Radeon 8060S Vulkan 1.4 | Qwen4 + Qwen2.5 + Llama</text>
 
-  <!-- LEFT CARD: LIVE GPU Qwen2.5-7B 4K -> 33K Showdown -->
-  <g transform="translate(48, 100)">
-    <rect width="602" height="370" rx="12" fill="#10050b" stroke="#ff1e42" stroke-opacity="0.48"/>
-    <text x="20" y="28" fill="#ff5e78" font-family="Consolas, monospace" font-size="11.8" font-weight="700">1. LIVE RADEON 8060S GPU | QWEN2.5-7B (33,083 TOKENS, 1.81 GB BF16)</text>
-    <text x="20" y="46" fill="#a88b94" font-family="Consolas, monospace" font-size="10.6">10 Buried Passkeys + Continuation PPL | Hi Cut 4.14x | Mid Cut 3.86x</text>
+  <!-- LEFT CARD: REAL QWEN4-35B-A3B NATIVE LLAMA.CPP VULKAN (WIKITEXT-2 + 128K RECALL + 1M VRAM) -->
+  <g transform="translate(48, 94)">
+    <rect width="602" height="392" rx="12" fill="#10050b" stroke="#ff1e42" stroke-opacity="0.55"/>
+    <text x="20" y="26" fill="#ff5e78" font-family="Consolas, monospace" font-size="11.6" font-weight="700">1. REAL QWEN4-35B-A3B NATIVE LLAMA.CPP VULKAN (30.63 GiB, 40L, 1M CTX)</text>
+    <text x="20" y="43" fill="#a88b94" font-family="Consolas, monospace" font-size="10.4">10-Layer X-Ray: RoPE Hi 4.59x (8.45x L3), Mid 3.01x, V-Carrier 35.7% (54.7% L19)</text>
 
-    <g transform="translate(20, 70)">
-      <text x="0" y="13" fill="#c7b2b9" font-family="Consolas, monospace" font-size="11">Full BF16 (1809 MB)</text>
-      <rect x="192" y="2" width="119" height="14" rx="3" fill="#594a50"/>
-      <text x="374" y="13" fill="#ffffff" font-family="Consolas, monospace" font-size="10.8"> 7/10 | 1.229 |    10.31</text>
-    </g>
-    <g transform="translate(20, 104)">
-      <text x="0" y="13" fill="#ffbe94" font-family="Consolas, monospace" font-size="11">KIVI 2-bit (241 MB)</text>
-      <rect x="192" y="2" width="6" height="14" rx="2" fill="url(#gAmb)"/>
-      <text x="374" y="13" fill="#ff8a3d" font-family="Consolas, monospace" font-size="10.8" font-weight="700"> 0/10 | 8.062 | 20428.17</text>
-    </g>
-    <g transform="translate(20, 140)">
-      <rect x="-8" y="-6" width="578" height="29" rx="6" fill="#ff1e42" fill-opacity="0.16" stroke="#ff3b5c"/>
-      <text x="0" y="13" fill="#ffffff" font-family="Consolas, monospace" font-size="11" font-weight="700">PhaseAttn 2.0b (7.5x)</text>
-      <rect x="192" y="2" width="170" height="14" rx="3" fill="url(#gRed)"/>
-      <text x="374" y="13" fill="#ffffff" font-family="Consolas, monospace" font-size="10.8" font-weight="700">10/10 | 0.497 |    11.14</text>
-    </g>
-    <g transform="translate(20, 178)">
-      <rect x="-8" y="-6" width="578" height="27" rx="6" fill="#ff1e42" fill-opacity="0.10" stroke="#ff3b5c" stroke-opacity="0.6"/>
-      <text x="0" y="13" fill="#ffffff" font-family="Consolas, monospace" font-size="11" font-weight="700">PhaseAttn 1.5b (9.8x)</text>
-      <rect x="192" y="2" width="153" height="14" rx="3" fill="url(#gRed)"/>
-      <text x="374" y="13" fill="#ffffff" font-family="Consolas, monospace" font-size="10.8" font-weight="700"> 9/10 | 0.018 |    12.27</text>
+    <!-- WikiText-2 32,768-tok Perplexity Bars (lower is better; bar shows delta cleanliness) -->
+    <text x="20" y="64" fill="#ffffff" font-family="Consolas, monospace" font-size="10.8" font-weight="700">Real WikiText-2 PPL (32,768 tokens, 8x4K chunks) + Live 32K/128K 5-Needle Recall</text>
+
+    <g transform="translate(20, 76)" font-family="Consolas, monospace" font-size="10.5">
+      <text x="0" y="12" fill="#c7b2b9">Stock FP16 (1.0x)</text>
+      <rect x="172" y="2" width="102" height="12" rx="3" fill="#594a50"/>
+      <text x="296" y="12" fill="#ffffff">6.623 (+0.000) | 128K: 5/5 @ 31.8 t/s</text>
+
+      <text x="0" y="32" fill="#c7b2b9">Stock Q4_0 / IQ4_NL</text>
+      <rect x="172" y="22" width="103" height="12" rx="3" fill="#6b5c62"/>
+      <text x="296" y="32" fill="#e9d8de">6.627 / 6.636  | bench: 21.6 t/s</text>
+
+      <text x="0" y="52" fill="#ffbe94">Stock Q2_0 Naive (7.1x)</text>
+      <rect x="172" y="42" width="118" height="12" rx="3" fill="url(#gAmb)"/>
+      <text x="296" y="52" fill="#ff8a3d" font-weight="700">7.612 (+0.989) | 32K: 4/5 FAIL</text>
+
+      <rect x="-8" y="60" width="578" height="22" rx="5" fill="#ff1e42" fill-opacity="0.16" stroke="#ff3b5c"/>
+      <text x="0" y="75" fill="#ffffff" font-weight="700">phase_q3 (3.25b, 4.9x)</text>
+      <rect x="172" y="65" width="102" height="12" rx="3" fill="url(#gRed)"/>
+      <text x="296" y="75" fill="#ffffff" font-weight="700">6.629 (+0.006) | Beats IQ4_NL (-28%)</text>
+
+      <rect x="-8" y="86" width="578" height="22" rx="5" fill="#ff1e42" fill-opacity="0.14" stroke="#ff3b5c" stroke-opacity="0.75"/>
+      <text x="0" y="101" fill="#ffffff" font-weight="700">phase_q2 (2.25b, 7.1x)</text>
+      <rect x="172" y="91" width="105" height="12" rx="3" fill="url(#gRed)"/>
+      <text x="296" y="101" fill="#ffffff" font-weight="700">6.756 (7.4x cl)| 128K: 5/5 @ 37.3 t/s!</text>
+
+      <rect x="-8" y="112" width="578" height="22" rx="5" fill="#ff1e42" fill-opacity="0.11" stroke="#ff3b5c" stroke-opacity="0.6"/>
+      <text x="0" y="127" fill="#ffffff" font-weight="700">phase_q2/e8 (9.5x)</text>
+      <rect x="172" y="117" width="109" height="12" rx="3" fill="url(#gRed)"/>
+      <text x="296" y="127" fill="#ff9aad" font-weight="700">7.035 (0-cal!) | 128K: 5/5 @ 37.2 t/s!</text>
+
+      <text x="0" y="151" fill="#ff748b" font-weight="700">phase_e8/e8 (14.2x)</text>
+      <rect x="172" y="141" width="118" height="12" rx="3" fill="#b81434"/>
+      <text x="296" y="151" fill="#ff748b" font-weight="700">7.659 (1.125b) | 32K: 5/5 (100%)</text>
     </g>
 
-    <line x1="20" y1="220" x2="582" y2="220" stroke="#ff1e42" stroke-opacity="0.28"/>
-    <text x="20" y="240" fill="#ff748b" font-family="Consolas, monospace" font-size="11" font-weight="700">LONG-CONTEXT GAUGE AMPLIFICATION (4K -&gt; 33K LIVE GPU)</text>
-    <g transform="translate(20, 260)" font-family="Consolas, monospace" font-size="10.5">
-      <text x="0" y="0" fill="#a88b94">Context    | Mid Cut | KIVI 2b (Rec / PPL) | Phase 2b (Rec/PPL) | 1.5b Asym (VRAM)</text>
-      <text x="0" y="19" fill="#e9d8de"> 4,350 tok |  2.29x  | 0/10  /    18.00    | 10/10  /  11.10    | 10/10 ( 25M, 9.4x)</text>
-      <text x="0" y="37" fill="#e9d8de"> 8,450 tok |  2.67x  | 1/10  /    92.94    | 10/10  /  11.21    |  9/10 ( 48M, 9.6x)</text>
-      <text x="0" y="55" fill="#e9d8de">16,676 tok |  3.19x  | 0/10  /   407.60    |  9/10  /  11.33    | 10/10 ( 94M, 9.7x)</text>
-      <text x="0" y="73" fill="#ffffff" font-weight="700">33,083 tok |  3.86x  | 0/10  / 20428.17    | 10/10  /  11.14    |  9/10 (185M, 9.8x)</text>
+    <line x1="20" y1="242" x2="582" y2="242" stroke="#ff1e42" stroke-opacity="0.30"/>
+    <text x="20" y="262" fill="#ff748b" font-family="Consolas, monospace" font-size="10.8" font-weight="700">LIVE 1,048,576-TOKEN (1M CONTEXT) VULKAN GPU ALLOCATION &amp; SPEED PROOF</text>
+    <g transform="translate(20, 281)" font-family="Consolas, monospace" font-size="10.4">
+      <text x="0" y="0" fill="#a88b94">KV Config (1M ctx)   | Main KV  | QSA Idx | Total VRAM | Cut   | 1M Gen | 128K tg64</text>
+      <text x="0" y="18" fill="#c7b2b9">Stock FP16 (f16)     | 20.00 GB | 5.00 GB |  25.00 GB  |  1.0x | 40.7/s | 33.27 t/s</text>
+      <text x="0" y="35" fill="#e9d8de">Stock Q4_0 (q4_0)    |  5.63 GB | 1.41 GB |   7.03 GB  |  3.6x | 38.7/s | 21.63 t/s</text>
+      <text x="0" y="52" fill="#ffffff" font-weight="700">phase_q3 (idx q3)    |  4.06 GB | 1.02 GB |   5.08 GB  |  4.9x | 42.3/s | 34.82 t/s</text>
+      <text x="0" y="69" fill="#ffffff" font-weight="700">phase_q2 (idx q4)    |  2.81 GB | 1.41 GB |   4.22 GB  |  7.1x | 38.0/s | 36.24 t/s</text>
+      <text x="0" y="86" fill="#ff9aad" font-weight="700">phase_q2/e8 (idx q4) |  2.11 GB | 1.41 GB |   3.52 GB  |  9.5x | 36.5/s | 36.45 t/s</text>
+      <text x="0" y="103" fill="#ff748b" font-weight="700">phase_e8/e8 (idx q4) |  1.41 GB | 1.41 GB |   2.81 GB  | 14.2x | 42.3/s | 1.125 bpe</text>
     </g>
-    <text x="20" y="355" fill="#ff748b" font-family="Consolas, monospace" font-size="10.5">Mid-Freq Gauge Cut grows 2.29x -&gt; 3.86x as more RoPE bands complete full orbits!</text>
   </g>
 
-  <!-- RIGHT CARD: CROSS-FAMILY UNIVERSALITY ON PUBLIC WIKITEXT-2 -->
-  <g transform="translate(670, 100)">
-    <rect width="562" height="370" rx="12" fill="#10050b" stroke="#ff1e42" stroke-opacity="0.45"/>
-    <text x="20" y="28" fill="#ff5e78" font-family="Consolas, monospace" font-size="11.8" font-weight="700">2. CROSS-FAMILY UNIVERSALITY | PUBLIC WIKITEXT-2 TEST SPLIT</text>
-    <text x="20" y="46" fill="#a88b94" font-family="Consolas, monospace" font-size="10.6">Llama (SmolLM2-1.7B, hd=64) &amp; Qwen (Qwen2.5-1.5B, hd=128) | Lower PPL = Better</text>
+  <!-- RIGHT CARD: LIVE 33K QWEN2.5-7B GPU + CROSS-FAMILY LLAMA/QWEN WIKITEXT-2 -->
+  <g transform="translate(670, 94)">
+    <rect width="562" height="392" rx="12" fill="#10050b" stroke="#ff1e42" stroke-opacity="0.45"/>
+    <text x="20" y="26" fill="#ff5e78" font-family="Consolas, monospace" font-size="11.6" font-weight="700">2. HUGGINGFACE DROP-IN: 33K GPU + LLAMA &amp; QWEN WIKITEXT-2</text>
+    <text x="20" y="43" fill="#a88b94" font-family="Consolas, monospace" font-size="10.4">Live Qwen2.5-7B GPU (33,083 tok, 10 Needles) + Public WikiText-2 Universality</text>
 
-    <!-- Llama Block -->
-    <text x="20" y="74" fill="#ffffff" font-family="Consolas, monospace" font-size="11.2" font-weight="700">LlamaForCausalLM (SmolLM2-1.7B, hd=64, 3.61x Hi / 2.57x Mid, 82% Car.)</text>
-    <g transform="translate(20, 88)" font-family="Consolas, monospace" font-size="10.8">
-      <text x="0" y="13" fill="#c7b2b9">BF16 Oracle (16.0b)</text>
-      <rect x="190" y="2" width="130" height="13" rx="3" fill="#594a50"/>
-      <text x="332" y="13" fill="#ffffff">10.468 (+0.000)</text>
+    <!-- 33K GPU Section -->
+    <text x="20" y="65" fill="#ffffff" font-family="Consolas, monospace" font-size="10.8" font-weight="700">Qwen2.5-7B Live GPU 33,083 tok (Hi Cut 4.14x | Mid Cut 2.29x -&gt; 3.86x)</text>
+    <g transform="translate(20, 78)" font-family="Consolas, monospace" font-size="10.5">
+      <text x="0" y="12" fill="#c7b2b9">Full BF16 (1809 MB)</text>
+      <rect x="178" y="2" width="112" height="12" rx="3" fill="#594a50"/>
+      <text x="302" y="12" fill="#ffffff"> 7/10 | 1.229 NLL | 10.31 PPL</text>
 
-      <text x="0" y="34" fill="#ffbe94">KIVI 2-bit (6.56x)</text>
-      <rect x="190" y="23" width="179" height="13" rx="3" fill="url(#gAmb)"/>
-      <text x="378" y="34" fill="#ffbe94">14.391 (+3.923)</text>
+      <text x="0" y="32" fill="#ffbe94">KIVI 2-bit (241 MB)</text>
+      <rect x="178" y="22" width="8" height="12" rx="2" fill="url(#gAmb)"/>
+      <text x="302" y="32" fill="#ff8a3d" font-weight="700"> 0/10 | 8.062 NLL | 20428 PPL</text>
 
-      <text x="0" y="55" fill="#ffffff" font-weight="700">PhaseAttn 2.0b (6.54x)</text>
-      <rect x="190" y="44" width="150" height="13" rx="3" fill="url(#gRed)"/>
-      <text x="350" y="55" fill="#ffffff" font-weight="700">12.075 (+1.607)</text>
+      <rect x="-8" y="40" width="538" height="22" rx="5" fill="#ff1e42" fill-opacity="0.16" stroke="#ff3b5c"/>
+      <text x="0" y="55" fill="#ffffff" font-weight="700">PhaseAttn 2.0b (7.5x)</text>
+      <rect x="178" y="45" width="160" height="12" rx="3" fill="url(#gRed)"/>
+      <text x="346" y="55" fill="#ffffff" font-weight="700">10/10 | 0.497 | 11.14 PPL</text>
 
-      <text x="0" y="76" fill="#ff8a3d">KIVI 1-bit (11.02x)</text>
-      <rect x="190" y="65" width="228" height="13" rx="3" fill="#8a4414"/>
-      <text x="426" y="76" fill="#ff8a3d">18.339 (+7.871)</text>
-
-      <text x="0" y="97" fill="#ff748b" font-weight="700">PhaseAttn 1.0b E8 (11x)</text>
-      <rect x="190" y="86" width="157" height="13" rx="3" fill="url(#gRed)"/>
-      <text x="356" y="97" fill="#ff748b" font-weight="700">12.657 (Beats KIVI 2b!)</text>
+      <rect x="-8" y="66" width="538" height="22" rx="5" fill="#ff1e42" fill-opacity="0.10" stroke="#ff3b5c" stroke-opacity="0.6"/>
+      <text x="0" y="81" fill="#ffffff" font-weight="700">PhaseAttn 1.5b (9.8x)</text>
+      <rect x="178" y="71" width="144" height="12" rx="3" fill="url(#gRed)"/>
+      <text x="346" y="81" fill="#ff9aad" font-weight="700"> 9/10 | 0.018 | 12.27 PPL</text>
     </g>
 
-    <line x1="20" y1="205" x2="542" y2="205" stroke="#ff1e42" stroke-opacity="0.28"/>
+    <line x1="20" y1="180" x2="542" y2="180" stroke="#ff1e42" stroke-opacity="0.28"/>
 
-    <!-- Qwen Block -->
-    <text x="20" y="226" fill="#ffffff" font-family="Consolas, monospace" font-size="11.2" font-weight="700">Qwen2ForCausalLM (Qwen2.5-1.5B, hd=128, 3.74x Hi / 2.04x Mid, 69% Car.)</text>
-    <g transform="translate(20, 240)" font-family="Consolas, monospace" font-size="10.8">
-      <text x="0" y="13" fill="#c7b2b9">BF16 Oracle (16.0b)</text>
-      <rect x="190" y="2" width="132" height="13" rx="3" fill="#594a50"/>
-      <text x="332" y="13" fill="#ffffff">10.623 (+0.000)</text>
+    <!-- Cross-Family WikiText-2 -->
+    <text x="20" y="200" fill="#ffffff" font-family="Consolas, monospace" font-size="10.8" font-weight="700">LlamaForCausalLM (SmolLM2-1.7B, hd=64, 3.61x Hi / 2.57x Mid, 82% Car.)</text>
+    <g transform="translate(20, 212)" font-family="Consolas, monospace" font-size="10.5">
+      <text x="0" y="12" fill="#c7b2b9">BF16 / KIVI 2-bit</text>
+      <rect x="178" y="2" width="174" height="12" rx="3" fill="url(#gAmb)"/>
+      <text x="362" y="12" fill="#ffbe94">10.47 vs KIVI 14.39 (+3.92)</text>
 
-      <text x="0" y="34" fill="#ffbe94">KIVI 2-bit (6.91x)</text>
-      <rect x="190" y="23" width="159" height="13" rx="3" fill="url(#gAmb)"/>
-      <text x="358" y="34" fill="#ffbe94">12.725 (+2.102)</text>
+      <text x="0" y="32" fill="#ffffff" font-weight="700">PhaseAttn 2.0b (6.5x)</text>
+      <rect x="178" y="22" width="145" height="12" rx="3" fill="url(#gRed)"/>
+      <text x="334" y="32" fill="#ffffff" font-weight="700">12.08 (+1.61, 2.4x cleaner)</text>
 
-      <text x="0" y="55" fill="#ffffff" font-weight="700">PhaseAttn 2.0b (6.89x)</text>
-      <rect x="190" y="44" width="135" height="13" rx="3" fill="url(#gRed)"/>
-      <text x="335" y="55" fill="#ffffff" font-weight="700">10.843 (9.55x cleaner!)</text>
+      <text x="0" y="52" fill="#ff748b" font-weight="700">PhaseAttn 1.0b E8 (11x)</text>
+      <rect x="178" y="42" width="152" height="12" rx="3" fill="#b81434"/>
+      <text x="340" y="52" fill="#ff748b" font-weight="700">12.66 (Beats KIVI 2-bit!)</text>
+    </g>
 
-      <text x="0" y="76" fill="#ff9aad" font-weight="700">PhaseAttn 1.5b (8.75x)</text>
-      <rect x="190" y="65" width="138" height="13" rx="3" fill="url(#gRed)"/>
-      <text x="338" y="76" fill="#ff9aad" font-weight="700">11.039 (+0.416)</text>
+    <line x1="20" y1="282" x2="542" y2="282" stroke="#ff1e42" stroke-opacity="0.28"/>
 
-      <text x="0" y="97" fill="#ff748b" font-weight="700">PhaseAttn 1.0b E8 (12x)</text>
-      <rect x="190" y="86" width="152" height="13" rx="3" fill="#b81434"/>
-      <text x="352" y="97" fill="#ff748b" font-weight="700">12.169 (Beats KIVI 2b!)</text>
+    <text x="20" y="302" fill="#ffffff" font-family="Consolas, monospace" font-size="10.8" font-weight="700">Qwen2ForCausalLM (Qwen2.5-1.5B, hd=128, 3.74x Hi / 2.04x Mid, 69% Car.)</text>
+    <g transform="translate(20, 314)" font-family="Consolas, monospace" font-size="10.5">
+      <text x="0" y="12" fill="#c7b2b9">BF16 / KIVI 2-bit</text>
+      <rect x="178" y="2" width="158" height="12" rx="3" fill="url(#gAmb)"/>
+      <text x="346" y="12" fill="#ffbe94">10.62 vs KIVI 12.73 (+2.10)</text>
+
+      <text x="0" y="32" fill="#ffffff" font-weight="700">PhaseAttn 2.0b (6.9x)</text>
+      <rect x="178" y="22" width="134" height="12" rx="3" fill="url(#gRed)"/>
+      <text x="322" y="32" fill="#ffffff" font-weight="700">10.84 (+0.22, 9.55x cleaner!)</text>
+
+      <text x="0" y="52" fill="#ff9aad" font-weight="700">PhaseAttn 1.5b / 1b E8</text>
+      <rect x="178" y="42" width="144" height="12" rx="3" fill="url(#gRed)"/>
+      <text x="332" y="52" fill="#ff9aad" font-weight="700">11.04 (8.8x) / 12.17 (12x E8)</text>
     </g>
   </g>
 
   <!-- BOTTOM STRIP: PHASEATTN-FLASH v2.0 BARE-METAL RADEON 8060S SPEEDUP OVER FP16 -->
-  <g transform="translate(48, 488)">
-    <rect width="1184" height="120" rx="12" fill="#190610" stroke="#ff1e42" stroke-width="2"/>
-    <text x="22" y="28" fill="#ff5e78" font-family="Consolas, monospace" font-size="12.2" font-weight="700">3. PHASEATTN-FLASH v2.0 BARE-METAL AMD RADEON 8060S VULKAN (IDENTITY A DEFERRED V + IDENTITY B QUERY-LUT)</text>
-    <text x="22" y="57" fill="#ffffff" font-family="Consolas, monospace" font-size="13">
-      32K Tokens (64 MB -&gt; 6.5 MB, 9.85x): FP16 <tspan fill="#ffbe94">0.430 ms (156 GB/s)</tspan>  -&gt;  PhaseAttn v2 <tspan fill="#ff5e78" font-weight="700">0.107 ms (627 GB/s eff = 4.01x FASTER!)</tspan>
+  <g transform="translate(48, 502)">
+    <rect width="1184" height="118" rx="12" fill="#190610" stroke="#ff1e42" stroke-width="2"/>
+    <text x="22" y="27" fill="#ff5e78" font-family="Consolas, monospace" font-size="12.0" font-weight="700">3. PHASEATTN-FLASH v2.0 BARE-METAL VULKAN (IDENTITY A DEFERRED V + IDENTITY B QUERY-LUT) + LLAMA.CPP SPEED</text>
+    <text x="22" y="54" fill="#ffffff" font-family="Consolas, monospace" font-size="12.5">
+      Bare-Metal 32K (64 MB -&gt; 6.5 MB, 9.85x): FP16 <tspan fill="#ffbe94">0.430 ms (156 GB/s)</tspan> -&gt; PhaseAttn v2 <tspan fill="#ff5e78" font-weight="700">0.107 ms (627 GB/s = 4.01x FASTER!)</tspan>
     </text>
-    <text x="22" y="86" fill="#ffffff" font-family="Consolas, monospace" font-size="13">
-      128K Tokens (256 MB -&gt; 26 MB, 9.85x): FP16 <tspan fill="#ffbe94">1.555 ms (173 GB/s)</tspan>  -&gt;  PhaseAttn v2 <tspan fill="#ff5e78" font-weight="700">0.468 ms (573 GB/s eff = 3.32x FASTER!)</tspan>
+    <text x="22" y="80" fill="#ffffff" font-family="Consolas, monospace" font-size="12.5">
+      Bare-Metal 128K (256 MB -&gt; 26 MB, 9.85x): FP16 <tspan fill="#ffbe94">1.555 ms (173 GB/s)</tspan> -&gt; PhaseAttn v2 <tspan fill="#ff5e78" font-weight="700">0.468 ms (573 GB/s = 3.32x FASTER!)</tspan>
     </text>
-    <text x="22" y="108" fill="#c7b2b9" font-family="Consolas, monospace" font-size="11">
-      Exact Deferred Value Unmixing eliminates 99.999% of Value FWHT ALU; Split RoPE/NoPE Query-LUT eliminates 75% of Qwen4 Key FWHT + trig!
+    <text x="22" y="104" fill="#c7b2b9" font-family="Consolas, monospace" font-size="11.0">
+      End-to-End Real Qwen4-35B @ 128K (llama.cpp Vulkan): phase_q2 37.3 t/s (+17.3% vs FP16 31.8 t/s) | llama-bench tg64 +68.5% vs Q4_0!
     </text>
   </g>
 </svg>

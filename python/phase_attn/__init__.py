@@ -11,7 +11,7 @@ from phase_attn.lattices import (
 )
 from phase_attn.receipts import canonical_receipt_hash, seal_receipt, verify_receipt
 
-__version__ = "2.0.0"
+__version__ = "3.0.0"
 
 __all__ = [
     "PRESETS",
