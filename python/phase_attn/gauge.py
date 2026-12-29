@@ -21,28 +21,34 @@ def rope_unwind(
     positions: torch.Tensor,
     style: str = "split_half",
 ) -> torch.Tensor:
-    """Exact inverse RoPE operator: z_pre(t) = exp(-i * theta_m * t) * z_post(t).
+    """Exact inverse RoPE operator supporting both full RoPE and Partial RoPE (rotary_dim <= head_dim).
 
-    Args:
-        k_post: [B, n_kv, T, hd] float32.
-        inv_freq: [hd // 2] float32 inverse RoPE angular frequencies.
-        positions: [T] integer or float token positions.
-        style: "split_half" (HuggingFace Qwen2/Qwen2.5/Qwen3/Llama/Mistral/Gemma) or "interleaved".
+    For Partial-RoPE models such as Qwen4-35B-A3B (head_dim=256, rotary_dim=64), unwinds
+    exp(-i * theta_m * t) strictly on dims [0 : rotary_dim] while preserving stationary NoPE
+    dims [rotary_dim : head_dim] identically.
     """
+    hd = k_post.shape[-1]
+    rotary_dim = int(inv_freq.shape[0]) * 2
+    if rotary_dim > hd:
+        raise ValueError(f"rotary_dim ({rotary_dim}) exceeds head_dim ({hd})")
+    k_rot = k_post[..., :rotary_dim]
     ang = torch.outer(positions.to(device=k_post.device, dtype=torch.float32), inv_freq.to(device=k_post.device, dtype=torch.float32))
     c = torch.cos(ang)[None, None, :, :]
     s = torch.sin(ang)[None, None, :, :]
     if style == "split_half":
-        half = k_post.shape[-1] // 2
-        re, im = k_post[..., :half], k_post[..., half:]
-        return torch.cat([re * c + im * s, im * c - re * s], dim=-1)
-    if style == "interleaved":
-        re, im = k_post[..., 0::2], k_post[..., 1::2]
-        out = torch.empty_like(k_post)
-        out[..., 0::2] = re * c + im * s
-        out[..., 1::2] = im * c - re * s
-        return out
-    raise ValueError(f"Unknown RoPE pairing style: {style}")
+        half = rotary_dim // 2
+        re, im = k_rot[..., :half], k_rot[..., half:]
+        rot_out = torch.cat([re * c + im * s, im * c - re * s], dim=-1)
+    elif style == "interleaved":
+        re, im = k_rot[..., 0::2], k_rot[..., 1::2]
+        rot_out = torch.empty_like(k_rot)
+        rot_out[..., 0::2] = re * c + im * s
+        rot_out[..., 1::2] = im * c - re * s
+    else:
+        raise ValueError(f"Unknown RoPE pairing style: {style}")
+    if rotary_dim == hd:
+        return rot_out
+    return torch.cat([rot_out, k_post[..., rotary_dim:]], dim=-1)
 
 
 def rope_rewind(
@@ -51,21 +57,29 @@ def rope_rewind(
     positions: torch.Tensor,
     style: str = "split_half",
 ) -> torch.Tensor:
-    """Exact forward RoPE operator: z_post(t) = exp(+i * theta_m * t) * z_pre(t)."""
+    """Exact forward RoPE operator supporting full and Partial RoPE (rotary_dim <= head_dim)."""
+    hd = k_pre.shape[-1]
+    rotary_dim = int(inv_freq.shape[0]) * 2
+    if rotary_dim > hd:
+        raise ValueError(f"rotary_dim ({rotary_dim}) exceeds head_dim ({hd})")
+    k_rot = k_pre[..., :rotary_dim]
     ang = torch.outer(positions.to(device=k_pre.device, dtype=torch.float32), inv_freq.to(device=k_pre.device, dtype=torch.float32))
     c = torch.cos(ang)[None, None, :, :]
     s = torch.sin(ang)[None, None, :, :]
     if style == "split_half":
-        half = k_pre.shape[-1] // 2
-        re, im = k_pre[..., :half], k_pre[..., half:]
-        return torch.cat([re * c - im * s, im * c + re * s], dim=-1)
-    if style == "interleaved":
-        re, im = k_pre[..., 0::2], k_pre[..., 1::2]
-        out = torch.empty_like(k_pre)
-        out[..., 0::2] = re * c - im * s
-        out[..., 1::2] = im * c + re * s
-        return out
-    raise ValueError(f"Unknown RoPE pairing style: {style}")
+        half = rotary_dim // 2
+        re, im = k_rot[..., :half], k_rot[..., half:]
+        rot_out = torch.cat([re * c - im * s, im * c + re * s], dim=-1)
+    elif style == "interleaved":
+        re, im = k_rot[..., 0::2], k_rot[..., 1::2]
+        rot_out = torch.empty_like(k_rot)
+        rot_out[..., 0::2] = re * c - im * s
+        rot_out[..., 1::2] = im * c + re * s
+    else:
+        raise ValueError(f"Unknown RoPE pairing style: {style}")
+    if rotary_dim == hd:
+        return rot_out
+    return torch.cat([rot_out, k_pre[..., rotary_dim:]], dim=-1)
 
 
 def extract_wo_column_norms(model) -> list[torch.Tensor]:

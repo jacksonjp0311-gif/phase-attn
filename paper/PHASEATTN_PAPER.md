@@ -95,14 +95,34 @@ All LLM evaluations were run on real unmodified BF16 weights (`Qwen/Qwen2.5-1.5B
 | KIVI 1-bit Post-RoPE | 1.00 | 1.49 (10.8x) | 0/5 (0%) | 11.271 | 24.51 |
 | **`PhaseAttn` E8-256 Gosset (`phase-1bit-e8`)** | **1.00** | **1.50 (10.7x)** | **2/5 (40%)** | **0.425** | **11.04** |
 
-### 3.3 Bare-Metal AMD Radeon 8060S Vulkan/WebGPU Compute Kernel (`phaseattn-gpu`)
+### 3.3 Live AMD Radeon 8060S GPU Long-Context Verification (`Qwen2.5-7B-Instruct`, 4K to 33K Tokens)
 
-| Workload (`hd=128`) | FP16 VRAM | VQ4D-256 VRAM (Cut) | E8-256 VRAM (Cut) | Pack VQ4D | Score VQ4D | Score E8 | Logit Cos Sim |
+Measured directly on **AMD Radeon 8060S GPU (ROCm 7.13)** across 4,350 to 33,083 non-repeated tokens (`10` unseen buried passkeys + `250` unseen continuation PPL tokens). As context lengthens, mid-frequency RoPE pairs complete full $2\pi$ orbits, amplifying the Mid-Frequency Pre-RoPE Gauge Cut from **2.29x (4.4K) -> 2.67x (8.5K) -> 3.19x (16.7K) -> 3.86x (33.1K)** (High-Freq **4.14x**, 72.5% static carrier):
+
+| Context | Method | Physical VRAM | Ratio (Phys BPE) | 10-Needle Recall | Answer NLL | Cont. PPL |
+|---|---|---:|---:|---:|---:|---:|
+| 4,350 tok | Full BF16 Oracle | 237.9 MB | 1.00x (16.00b) | 10/10 (100%) | 0.028 | 10.57 |
+| 4,350 tok | KIVI 2-bit Post-RoPE | 32.6 MB | 7.30x (2.19b) | 0/10 (0%) | 6.808 | 18.00 |
+| 4,350 tok | **`PhaseAttn` `phase-2bit`** | **32.6 MB** | **7.29x (2.19b)** | **10/10 (100%)** | **0.015** | **11.10** |
+| 4,350 tok | **`PhaseAttn` `phase-1.5bit-asym`** | **25.2 MB** | **9.43x (1.70b)** | **10/10 (100%)** | **0.006** | **11.82** |
+| 4,350 tok | **`PhaseAttn` `phase-1.25bit-asym`** | **21.5 MB** | **11.05x (1.45b)** | **9/10 (90%)** | **0.359** | **12.28** |
+| 8,450 tok | KIVI 2-bit Post-RoPE | 62.4 MB | 7.41x (2.16b) | 1/10 (10%) | 3.646 | 92.94 |
+| 8,450 tok | **`PhaseAttn` `phase-2bit`** | **62.4 MB** | **7.41x (2.16b)** | **10/10 (100%)** | **0.041** | **11.21** |
+| 16,676 tok | KIVI 2-bit Post-RoPE | 122.1 MB | 7.47x (2.14b) | 0/10 (0%) | 11.204 | 407.60 |
+| 16,676 tok | **`PhaseAttn` `phase-1.5bit-asym`** | **93.7 MB** | **9.73x (1.64b)** | **10/10 (100%)** | **0.017** | **12.02** |
+| 33,083 tok | Full BF16 Oracle | 1,809.2 MB | 1.00x (16.00b) | 7/10 (70%) | 1.229 | 10.31 |
+| 33,083 tok | KIVI 2-bit Post-RoPE | 241.3 MB | 7.50x (2.13b) | 0/10 (0%) | 8.062 | 20,428.17 |
+| 33,083 tok | **`PhaseAttn` `phase-2bit`** | **241.3 MB** | **7.50x (2.13b)** | **10/10 (100%)** | **0.497** | **11.14** |
+| 33,083 tok | **`PhaseAttn` `phase-1.5bit-asym`** | **184.8 MB** | **9.79x (1.63b)** | **9/10 (90%)** | **0.018** | **12.27** |
+
+### 3.4 Bare-Metal AMD Radeon 8060S Vulkan/WebGPU Compute Kernel (`Qwen2.5 hd=128` & `Qwen4 Partial-RoPE hd=256`)
+
+| Workload | FP16 VRAM | VQ4D-256 VRAM (Cut) | E8-256 VRAM (Cut) | Pack VQ4D | Score VQ4D | Score E8 | Logit Cos Sim |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| 4,096 tok x 4 KV | 4.00 MB | 0.563 MB (7.11x) | 0.313 MB (12.80x) | 0.461 ms | 0.055 ms | 0.072 ms | **0.99861** |
-| 16,384 tok x 4 KV | 16.00 MB | 2.250 MB (7.11x) | 1.250 MB (12.80x) | 2.061 ms | 0.239 ms | 0.234 ms | **0.99749** |
-| 32,768 tok x 4 KV | 32.00 MB | 4.500 MB (7.11x) | 2.500 MB (12.80x) | 4.027 ms | 0.469 ms | 0.829 ms | **0.99669** |
-| 32,768 tok x 16 KV | 128.00 MB | 18.00 MB (7.11x) | 10.00 MB (12.80x) | 15.980 ms | 2.072 ms | 2.433 ms | **0.99777** |
+| Qwen2.5 `hd=128`: 4K x 4 KV | 4.00 MB | 0.563 MB (7.11x) | 0.313 MB (12.80x) | 0.466 ms | 0.055 ms | 0.054 ms | **0.99861** |
+| Qwen2.5 `hd=128`: 32K x 4 KV | 32.00 MB | 4.500 MB (7.11x) | 2.500 MB (12.80x) | 4.164 ms | 0.477 ms | 0.476 ms | **0.99669** |
+| Qwen4 `hd=256, rope=64`: 32K x 2 KV | 32.00 MB | 4.250 MB (7.53x) | 2.250 MB (14.22x) | 2.781 ms | 0.486 ms | 0.500 ms | **0.99535** |
+| Qwen4 `hd=256, rope=64`: 128K x 2 KV | 128.00 MB | 17.00 MB (7.53x) | 9.000 MB (14.22x) | 11.218 ms | 2.185 ms | 2.146 ms | **0.99659** |
 
 ---
 

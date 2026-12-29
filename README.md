@@ -13,7 +13,7 @@
 
 **Co-Rotating Pre-RoPE Gauge Framing and Spherical Lattice Vector Quantization for Zero-Retraining LLM KV-Cache Compression.**
 
-Drop `PhaseAttnCache` into any Hugging Face RoPE Transformer (`Qwen2.5`, `Qwen3`, `Llama-3`, `Mistral`, `Gemma`) in **3 lines of Python** with **zero retraining, zero calibration data, and zero extra model weights**.
+Drop `PhaseAttnCache` into any Hugging Face RoPE or Partial-RoPE Transformer (`Qwen2.5`, `Qwen3`, `Qwen4` hybrid `hd=256/rope=64`, `Llama-3`, `Mistral`, `Gemma`) in **3 lines of Python** with **zero retraining, zero calibration data, and zero extra model weights**.
 
 - **Interactive Black & Crimson-Red WebGPU Lab:** [jacksonjp0311-gif.github.io/phase-attn](https://jacksonjp0311-gif.github.io/phase-attn/)
 - **4-Page Technical Paper:** [paper/phaseattn_paper.pdf](paper/phaseattn_paper.pdf) ([Markdown source](paper/PHASEATTN_PAPER.md))
@@ -53,7 +53,30 @@ All evaluations use unmodified real BF16 weights under **100% query-agnostic com
   <img src="assets/showcase/phaseattn_proof_card.svg" alt="PhaseAttn Multi-Scale Real-Weight Proof Card" width="100%" />
 </p>
 
-### 1. Real `Qwen2.5-1.5B-Instruct` (Hard 10-Needle Archive, 1,321 Tokens + 167 Continuation Tokens)
+### 1. Live AMD Radeon 8060S GPU Long-Context Showdown (`Qwen2.5-7B-Instruct`, 4K to 33K Tokens)
+
+Measured live on **AMD Radeon 8060S GPU (ROCm 7.13)** across 4,350 to 33,083 non-repeated tokens (`10` unseen buried passkeys + `250` unseen continuation PPL tokens). As context grows, mid-frequency RoPE bands complete full $2\pi$ orbits, causing Post-RoPE KIVI 2-bit to melt down (`PPL 18 -> 93 -> 408 -> 20,428`) while **PhaseAttn's Mid-Frequency Gauge Cut amplifies from `2.29x -> 3.86x`** (High-Freq `4.14x`, `72.5%` static carrier):
+
+| Context (Mid Cut) | Method | Real KV VRAM | Cut (Phys BPE) | 10-Needle Recall | Answer NLL | Cont. PPL |
+|---|---|---:|---:|---:|---:|---:|
+| **4,350 tok** (`2.29x`) | Full BF16 Oracle | 237.9 MB | 1.00x (16.00b) | 10/10 (100%) | 0.028 | 10.57 |
+| 4,350 tok | KIVI 2-bit Post-RoPE | 32.6 MB | 7.30x (2.19b) | 0/10 (0%) | 6.808 | 18.00 |
+| 4,350 tok | **`PhaseAttn` `phase-2bit`** | **32.6 MB** | **7.29x (2.19b)** | **10/10 (100%)** | **0.015** | **11.10** |
+| 4,350 tok | **`PhaseAttn` `phase-1.5bit-asym`** | **25.2 MB** | **9.43x (1.70b)** | **10/10 (100%)** | **0.006** | **11.82** |
+| 4,350 tok | **`PhaseAttn` `phase-1.25bit-asym`** | **21.5 MB** | **11.05x (1.45b)** | **9/10 (90%)** | **0.359** | **12.28** |
+| **8,450 tok** (`2.67x`) | KIVI 2-bit Post-RoPE | 62.4 MB | 7.41x (2.16b) | 1/10 (10%) | 3.646 | 92.94 |
+| 8,450 tok | **`PhaseAttn` `phase-2bit`** | **62.4 MB** | **7.41x (2.16b)** | **10/10 (100%)** | **0.041** | **11.21** |
+| 8,450 tok | **`PhaseAttn` `phase-1.5bit-asym`** | **48.0 MB** | **9.63x (1.66b)** | **9/10 (90%)** | **0.002** | **12.19** |
+| **16,676 tok** (`3.19x`) | KIVI 2-bit Post-RoPE | 122.1 MB | 7.47x (2.14b) | 0/10 (0%) | 11.204 | 407.60 |
+| 16,676 tok | **`PhaseAttn` `phase-1.5bit-asym`** | **93.7 MB** | **9.73x (1.64b)** | **10/10 (100%)** | **0.017** | **12.02** |
+| **33,083 tok** (`3.86x`) | Full BF16 Oracle* | 1,809.2 MB | 1.00x (16.00b) | 7/10 (70%) | 1.229 | 10.31 |
+| 33,083 tok | KIVI 2-bit Post-RoPE | 241.3 MB | 7.50x (2.13b) | 0/10 (0%) | 8.062 | **20,428.17** |
+| 33,083 tok | **`PhaseAttn` `phase-2bit`** | **241.3 MB** | **7.50x (2.13b)** | **10/10 (100%)** | **0.497** | **11.14** |
+| 33,083 tok | **`PhaseAttn` `phase-1.5bit-asym`** | **184.8 MB** | **9.79x (1.63b)** | **9/10 (90%)** | **0.018** | **12.27** |
+
+*\*Note: 33,083 tokens sits 315 tokens beyond Qwen2.5-7B-Instruct's native 32,768 context window (without YaRN); both `phase-2bit` (`10/10`) and `phase-1.5bit-asym` (`9/10`) remain rock-solid while KIVI 2-bit melts down to 20,428 PPL.*
+
+### 2. Real `Qwen2.5-1.5B-Instruct` (Hard 10-Needle Archive, 1,321 Tokens + 167 Continuation Tokens)
 
 | Method | Payload BPE | Physical BPE (Ratio) | 10-Needle Recall | Answer NLL | Cont. PPL |
 |---|---:|---:|---:|---:|---:|
@@ -69,7 +92,7 @@ All evaluations use unmodified real BF16 weights under **100% query-agnostic com
 | KIVI 1-bit Post-RoPE | 1.00 | 1.36 (11.7x) | 0/10 (0%) | 5.245 | 24.38 |
 | `PhaseAttn` `phase-1bit-e8` (`E8-256`) | 1.00 | 1.37 (11.7x) | 0/10 (0%) | 2.814 | 18.12 |
 
-### 2. Real `Qwen2.5-7B-Instruct` (14.2 GB, 28 Q / 4 KV Heads, 863 Tokens + 85 Continuation Tokens)
+### 3. Real `Qwen2.5-7B-Instruct` Extreme 1-Bit Regime (863 Tokens, 5 Unseen Needles)
 
 | Method | Payload BPE | Physical BPE (Ratio) | 5-Needle Recall | Answer NLL | Cont. PPL |
 |---|---:|---:|---:|---:|---:|
@@ -83,14 +106,17 @@ All evaluations use unmodified real BF16 weights under **100% query-agnostic com
 | KIVI 1-bit Post-RoPE | 1.00 | 1.49 (10.8x) | 0/5 (0%) | 11.271 | 24.51 |
 | **`PhaseAttn` `phase-1bit-e8` (`E8-256`)** | **1.00** | **1.50 (10.7x)** | **2/5 (40%)** | **0.425** | **11.04** |
 
-### 3. Bare-Metal AMD Radeon 8060S Vulkan / WebGPU Kernel (`phaseattn-gpu`)
+### 4. Bare-Metal AMD Radeon 8060S Vulkan / WebGPU Kernel (`Qwen2.5 hd=128` & `Qwen4 Partial-RoPE hd=256`)
 
-| Workload (`hd=128`) | FP16 VRAM | VQ4D-256 VRAM (Cut) | E8-256 VRAM (Cut) | Pack VQ4D | Score VQ4D | Score E8 | Logit Cos Sim |
+| Workload | FP16 VRAM | VQ4D-256 VRAM (Cut) | E8-256 VRAM (Cut) | Pack VQ4D | Score VQ4D | Score E8 | Logit Cos Sim |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| 4,096 tok x 4 KV | 4.00 MB | 0.563 MB (**7.11x**) | 0.313 MB (**12.80x**) | 0.461 ms | **0.055 ms** | 0.072 ms | **0.99861** |
-| 16,384 tok x 4 KV | 16.00 MB | 2.250 MB (**7.11x**) | 1.250 MB (**12.80x**) | 2.061 ms | **0.239 ms** | 0.234 ms | **0.99749** |
-| 32,768 tok x 4 KV | 32.00 MB | 4.500 MB (**7.11x**) | 2.500 MB (**12.80x**) | 4.027 ms | **0.469 ms** | 0.829 ms | **0.99669** |
-| 32,768 tok x 16 KV | 128.00 MB | 18.00 MB (**7.11x**) | 10.00 MB (**12.80x**) | 15.980 ms | **2.072 ms** | 2.433 ms | **0.99777** |
+| Qwen2.5 `hd=128`: 4K x 4 KV | 4.00 MB | 0.563 MB (**7.11x**) | 0.313 MB (**12.80x**) | 0.466 ms | **0.055 ms** | 0.054 ms | **0.99861** |
+| Qwen2.5 `hd=128`: 16K x 4 KV | 16.00 MB | 2.250 MB (**7.11x**) | 1.250 MB (**12.80x**) | 1.996 ms | **0.226 ms** | 0.233 ms | **0.99749** |
+| Qwen2.5 `hd=128`: 32K x 4 KV | 32.00 MB | 4.500 MB (**7.11x**) | 2.500 MB (**12.80x**) | 4.164 ms | **0.477 ms** | 0.476 ms | **0.99669** |
+| Qwen4 `hd=256, rope=64`: 32K x 2 KV | 32.00 MB | 4.250 MB (**7.53x**) | 2.250 MB (**14.22x**) | 2.781 ms | **0.486 ms** | 0.500 ms | **0.99535** |
+| **Qwen4 `hd=256, rope=64`: 128K x 2 KV** | **128.00 MB** | **17.00 MB (7.53x)** | **9.00 MB (14.22x)** | **11.218 ms** | **2.185 ms** | **2.146 ms** | **0.99659** |
+
+Across all 10 full-attention layers of `Qwen4-35B-A3B` (`hd=256, rotary_dim=64`), `phase-1.5bit-asym` shrinks a **128K-token KV cache from `2.50 GB` down to `0.254 GB` (`9.84x` cut)** and a **1M-token KV cache from `21.47 GB` down to `2.18 GB`**.
 
 ---
 
@@ -125,9 +151,10 @@ pytest -v tests/test_phase_attn.py
 cd rust && cargo test --release && cargo run --release
 
 # 3. Cross-language SHA-256 receipt verification (Python + Rust)
-python -m phase_attn.receipts benchmarks/phaseattn_radeon8060s_gpu_receipt.json benchmarks/phaseattn_qwen25_model_receipt.json
+python -m phase_attn.receipts benchmarks/phaseattn_radeon8060s_gpu_receipt.json benchmarks/phaseattn_qwen25_model_receipt.json benchmarks/phaseattn_qwen25_7b_32k_gpu_receipt.json
 ./rust/target/release/phaseattn-gpu verify-receipt benchmarks/phaseattn_radeon8060s_gpu_receipt.json
 ./rust/target/release/phaseattn-gpu verify-receipt benchmarks/phaseattn_qwen25_model_receipt.json
+./rust/target/release/phaseattn-gpu verify-receipt benchmarks/phaseattn_qwen25_7b_32k_gpu_receipt.json
 ```
 
 ---

@@ -143,3 +143,33 @@ def test_receipt_sha256_seal_and_tamper_rejection() -> None:
     tampered["ratio"] = 99.99
     ok2, _, _ = verify_receipt(tampered)
     assert not ok2
+
+
+def test_qwen4_partial_rope_hd256_streaming() -> None:
+    """Verify exact Qwen4-35B-A3B hybrid geometry: head_dim=256, rotary_dim=64, freq_base=10M, 2 KV heads."""
+    g = torch.Generator().manual_seed(404)
+    hd, rotary_dim, n_kv, n_layers = 256, 64, 2, 2
+    inv_freq = 1.0 / (10_000_000.0 ** (torch.arange(0, rotary_dim, 2, dtype=torch.float32) / rotary_dim))
+    pos = torch.arange(512)
+    k = torch.randn(1, n_kv, 512, hd, generator=g)
+    k_pre = rope_unwind(k, inv_freq, pos, style="split_half")
+    # Stationary NoPE tail [64:256] must be bit-identical under unwind/rewind
+    assert torch.equal(k[..., rotary_dim:], k_pre[..., rotary_dim:])
+    k_back = rope_rewind(k_pre, inv_freq, pos, style="split_half")
+    assert (k - k_back).abs().max().item() < 1e-4
+
+    wo_norms = [torch.ones(hd) for _ in range(n_layers)]
+    cache = PhaseAttnCache(n_layers, inv_freq, wo_norms, PRESETS["phase-1.5bit-asym"])
+    for li in range(n_layers):
+        k_bf16 = torch.randn(1, n_kv, 1024, hd, generator=g, dtype=torch.bfloat16)
+        v_bf16 = torch.randn(1, n_kv, 1024, hd, generator=g, dtype=torch.bfloat16)
+        cache.update(k_bf16, v_bf16, li)
+    for li in range(n_layers):
+        kt = torch.randn(1, n_kv, 1, hd, generator=g, dtype=torch.bfloat16)
+        vt = torch.randn(1, n_kv, 1, hd, generator=g, dtype=torch.bfloat16)
+        ko, vo = cache.update(kt, vt, li)
+        assert ko.shape == (1, n_kv, 1025, hd)
+        assert vo.shape == (1, n_kv, 1025, hd)
+    rep = cache.memory_report()
+    assert rep["compression_ratio"] >= 8.2, f"Expected >= 8.2x on Qwen4 hd=256 geometry, got {rep}"
+

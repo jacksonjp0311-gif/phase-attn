@@ -1,0 +1,406 @@
+{
+  "project": "PhaseAttn",
+  "version": "1.1.0",
+  "receipt_type": "live_radeon8060s_gpu_long_context_qwen25_7b",
+  "gpu": "AMD Radeon(TM) 8060S Graphics",
+  "model": "Qwen/Qwen2.5-7B-Instruct",
+  "contexts": [
+    {
+      "target_tokens": 4096,
+      "actual_tokens": 4350,
+      "bf16_prefill_tok_per_s": 1189.6,
+      "gauge_physics": {
+        "num_layers": 28,
+        "head_dim": 128,
+        "bands": {
+          "high_freq": {
+            "pair_range": [
+              0,
+              15
+            ],
+            "post_rope_variance": 1.6477,
+            "pre_rope_gauge_variance": 0.4303,
+            "variance_reduction_x": 3.8296,
+            "range_reduction_x": 1.6347,
+            "carrier_energy_pct": 69.86
+          },
+          "mid_freq": {
+            "pair_range": [
+              16,
+              47
+            ],
+            "post_rope_variance": 1.8015,
+            "pre_rope_gauge_variance": 0.7862,
+            "variance_reduction_x": 2.2914,
+            "range_reduction_x": 1.2717,
+            "carrier_energy_pct": 69.15
+          },
+          "low_freq": {
+            "pair_range": [
+              48,
+              63
+            ],
+            "post_rope_variance": 3.1076,
+            "pre_rope_gauge_variance": 3.098,
+            "variance_reduction_x": 1.0031,
+            "range_reduction_x": 1.0026,
+            "carrier_energy_pct": 71.91
+          }
+        }
+      },
+      "results": [
+        {
+          "method": "bf16_oracle",
+          "physical_mb": 237.891,
+          "compression_ratio": 1.0,
+          "effective_physical_bpe": 16.0,
+          "needle_hits": 10,
+          "needle_total": 10,
+          "answer_nll": 0.0276,
+          "continuation_ppl": 10.5736
+        },
+        {
+          "method": "kivi_2bit_postrope",
+          "physical_mb": 32.598,
+          "compression_ratio": 7.298,
+          "effective_physical_bpe": 2.1925,
+          "needle_hits": 0,
+          "needle_total": 10,
+          "answer_nll": 6.8075,
+          "continuation_ppl": 18.0015
+        },
+        {
+          "method": "phase-2bit",
+          "physical_mb": 32.625,
+          "compression_ratio": 7.292,
+          "effective_physical_bpe": 2.1943,
+          "pack_all_28_layers_ms": 1572.09,
+          "needle_hits": 10,
+          "needle_total": 10,
+          "answer_nll": 0.0147,
+          "continuation_ppl": 11.0973
+        },
+        {
+          "method": "phase-1.5bit-asym",
+          "physical_mb": 25.225,
+          "compression_ratio": 9.431,
+          "effective_physical_bpe": 1.6966,
+          "pack_all_28_layers_ms": 1027.98,
+          "needle_hits": 10,
+          "needle_total": 10,
+          "answer_nll": 0.0056,
+          "continuation_ppl": 11.8165
+        },
+        {
+          "method": "phase-1.25bit-asym",
+          "physical_mb": 21.526,
+          "compression_ratio": 11.052,
+          "effective_physical_bpe": 1.4478,
+          "pack_all_28_layers_ms": 836.45,
+          "needle_hits": 9,
+          "needle_total": 10,
+          "answer_nll": 0.3588,
+          "continuation_ppl": 12.2833
+        }
+      ]
+    },
+    {
+      "target_tokens": 8192,
+      "actual_tokens": 8450,
+      "bf16_prefill_tok_per_s": 1223.3,
+      "gauge_physics": {
+        "num_layers": 28,
+        "head_dim": 128,
+        "bands": {
+          "high_freq": {
+            "pair_range": [
+              0,
+              15
+            ],
+            "post_rope_variance": 1.6708,
+            "pre_rope_gauge_variance": 0.4213,
+            "variance_reduction_x": 3.9662,
+            "range_reduction_x": 1.6484,
+            "carrier_energy_pct": 71.07
+          },
+          "mid_freq": {
+            "pair_range": [
+              16,
+              47
+            ],
+            "post_rope_variance": 2.0735,
+            "pre_rope_gauge_variance": 0.7762,
+            "variance_reduction_x": 2.6715,
+            "range_reduction_x": 1.3232,
+            "carrier_energy_pct": 71.42
+          },
+          "low_freq": {
+            "pair_range": [
+              48,
+              63
+            ],
+            "post_rope_variance": 3.1756,
+            "pre_rope_gauge_variance": 3.138,
+            "variance_reduction_x": 1.012,
+            "range_reduction_x": 1.0079,
+            "carrier_energy_pct": 72.78
+          }
+        }
+      },
+      "results": [
+        {
+          "method": "bf16_oracle",
+          "physical_mb": 462.109,
+          "compression_ratio": 1.0,
+          "effective_physical_bpe": 16.0,
+          "needle_hits": 10,
+          "needle_total": 10,
+          "answer_nll": 0.0144,
+          "continuation_ppl": 10.6175
+        },
+        {
+          "method": "kivi_2bit_postrope",
+          "physical_mb": 62.377,
+          "compression_ratio": 7.408,
+          "effective_physical_bpe": 2.1597,
+          "needle_hits": 1,
+          "needle_total": 10,
+          "answer_nll": 3.6455,
+          "continuation_ppl": 92.944
+        },
+        {
+          "method": "phase-2bit",
+          "physical_mb": 62.404,
+          "compression_ratio": 7.405,
+          "effective_physical_bpe": 2.1607,
+          "pack_all_28_layers_ms": 2017.34,
+          "needle_hits": 10,
+          "needle_total": 10,
+          "answer_nll": 0.0413,
+          "continuation_ppl": 11.2079
+        },
+        {
+          "method": "phase-1.5bit-asym",
+          "physical_mb": 47.998,
+          "compression_ratio": 9.628,
+          "effective_physical_bpe": 1.6619,
+          "pack_all_28_layers_ms": 1594.25,
+          "needle_hits": 9,
+          "needle_total": 10,
+          "answer_nll": 0.0015,
+          "continuation_ppl": 12.1858
+        },
+        {
+          "method": "phase-1.25bit-asym",
+          "physical_mb": 40.794,
+          "compression_ratio": 11.328,
+          "effective_physical_bpe": 1.4125,
+          "pack_all_28_layers_ms": 936.05,
+          "needle_hits": 6,
+          "needle_total": 10,
+          "answer_nll": 1.1919,
+          "continuation_ppl": 12.6322
+        }
+      ]
+    },
+    {
+      "target_tokens": 16384,
+      "actual_tokens": 16676,
+      "bf16_prefill_tok_per_s": 1016.7,
+      "gauge_physics": {
+        "num_layers": 28,
+        "head_dim": 128,
+        "bands": {
+          "high_freq": {
+            "pair_range": [
+              0,
+              15
+            ],
+            "post_rope_variance": 1.6892,
+            "pre_rope_gauge_variance": 0.4147,
+            "variance_reduction_x": 4.073,
+            "range_reduction_x": 1.6474,
+            "carrier_energy_pct": 71.97
+          },
+          "mid_freq": {
+            "pair_range": [
+              16,
+              47
+            ],
+            "post_rope_variance": 2.432,
+            "pre_rope_gauge_variance": 0.762,
+            "variance_reduction_x": 3.1916,
+            "range_reduction_x": 1.3721,
+            "carrier_energy_pct": 72.83
+          },
+          "low_freq": {
+            "pair_range": [
+              48,
+              63
+            ],
+            "post_rope_variance": 3.2923,
+            "pre_rope_gauge_variance": 3.1413,
+            "variance_reduction_x": 1.0481,
+            "range_reduction_x": 1.0191,
+            "carrier_energy_pct": 73.32
+          }
+        }
+      },
+      "results": [
+        {
+          "method": "bf16_oracle",
+          "physical_mb": 911.969,
+          "compression_ratio": 1.0,
+          "effective_physical_bpe": 16.0,
+          "needle_hits": 10,
+          "needle_total": 10,
+          "answer_nll": 0.0593,
+          "continuation_ppl": 10.4234
+        },
+        {
+          "method": "kivi_2bit_postrope",
+          "physical_mb": 122.124,
+          "compression_ratio": 7.468,
+          "effective_physical_bpe": 2.1426,
+          "needle_hits": 0,
+          "needle_total": 10,
+          "answer_nll": 11.2043,
+          "continuation_ppl": 407.5985
+        },
+        {
+          "method": "phase-2bit",
+          "physical_mb": 122.151,
+          "compression_ratio": 7.466,
+          "effective_physical_bpe": 2.1431,
+          "pack_all_28_layers_ms": 3941.81,
+          "needle_hits": 9,
+          "needle_total": 10,
+          "answer_nll": 0.3711,
+          "continuation_ppl": 11.3254
+        },
+        {
+          "method": "phase-1.5bit-asym",
+          "physical_mb": 93.687,
+          "compression_ratio": 9.734,
+          "effective_physical_bpe": 1.6437,
+          "pack_all_28_layers_ms": 3016.99,
+          "needle_hits": 10,
+          "needle_total": 10,
+          "answer_nll": 0.0172,
+          "continuation_ppl": 12.0241
+        },
+        {
+          "method": "phase-1.25bit-asym",
+          "physical_mb": 79.454,
+          "compression_ratio": 11.478,
+          "effective_physical_bpe": 1.394,
+          "pack_all_28_layers_ms": 1719.89,
+          "needle_hits": 3,
+          "needle_total": 10,
+          "answer_nll": 3.7682,
+          "continuation_ppl": 12.4081
+        }
+      ]
+    },
+    {
+      "target_tokens": 32768,
+      "actual_tokens": 33083,
+      "bf16_prefill_tok_per_s": 755.7,
+      "gauge_physics": {
+        "num_layers": 28,
+        "head_dim": 128,
+        "bands": {
+          "high_freq": {
+            "pair_range": [
+              0,
+              15
+            ],
+            "post_rope_variance": 1.7014,
+            "pre_rope_gauge_variance": 0.4107,
+            "variance_reduction_x": 4.1428,
+            "range_reduction_x": 1.6565,
+            "carrier_energy_pct": 72.54
+          },
+          "mid_freq": {
+            "pair_range": [
+              16,
+              47
+            ],
+            "post_rope_variance": 2.8905,
+            "pre_rope_gauge_variance": 0.7496,
+            "variance_reduction_x": 3.8561,
+            "range_reduction_x": 1.4196,
+            "carrier_energy_pct": 73.96
+          },
+          "low_freq": {
+            "pair_range": [
+              48,
+              63
+            ],
+            "post_rope_variance": 3.7193,
+            "pre_rope_gauge_variance": 3.1227,
+            "variance_reduction_x": 1.191,
+            "range_reduction_x": 1.0466,
+            "carrier_energy_pct": 73.55
+          }
+        }
+      },
+      "results": [
+        {
+          "method": "bf16_oracle",
+          "physical_mb": 1809.227,
+          "compression_ratio": 1.0,
+          "effective_physical_bpe": 16.0,
+          "needle_hits": 7,
+          "needle_total": 10,
+          "answer_nll": 1.2287,
+          "continuation_ppl": 10.3054
+        },
+        {
+          "method": "kivi_2bit_postrope",
+          "physical_mb": 241.291,
+          "compression_ratio": 7.498,
+          "effective_physical_bpe": 2.1339,
+          "needle_hits": 0,
+          "needle_total": 10,
+          "answer_nll": 8.0624,
+          "continuation_ppl": 20428.1722
+        },
+        {
+          "method": "phase-2bit",
+          "physical_mb": 241.318,
+          "compression_ratio": 7.497,
+          "effective_physical_bpe": 2.1341,
+          "pack_all_28_layers_ms": 7809.55,
+          "needle_hits": 10,
+          "needle_total": 10,
+          "answer_nll": 0.4974,
+          "continuation_ppl": 11.1442
+        },
+        {
+          "method": "phase-1.5bit-asym",
+          "physical_mb": 184.814,
+          "compression_ratio": 9.789,
+          "effective_physical_bpe": 1.6344,
+          "pack_all_28_layers_ms": 5862.31,
+          "needle_hits": 9,
+          "needle_total": 10,
+          "answer_nll": 0.0181,
+          "continuation_ppl": 12.2729
+        },
+        {
+          "method": "phase-1.25bit-asym",
+          "physical_mb": 156.562,
+          "compression_ratio": 11.556,
+          "effective_physical_bpe": 1.3846,
+          "pack_all_28_layers_ms": 3695.01,
+          "needle_hits": 2,
+          "needle_total": 10,
+          "answer_nll": 5.2334,
+          "continuation_ppl": 13.0845
+        }
+      ]
+    }
+  ],
+  "receipt_sha256": "56918b1a905f51db0cf0c24d0d29109b07ca4ee3cd4de1c617c6b51f56af1efd"
+}

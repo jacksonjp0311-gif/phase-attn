@@ -1,6 +1,6 @@
 # PhaseAttn Claims, Scope, and Honest Falsifications
 
-This document defines the exact verified claims, experimental boundaries, and falsified hypotheses of **PhaseAttn v1.0.0**.
+This document defines the exact verified claims, experimental boundaries, and falsified hypotheses of **PhaseAttn v1.1.0**.
 
 ## 1. Verified Claims (Backed by Sealed SHA-256 Receipts)
 
@@ -12,14 +12,18 @@ This document defines the exact verified claims, experimental boundaries, and fa
    - At 1.50 bpe payload (1.86 bpe physical = 8.60x), 100% byte-aligned `phase-1.5bit-asym` (`K=2.0b VQ4D-256 / V=1.0b E8-256`) achieves **10/10 (100%) recall, 0.0162 NLL, 14.09 PPL**, beating symmetric `phase-1.5bit` (`7/10, 0.203 NLL, 14.25 PPL`) AND crushing 2-bit KIVI using 21% less physical memory.
    - At 1.25 bpe payload (1.61 bpe physical = 9.91x), Key-Dominant Asymmetric `phase-1.25bit-asym` (`K=1.5b VQ4D-64 / V=1.0b E8-256`) achieves **5/10 (50%) recall, 0.1616 NLL, 15.18 PPL** (11.4x lower NLL and 1.37 better PPL than 2-bit KIVI using 31.5% less physical memory). Reversing the split (`K=1.0b / V=1.5b`) collapses to **0/10 recall**, proving asymmetric Key-dominance.
    - On `Qwen2.5-7B-Instruct` (5 buried passkeys across 863 tokens + 85 unseen continuation tokens), `VQ4D-256` achieves **5/5 (100%) recall, 0.000 NLL, 5.31 PPL** (+0.04 PPL vs BF16 5.27, 14.8x cleaner than KIVI 2-bit 5.86). Byte-aligned Asymmetric `K=2.0b VQ4D-256 / V=1.0b E8-256` (1.50 bpe payload, 8.1x physical) achieves **5/5 (100%) recall, 0.000 NLL, 6.02 PPL**. At 1.00 bpe payload, `E8-256` recovers **2/5 recall, 0.425 NLL, 11.04 PPL** where 1-bit KIVI collapses to **0/5, 11.271 NLL, 24.51 PPL**.
-3. **Physical Packed Storage and Causal Streaming Invariance:**
-   - `PhaseAttnCache` physically stores packed `uint8` lattice indices + FP16 per-token RMS scales + FP16 gauge carriers + BF16 sink/recent anchors. Earlier packed blocks are never mutated when new autoregressive tokens arrive.
-4. **Bare-Metal WebGPU / Vulkan Kernel (`AMD Radeon 8060S Graphics`):**
-   - Fused WGSL `pack_vq4d_key`, `score_vq4d_decode`, and `score_e8_decode` kernels achieve **7.11x** (`VQ4D-256`) and **12.80x** (`E8-256`) VRAM footprint reduction with **0.9967 to 0.9986** attention-logit cosine similarity versus FP16 at 4K to 32K tokens (`0.055 ms` at 4K, `0.239 ms` at 16K, `0.469 ms` at 32K, up to `76.23 GB/s` effective FP16-equivalent throughput).
+3. **Live Radeon 8060S GPU Long-Context Scaling Proof (4,350 to 33,083 Tokens on `Qwen2.5-7B-Instruct`):**
+   - **Long-Context Gauge Amplification Law:** As context grows from 863 -> 4,350 -> 8,450 -> 16,676 -> 33,083 tokens, more mid-frequency RoPE bands complete full $2\pi$ orbits, amplifying the Mid-Frequency Pre-RoPE variance cut monotonically: **1.77x -> 2.29x -> 2.67x -> 3.19x -> 3.86x** (High-Freq reaches **4.14x**, 72.5% static carrier).
+   - At **4,350 tokens** (`237.9 MB` BF16 KV), KIVI 2-bit collapses to **0/10 recall, 18.00 PPL**, whereas `PhaseAttn` holds **10/10 (11.10 PPL)** at `2.0b` (`7.29x`), **10/10 (0.0056 NLL, 11.82 PPL)** at `1.5b-asym` (`9.43x`), and **9/10 (12.28 PPL)** at `1.25b-asym` (`11.05x`).
+   - At **16,676 tokens** (`912.0 MB` BF16 KV), KIVI 2-bit implodes to **0/10 recall, 407.60 PPL**, whereas `phase-1.5bit-asym` (`93.7 MB`, **9.73x smaller**) holds **10/10 recall, 0.0172 NLL, 12.02 PPL**.
+   - At **33,083 tokens** (`1,809.2 MB` BF16 KV, 315 tokens beyond Qwen2.5-7B's 32,768 native context window without YaRN), KIVI 2-bit melts down to **0/10 recall, 20,428.17 PPL**, whereas **`phase-2bit` (`241.3 MB`, 7.50x) holds 10/10 (100%) recall and 11.14 PPL** (1,834x lower PPL than KIVI) and **`phase-1.5bit-asym` (`184.8 MB`, 9.79x) holds 9/10 recall, 0.0181 NLL, 12.27 PPL** (surpassing BF16's 7/10 at 33,083 tokens).
+4. **Physical Packed Storage, Partial-RoPE Qwen4 Support, and Bare-Metal Vulkan Kernels (`AMD Radeon 8060S`):**
+   - `PhaseAttnCache` physically stores packed `uint8` lattice indices + FP16 scales/carriers + BF16 anchors with exact Partial-RoPE (`rotary_dim <= head_dim`, supporting `Qwen4-35B-A3B` `hd=256, rotary_dim=64`) and causal streaming invariance.
+   - Bare-metal Vulkan WGSL kernels achieve **7.11x-12.80x** VRAM cuts on `hd=128` (`0.055 ms` @ 4K, `0.9986` cos sim) and **7.53x-14.22x** VRAM cuts on exact `Qwen4-35B-A3B` Partial-RoPE `hd=256, rotary_dim=64` geometry at `131,072` (128K) tokens (`2.50 GB` FP16 10-layer KV -> **`0.254 GB`** `1.5b-asym` = **9.84x cut**, `0.9966` cos sim).
 
 ## 2. Explicit Scope Boundaries and Honest Tradeoffs
 
-- **Tested Context Regime:** Verified real-weight LLM evaluations were run on CPU BF16 (0.0 MB GPU VRAM) at 863 to 1,321 token non-repeated archives due to single-machine CPU latency budgets. Longer-context real-weight benchmarks (32K to 128K tokens on datacenter GPUs) and multi-family validation (Llama-3, Mistral, Gemma) are direct next steps using the exact same drop-in `PhaseAttnCache`.
+- **Tested Context & Architecture Regime:** Real unmodified open-weight LLM evaluations are verified up to **33,083 tokens live on AMD Radeon 8060S GPU** (`Qwen2.5-7B-Instruct`) and 1,321 tokens on CPU (`Qwen2.5-1.5B-Instruct`). `Qwen4-35B-A3B` GGUF geometry (`hd=256, rotary_dim=64`) is verified via unit tests and bare-metal 128K Vulkan kernel receipts; live end-to-end `Qwen4-35B-A3B` generation requires patching `llama.cpp`'s C++/Vulkan KV cache directly (Phase 3 roadmap).
 - **Portable WGSL Decode ALU Overhead vs L3-Cached FP16:** On bare-metal Radeon 8060S Vulkan, the portable WGSL reference kernel executes in-shared-memory `FWHT-128` plus trigonometric RoPE rewind per token (`0.469 ms` at 32K vs `0.192 ms` for L3/MALL-cached FP16). Production CUDA/HIP FlashAttention-style kernels fuse warp-shuffle FWHT and subgroup LUT loads to eliminate shared-memory barriers and convert the 7.1x to 12.8x VRAM bandwidth reduction directly into wall-clock decode speedup at multi-gigabyte KV footprints.
 - **Extreme 1.00 bpe Limit:** At 1.00 bpe (`E8-256`), `PhaseAttn` sharply outperforms 1-bit KIVI (26.5x lower NLL on Qwen2.5-7B), but exact verbatim passkey recall still degrades (0/10 on 1.5B, 2/5 on 7B). For lossless exact retrieval, use `phase-2bit` (2.00 bpe) or `phase-1.5bit-asym` (1.50 bpe).
 

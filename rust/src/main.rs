@@ -8,6 +8,7 @@ use std::time::Instant;
 use wgpu::util::DeviceExt;
 
 const SHADER_SRC: &str = include_str!("../../shaders/wgsl/phase_attn_kv.wgsl");
+const SHADER_QWEN4_SRC: &str = include_str!("../../shaders/wgsl/phase_attn_qwen4_hd256.wgsl");
 
 #[repr(C)]
 #[derive(Copy, Clone, Pod, Zeroable)]
@@ -460,14 +461,17 @@ fn main() {
     let b_16k = run_bench(16384, 4, 20);
     let b_32k = run_bench(32768, 4, 15);
     let b_128mb = run_bench(32768, 16, 10);
+    let b_q4_32k = run_qwen4_hd256_bench(32768, 2, 15);
+    let b_q4_128k = run_qwen4_hd256_bench(131072, 2, 10);
 
     let mut receipt = json!({
         "project": "PhaseAttn",
-        "version": "1.0.0",
+        "version": "1.1.0",
         "receipt_type": "bare_metal_webgpu_kernel_benchmark",
         "adapter": b_16k["adapter_name"],
         "backend": b_16k["adapter_backend"],
         "benchmarks": [b_4k, b_16k, b_32k, b_128mb],
+        "qwen4_partial_rope_hd256_benchmarks": [b_q4_32k, b_q4_128k],
     });
     let digest = receipt_sha256(&receipt);
     receipt["receipt_sha256"] = Value::String(digest);
@@ -482,6 +486,314 @@ fn main() {
     }
 }
 
+fn run_qwen4_hd256_bench(num_tokens: u32, num_heads: u32, iters: u32) -> Value {
+    let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor {
+        backends: wgpu::Backends::VULKAN | wgpu::Backends::DX12 | wgpu::Backends::METAL,
+        ..Default::default()
+    });
+    let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
+        power_preference: wgpu::PowerPreference::HighPerformance,
+        compatible_surface: None,
+        force_fallback_adapter: false,
+    }))
+    .expect("No WebGPU hardware adapter found");
+    let info = adapter.get_info();
+    let mut limits = wgpu::Limits::default();
+    limits.max_storage_buffer_binding_size = adapter.limits().max_storage_buffer_binding_size;
+    limits.max_buffer_size = adapter.limits().max_buffer_size;
+    let (device, queue) = pollster::block_on(adapter.request_device(
+        &wgpu::DeviceDescriptor {
+            label: Some("phaseattn-qwen4"),
+            required_features: wgpu::Features::empty(),
+            required_limits: limits,
+            memory_hints: wgpu::MemoryHints::Performance,
+        },
+        None,
+    ))
+    .expect("Failed to open WebGPU device");
+
+    let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: Some("phase_attn_qwen4_hd256"),
+        source: wgpu::ShaderSource::Wgsl(SHADER_QWEN4_SRC.into()),
+    });
+
+    let params = Params {
+        num_tokens,
+        num_heads,
+        head_dim: 256,
+        pad0: 64, // rotary_dim = 64
+    };
+    let inv_freq: Vec<f32> = (0..32)
+        .map(|m| 1.0_f32 / 10_000_000.0_f32.powf((2.0 * m as f32) / 64.0))
+        .collect();
+    let rh_signs: Vec<f32> = (0..256)
+        .map(|i| if ((i * 2654435761u32) >> 31) == 0 { 1.0_f32 } else { -1.0_f32 })
+        .collect();
+    let mu_k: Vec<f32> = (0..(num_heads as usize * 256))
+        .map(|i| ((i as f32 * 0.137).sin()) * 2.5)
+        .collect();
+    let w_k: Vec<f32> = vec![1.0_f32; num_heads as usize * 256];
+    let cb_vq4d = build_vq4d_256_codebook_flat();
+    let cb_e8 = build_e8_codebook_flat();
+    let q_vec: Vec<f32> = (0..(num_heads as usize * 256))
+        .map(|i| ((i as f32 * 0.311).cos()) * 0.7)
+        .collect();
+
+    let ht_total = (num_heads as usize) * (num_tokens as usize);
+    let mut k_fp16_packed = Vec::with_capacity(ht_total * 128);
+    for h in 0..(num_heads as usize) {
+        for t in 0..(num_tokens as usize) {
+            let mut k_pre = [0.0_f32; 256];
+            for d in 0..256 {
+                let s = (((h * 131 + t * 17 + d * 7) as f32) * 0.073).sin() * 0.65;
+                k_pre[d] = mu_k[h * 256 + d] + s;
+            }
+            let mut k_post = k_pre;
+            for m in 0..32 {
+                let ang = (t as f32) * inv_freq[m];
+                let c = ang.cos();
+                let s = ang.sin();
+                k_post[m] = k_pre[m] * c - k_pre[m + 32] * s;
+                k_post[m + 32] = k_pre[m + 32] * c + k_pre[m] * s;
+            }
+            for p in 0..128 {
+                k_fp16_packed.push(pack_f16_pair(k_post[2 * p], k_post[2 * p + 1]));
+            }
+        }
+    }
+
+    let k_e8_packed: Vec<u32> = (0..(ht_total * 8)).map(|i| ((i as u32).wrapping_mul(2654435761)) ^ 0xA55A1234).collect();
+    let k_e8_rms: Vec<f32> = vec![0.65_f32; ht_total];
+
+    let b_params = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+        label: Some("params"),
+        contents: bytemuck::bytes_of(&params),
+        usage: wgpu::BufferUsages::UNIFORM,
+    });
+    let mk_ro = |label, data: &[u8]| {
+        device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some(label),
+            contents: data,
+            usage: wgpu::BufferUsages::STORAGE,
+        })
+    };
+    let b_inv = mk_ro("inv_freq", bytemuck::cast_slice(&inv_freq));
+    let b_rh = mk_ro("rh_signs", bytemuck::cast_slice(&rh_signs));
+    let b_mu = mk_ro("mu_k", bytemuck::cast_slice(&mu_k));
+    let b_wk = mk_ro("w_k", bytemuck::cast_slice(&w_k));
+    let b_cb4 = mk_ro("cb_vq4d", bytemuck::cast_slice(&cb_vq4d));
+    let b_cbe8 = mk_ro("cb_e8", bytemuck::cast_slice(&cb_e8));
+    let b_q = mk_ro("q_vec", bytemuck::cast_slice(&q_vec));
+    let b_fp16 = mk_ro("k_fp16", bytemuck::cast_slice(&k_fp16_packed));
+    let b_e8p = mk_ro("k_e8p", bytemuck::cast_slice(&k_e8_packed));
+    let b_e8r = mk_ro("k_e8r", bytemuck::cast_slice(&k_e8_rms));
+
+    let b_vq4p = device.create_buffer(&wgpu::BufferDescriptor {
+        label: Some("k_vq4d_packed"),
+        size: (ht_total * 16 * 4) as u64,
+        usage: wgpu::BufferUsages::STORAGE,
+        mapped_at_creation: false,
+    });
+    let b_vq4r = device.create_buffer(&wgpu::BufferDescriptor {
+        label: Some("k_vq4d_rms"),
+        size: (ht_total * 4) as u64,
+        usage: wgpu::BufferUsages::STORAGE,
+        mapped_at_creation: false,
+    });
+    let b_scores = device.create_buffer(&wgpu::BufferDescriptor {
+        label: Some("scores"),
+        size: (ht_total * 4) as u64,
+        usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
+        mapped_at_creation: false,
+    });
+    let b_readback = device.create_buffer(&wgpu::BufferDescriptor {
+        label: Some("readback"),
+        size: (ht_total * 4) as u64,
+        usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
+        mapped_at_creation: false,
+    });
+
+    let ro_entry = |binding: u32| wgpu::BindGroupLayoutEntry {
+        binding,
+        visibility: wgpu::ShaderStages::COMPUTE,
+        ty: wgpu::BindingType::Buffer {
+            ty: wgpu::BufferBindingType::Storage { read_only: true },
+            has_dynamic_offset: false,
+            min_binding_size: None,
+        },
+        count: None,
+    };
+    let rw_entry = |binding: u32| wgpu::BindGroupLayoutEntry {
+        binding,
+        visibility: wgpu::ShaderStages::COMPUTE,
+        ty: wgpu::BindingType::Buffer {
+            ty: wgpu::BufferBindingType::Storage { read_only: false },
+            has_dynamic_offset: false,
+            min_binding_size: None,
+        },
+        count: None,
+    };
+    let bgl0 = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("q4_bgl0"),
+        entries: &[
+            wgpu::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: wgpu::ShaderStages::COMPUTE,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Uniform,
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
+                count: None,
+            },
+            ro_entry(1), ro_entry(2), ro_entry(3), ro_entry(4), ro_entry(5), ro_entry(6), ro_entry(7),
+        ],
+    });
+    let bgl1 = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("q4_bgl1"),
+        entries: &[ro_entry(0), rw_entry(1), rw_entry(2), ro_entry(3), ro_entry(4), rw_entry(5)],
+    });
+    let bg0 = device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some("q4_bg0"),
+        layout: &bgl0,
+        entries: &[
+            wgpu::BindGroupEntry { binding: 0, resource: b_params.as_entire_binding() },
+            wgpu::BindGroupEntry { binding: 1, resource: b_inv.as_entire_binding() },
+            wgpu::BindGroupEntry { binding: 2, resource: b_rh.as_entire_binding() },
+            wgpu::BindGroupEntry { binding: 3, resource: b_mu.as_entire_binding() },
+            wgpu::BindGroupEntry { binding: 4, resource: b_wk.as_entire_binding() },
+            wgpu::BindGroupEntry { binding: 5, resource: b_cb4.as_entire_binding() },
+            wgpu::BindGroupEntry { binding: 6, resource: b_cbe8.as_entire_binding() },
+            wgpu::BindGroupEntry { binding: 7, resource: b_q.as_entire_binding() },
+        ],
+    });
+    let bg1 = device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some("q4_bg1"),
+        layout: &bgl1,
+        entries: &[
+            wgpu::BindGroupEntry { binding: 0, resource: b_fp16.as_entire_binding() },
+            wgpu::BindGroupEntry { binding: 1, resource: b_vq4p.as_entire_binding() },
+            wgpu::BindGroupEntry { binding: 2, resource: b_vq4r.as_entire_binding() },
+            wgpu::BindGroupEntry { binding: 3, resource: b_e8p.as_entire_binding() },
+            wgpu::BindGroupEntry { binding: 4, resource: b_e8r.as_entire_binding() },
+            wgpu::BindGroupEntry { binding: 5, resource: b_scores.as_entire_binding() },
+        ],
+    });
+    let pl_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        label: Some("q4_pl"),
+        bind_group_layouts: &[&bgl0, &bgl1],
+        push_constant_ranges: &[],
+    });
+    let mk_pipe = |entry: &str| {
+        device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+            label: Some(entry),
+            layout: Some(&pl_layout),
+            module: &shader,
+            entry_point: Some(entry),
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
+            cache: None,
+        })
+    };
+    let p_pack = mk_pipe("pack_qwen4_vq4d");
+    let p_fp16 = mk_pipe("score_qwen4_fp16");
+    let p_vq4d = mk_pipe("score_qwen4_vq4d");
+    let p_e8 = mk_pipe("score_qwen4_e8");
+
+    // WebGPU max_compute_workgroups_per_dimension = 65535 -> split tok across (wg.x, wg.z) cleanly!
+    let wg_x = num_tokens.min(65535);
+    let wg_z = (num_tokens + 65534) / 65535;
+
+    let run_once = |pipe: &wgpu::ComputePipeline, count: u32| -> f64 {
+        let mut enc = device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: None });
+        {
+            let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor::default());
+            pass.set_pipeline(pipe);
+            pass.set_bind_group(0, &bg0, &[]);
+            pass.set_bind_group(1, &bg1, &[]);
+            for _ in 0..count {
+                pass.dispatch_workgroups(wg_x, num_heads, wg_z);
+            }
+        }
+        let t0 = Instant::now();
+        queue.submit(Some(enc.finish()));
+        device.poll(wgpu::Maintain::Wait);
+        t0.elapsed().as_secs_f64() * 1000.0 / (count as f64)
+    };
+
+    let read_scores = |pipe: &wgpu::ComputePipeline| -> Vec<f32> {
+        let mut enc = device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: None });
+        {
+            let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor::default());
+            pass.set_pipeline(pipe);
+            pass.set_bind_group(0, &bg0, &[]);
+            pass.set_bind_group(1, &bg1, &[]);
+            pass.dispatch_workgroups(wg_x, num_heads, wg_z);
+        }
+        enc.copy_buffer_to_buffer(&b_scores, 0, &b_readback, 0, (ht_total * 4) as u64);
+        queue.submit(Some(enc.finish()));
+        let slice = b_readback.slice(..);
+        let (tx, rx) = std::sync::mpsc::channel();
+        slice.map_async(wgpu::MapMode::Read, move |res| {
+            tx.send(res).unwrap();
+        });
+        device.poll(wgpu::Maintain::Wait);
+        rx.recv().unwrap().unwrap();
+        let data = slice.get_mapped_range();
+        let vals: Vec<f32> = bytemuck::cast_slice(&data).to_vec();
+        drop(data);
+        b_readback.unmap();
+        vals
+    };
+
+    let _ = run_once(&p_pack, 2);
+    let pack_ms = run_once(&p_pack, iters.min(6));
+    let s_fp16 = read_scores(&p_fp16);
+    let s_vq4d = read_scores(&p_vq4d);
+
+    let (mut dot_ab, mut na, mut nb, mut mse) = (0.0_f64, 0.0_f64, 0.0_f64, 0.0_f64);
+    for (a, b) in s_fp16.iter().zip(s_vq4d.iter()) {
+        let (af, bf) = (*a as f64, *b as f64);
+        dot_ab += af * bf; na += af * af; nb += bf * bf;
+        mse += (af - bf) * (af - bf);
+    }
+    let cos_sim = dot_ab / (na.sqrt() * nb.sqrt()).max(1e-12);
+    let rmse = (mse / (ht_total as f64)).sqrt();
+
+    let _ = run_once(&p_fp16, 3);
+    let fp16_ms = run_once(&p_fp16, iters);
+    let _ = run_once(&p_vq4d, 3);
+    let vq4d_ms = run_once(&p_vq4d, iters);
+    let _ = run_once(&p_e8, 3);
+    let e8_ms = run_once(&p_e8, iters);
+
+    let fp16_bytes = (ht_total * 512) as f64;
+    let vq4d_bytes = (ht_total * 68) as f64;
+    let e8_bytes = (ht_total * 36) as f64;
+
+    json!({
+        "geometry": "Qwen4-35B-A3B Partial-RoPE (hd=256, rotary_dim=64, 10 full-attn layers)",
+        "adapter_name": info.name,
+        "adapter_backend": format!("{:?}", info.backend),
+        "num_tokens": num_tokens,
+        "num_heads": num_heads,
+        "head_dim": 256,
+        "rotary_dim": 64,
+        "pack_vq4d_ms": (pack_ms * 1000.0).round() / 1000.0,
+        "score_fp16_ms": (fp16_ms * 1000.0).round() / 1000.0,
+        "score_vq4d_ms": (vq4d_ms * 1000.0).round() / 1000.0,
+        "score_e8_ms": (e8_ms * 1000.0).round() / 1000.0,
+        "fp16_layer_k_mb": ((fp16_bytes / 1_048_576.0) * 1000.0).round() / 1000.0,
+        "vq4d_layer_k_mb": ((vq4d_bytes / 1_048_576.0) * 1000.0).round() / 1000.0,
+        "e8_layer_k_mb": ((e8_bytes / 1_048_576.0) * 1000.0).round() / 1000.0,
+        "vq4d_vram_reduction_x": ((fp16_bytes / vq4d_bytes) * 100.0).round() / 100.0,
+        "e8_vram_reduction_x": ((fp16_bytes / e8_bytes) * 100.0).round() / 100.0,
+        "vq4d_logit_cosine_sim": (cos_sim * 100000.0).round() / 100000.0,
+        "vq4d_logit_rmse": (rmse * 100000.0).round() / 100000.0,
+        "full_10layer_kv_fp16_gb": ((fp16_bytes * 20.0 / 1_073_741_824.0) * 1000.0).round() / 1000.0,
+        "full_10layer_kv_asym_1_5b_gb": (((vq4d_bytes + e8_bytes) * 10.0 / 1_073_741_824.0) * 1000.0).round() / 1000.0,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -491,7 +803,10 @@ mod tests {
         let res = run_bench(512, 2, 3);
         let cos_sim = res["vq4d_logit_cosine_sim"].as_f64().unwrap();
         assert!(cos_sim > 0.99, "Expected GPU VQ4D-256 logit cosine similarity > 0.99, got {}", cos_sim);
-        let mut r = json!({"project": "PhaseAttn", "cos": cos_sim});
+        let q4 = run_qwen4_hd256_bench(512, 2, 3);
+        let q4_cos = q4["vq4d_logit_cosine_sim"].as_f64().unwrap();
+        assert!(q4_cos > 0.99, "Expected Qwen4 hd=256 GPU cosine similarity > 0.99, got {}", q4_cos);
+        let mut r = json!({"project": "PhaseAttn", "cos": cos_sim, "q4_cos": q4_cos});
         let h = receipt_sha256(&r);
         r["receipt_sha256"] = Value::String(h.clone());
         assert_eq!(receipt_sha256(&r), h);

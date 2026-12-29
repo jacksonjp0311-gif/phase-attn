@@ -223,20 +223,20 @@ def build_html() -> str:
 <!-- ==================== PAGE 1 ==================== -->
 <div class="page">
   <div class="title-banner">
-    <div class="venue">PhaseAttn Technical Report v1.0.0 | Zero-Retraining LLM KV-Cache Physics &amp; Systems</div>
+    <div class="venue">PhaseAttn Technical Report v1.1.0 | Zero-Retraining LLM KV-Cache Physics &amp; Live 33K GPU Verification</div>
     <h1>PhaseAttn: Co-Rotating Pre-RoPE Gauge Framing and Spherical Lattice Vector Quantization for Sub-2-Bit LLM KV Caches</h1>
     <div class="authors">James Jackson &nbsp;|&nbsp; <span>github.com/jacksonjp0311-gif/phase-attn</span> &nbsp;|&nbsp; <span>Live WebGPU: jacksonjp0311-gif.github.io/phase-attn</span></div>
   </div>
 
   <div class="abstract-box">
-    <strong class="abs-h">Abstract.</strong> Autoregressive long-context inference in Rotary Position Embedding (RoPE) Transformers is constrained by KV-cache memory capacity and bandwidth. Existing zero-retraining methods either evict tokens (which fails catastrophically in query-agnostic multi-turn workflows) or quantize Post-RoPE Keys directly in Cartesian coordinates (e.g., KIVI), collapsing at 1.0 to 2.0 bits per element (bpe). Across all 28 layers of unmodified open-weight <strong>Qwen2.5-1.5B-Instruct</strong> and <strong>Qwen2.5-7B-Instruct</strong>, we uncover a scale-invariant geometric law: <strong>67.0% to 70.9% of total Key energy across every RoPE frequency band is a stationary Pre-RoPE complex carrier wave</strong> whose continuous orbital spin inflates Post-RoPE high-frequency Key variance by <strong>4.01x</strong> (1.5B) and <strong>3.88x</strong> (7B). We introduce <strong>PhaseAttn</strong>, a strictly causal, drop-in physical KV compressor uniting (1) Co-Rotating Pre-RoPE Gauge unwinding and analytical carrier separation, (2) spectral water-filling and static <code>||W_O||</code> output-space equalization paired with orthogonal Randomized Hadamard mixing (<code>RH128</code>), (3) universal non-separable spherical lattice vector quantization (<code>VQ4D-256</code>, <code>VQ4D-64</code>, and the 8D Fields-Medal <code>E8-256</code> Gosset lattice), and (4) Asymmetric Key-Dominant rate allocation (R_K &gt; R_V). On real Qwen2.5-1.5B (10 unseen buried passkeys, 1,321 tokens), PhaseAttn 2.0b achieves <strong>10/10 (100%) recall, 0.0005 NLL, 12.74 PPL</strong> (matching BF16 12.77 vs KIVI 5/10, 1.847 NLL, 16.55 PPL), 1.50b byte-aligned K2/V1-E8 hits <strong>10/10 (100%) recall</strong> using 21% less RAM, and 1.25b Asymmetric matches KIVI recall with 11.4x lower NLL using 31.5% less physical RAM. On Qwen2.5-7B (14.2 GB), PhaseAttn 2.0b yields <strong>+0.04 PPL drift</strong> (14.8x cleaner than KIVI) and 1.0b E8-256 cuts Answer NLL <strong>26.5x</strong> over 1-bit KIVI. A bare-metal Vulkan/WGSL kernel on AMD Radeon 8060S validates <strong>7.11x to 12.80x VRAM cuts</strong> with <strong>0.9967 to 0.9986</strong> logit cosine similarity.
+    <strong class="abs-h">Abstract.</strong> Autoregressive long-context inference in Rotary Position Embedding (RoPE) Transformers is constrained by KV-cache memory capacity and bandwidth. Existing zero-retraining methods either evict tokens (failing catastrophically in query-agnostic multi-turn workloads) or quantize Post-RoPE Keys directly in Cartesian coordinates (e.g., KIVI), collapsing as context grows. Across all 28 layers of unmodified <strong>Qwen2.5-1.5B-Instruct</strong> and <strong>Qwen2.5-7B-Instruct</strong>, we uncover a scale-invariant geometric law: <strong>67% to 72.5% of total Key energy is a stationary Pre-RoPE complex carrier wave</strong> whose spin inflates Post-RoPE variance by <strong>4.14x (High-Freq)</strong> and <strong>3.86x (Mid-Freq)</strong> at 33,083 tokens. We introduce <strong>PhaseAttn</strong>, a strictly causal drop-in physical KV compressor uniting (1) Co-Rotating Pre-RoPE Gauge unwinding (supporting both full RoPE and Qwen4 Partial-RoPE <code>hd=256, rope=64</code>), (2) water-filling and static <code>||W_O||</code> output equalization with orthogonal <code>RH128/256</code>, (3) non-separable spherical lattice VQ (<code>VQ4D-256</code>, <code>VQ4D-64</code>, and 8D <code>E8-256</code> Gosset), and (4) Asymmetric Key-Dominant rate allocation (R_K &gt; R_V). Live on an <strong>AMD Radeon 8060S GPU</strong> from 4,350 to <strong>33,083 tokens</strong> on real <code>Qwen2.5-7B-Instruct</code>, KIVI 2-bit melts down (0/10 recall, <strong>20,428.17 PPL</strong>), whereas <code>PhaseAttn 2.0b</code> holds <strong>10/10 (100%) recall and 11.14 PPL</strong> (7.50x cut) and byte-aligned <code>1.5b-asym</code> shrinks <strong>1,809 MB -&gt; 185 MB (9.79x cut)</strong> at <strong>9/10 recall, 0.018 NLL</strong>. Bare-metal Vulkan WGSL kernels verify <strong>7.53x to 14.22x VRAM cuts</strong> on exact <code>Qwen4-35B-A3B</code> 128K Partial-RoPE geometry (0.9966 cos sim).
   </div>
 
   <div class="kpi-row">
-    <div class="kpi-box"><div class="lbl">Pre-RoPE Var Cut</div><div class="val">4.01x / 3.88x</div><div class="sub">Qwen2.5-1.5B &amp; 7B Hi-Freq</div></div>
-    <div class="kpi-box"><div class="lbl">10-Needle @ 2.0b</div><div class="val">10/10 (0.001)</div><div class="sub">vs KIVI 5/10 (1.847 NLL)</div></div>
-    <div class="kpi-box"><div class="lbl">7B PPL Drift</div><div class="val">+0.04 PPL</div><div class="sub">5.31 vs 5.27 BF16 (14.8x vs KIVI)</div></div>
-    <div class="kpi-box"><div class="lbl">Radeon 8060S WGSL</div><div class="val">7.11x - 12.8x</div><div class="sub">0.055 ms @ 4K | 0.9986 cos</div></div>
+    <div class="kpi-box"><div class="lbl">33K Pre-RoPE Cut</div><div class="val">4.14x / 3.86x</div><div class="sub">Hi &amp; Mid Cut (72.5% carrier)</div></div>
+    <div class="kpi-box"><div class="lbl">33K GPU 10-Needle</div><div class="val">10/10 vs 0/10</div><div class="sub">11.14 vs KIVI 20,428 PPL</div></div>
+    <div class="kpi-box"><div class="lbl">33K KV VRAM Cut</div><div class="val">9.79x (185 MB)</div><div class="sub">1,809 MB -&gt; 185 MB (9/10)</div></div>
+    <div class="kpi-box"><div class="lbl">Qwen4 128K WGSL</div><div class="val">7.53x - 14.2x</div><div class="sub">2.50 GB -&gt; 0.25 GB (0.9966)</div></div>
   </div>
 
   <div class="cols">
@@ -277,7 +277,7 @@ U_V = ((V     - mu_V) * ||W_O[:, c]||) @ RH128</div>
       <p>During causal streaming decode, (mu_K, w_K, mu_V) freeze on the first prefill flush; every newly generated token compresses causally in O(d log d) without ever modifying prior packed bytes.</p>
     </div>
   </div>
-  <div class="pfoot"><span>PhaseAttn Technical Paper v1.0.0</span><span>Page 1 of 4</span></div>
+  <div class="pfoot"><span>PhaseAttn Technical Paper v1.1.0</span><span>Page 1 of 4</span></div>
 </div>
 
 <!-- ==================== PAGE 2 ==================== -->
@@ -313,7 +313,7 @@ print(cache.memory_report())  # Verified physical uint8 bytes</div>
     <img src="{fig_math}" alt="PhaseAttn Mathematical Proof" />
     <div class="fig-cap"><strong>Figure 2.</strong> Left: Real Qwen2.5 Pre-RoPE Gauge variance reduction across 64 complex RoPE bands. Top right: Universal N(0, I) sphere-packing distortion gains for Polar2D-16, VQ4D-256 (+0.75 dB), and E8-256 Gosset (+0.58 dB). Bottom right: Controlled proof of the Asymmetric Key-Dominance Law at exact 1.25 bpe budget.</div>
   </div>
-  <div class="pfoot"><span>PhaseAttn Technical Paper v1.0.0</span><span>Page 2 of 4</span></div>
+  <div class="pfoot"><span>PhaseAttn Technical Paper v1.1.0</span><span>Page 2 of 4</span></div>
 </div>
 
 <!-- ==================== PAGE 3 ==================== -->
@@ -328,46 +328,48 @@ print(cache.memory_report())  # Verified physical uint8 bytes</div>
 
   <div class="cols">
     <div>
-      <h3>4.1 Qwen2.5-1.5B-Instruct (Hard 10-Needle, 1,321 Tok)</h3>
+      <h3>4.1 Live Radeon 8060S GPU: Qwen2.5-7B (4K -&gt; 33K)</h3>
       <table>
-        <thead><tr><th>Method</th><th>Payld</th><th>Phys (Cut)</th><th>Recall</th><th>NLL</th><th>PPL</th></tr></thead>
+        <thead><tr><th>Ctx (Mid Cut)</th><th>Method</th><th>VRAM (Cut)</th><th>Recall</th><th>NLL</th><th>PPL</th></tr></thead>
         <tbody>
-          <tr><td>Full BF16 Oracle</td><td>16.0b</td><td>16.0 (1.0x)</td><td>10/10</td><td>0.000</td><td>12.77</td></tr>
-          <tr><td>KIVI 2-bit Post-RoPE</td><td>2.00b</td><td>2.35 (6.8x)</td><td>5/10</td><td>1.847</td><td>16.55</td></tr>
-          <tr><td>PhaseAttn Polar2D-16</td><td>2.00b</td><td>2.35 (6.8x)</td><td>9/10</td><td>0.134</td><td>13.13</td></tr>
-          <tr class="hi"><td>PhaseAttn VQ4D-256</td><td>2.00b</td><td>2.35 (6.8x)</td><td>10/10</td><td>0.001</td><td>12.74</td></tr>
-          <tr class="hi"><td>PhaseAttn K2/V1-E8</td><td>1.50b</td><td>1.86 (8.6x)</td><td>10/10</td><td>0.016</td><td>14.09</td></tr>
-          <tr><td>PhaseAttn VQ4D-64</td><td>1.50b</td><td>1.86 (8.6x)</td><td>7/10</td><td>0.203</td><td>14.25</td></tr>
-          <tr class="hi"><td>PhaseAttn K1.5/V1-E8</td><td>1.25b</td><td>1.61 (9.9x)</td><td>5/10</td><td>0.162</td><td>15.18</td></tr>
-          <tr><td>Ablation: Sym D4-32</td><td>1.25b</td><td>1.61 (9.9x)</td><td>0/10</td><td>1.500</td><td>16.80</td></tr>
-          <tr><td>Ablation: K1-E8/V1.5</td><td>1.25b</td><td>1.61 (9.9x)</td><td>0/10</td><td>2.560</td><td>17.30</td></tr>
-          <tr><td>KIVI 1-bit Post-RoPE</td><td>1.00b</td><td>1.36 (11.7x)</td><td>0/10</td><td>5.245</td><td>24.38</td></tr>
-          <tr><td>PhaseAttn E8-256</td><td>1.00b</td><td>1.37 (11.7x)</td><td>0/10</td><td>2.814</td><td>18.12</td></tr>
+          <tr><td>4.4K (2.29x)</td><td>KIVI 2-bit</td><td>33M (7.3x)</td><td>0/10</td><td>6.808</td><td>18.00</td></tr>
+          <tr class="hi"><td>4.4K (2.29x)</td><td>Phase 2.0b</td><td>33M (7.3x)</td><td>10/10</td><td>0.015</td><td>11.10</td></tr>
+          <tr class="hi"><td>4.4K (2.29x)</td><td>Phase 1.5b</td><td>25M (9.4x)</td><td>10/10</td><td>0.006</td><td>11.82</td></tr>
+          <tr><td>8.5K (2.67x)</td><td>KIVI 2-bit</td><td>62M (7.4x)</td><td>1/10</td><td>3.646</td><td>92.94</td></tr>
+          <tr class="hi"><td>8.5K (2.67x)</td><td>Phase 2.0b</td><td>62M (7.4x)</td><td>10/10</td><td>0.041</td><td>11.21</td></tr>
+          <tr><td>16.7K (3.19x)</td><td>KIVI 2-bit</td><td>122M (7.5x)</td><td>0/10</td><td>11.20</td><td>407.6</td></tr>
+          <tr class="hi"><td>16.7K (3.19x)</td><td>Phase 1.5b</td><td>94M (9.7x)</td><td>10/10</td><td>0.017</td><td>12.02</td></tr>
+          <tr><td>33.1K (3.86x)</td><td>BF16 Oracle</td><td>1809M (1x)</td><td>7/10</td><td>1.229</td><td>10.31</td></tr>
+          <tr><td>33.1K (3.86x)</td><td>KIVI 2-bit</td><td>241M (7.5x)</td><td>0/10</td><td>8.062</td><td>20428</td></tr>
+          <tr class="hi"><td>33.1K (3.86x)</td><td>Phase 2.0b</td><td>241M (7.5x)</td><td>10/10</td><td>0.497</td><td>11.14</td></tr>
+          <tr class="hi"><td>33.1K (3.86x)</td><td>Phase 1.5b</td><td>185M (9.8x)</td><td>9/10</td><td>0.018</td><td>12.27</td></tr>
         </tbody>
       </table>
-      <p>Notice that at 2.00 bpe, <code>VQ4D-256</code> hits <strong>10/10 recall</strong> with <strong>0.0005 NLL</strong> and <strong>12.74 PPL</strong> (matching BF16 12.77), while byte-aligned <code>K2/V1-E8</code> (1.50 bpe) ALSO hits <strong>10/10 recall</strong> (0.016 NLL). At 8K tokens, anchor amortization pushes <code>phase-2bit</code> to <strong>7.4x</strong> and <code>phase-1.5bit-asym</code> to <strong>9.5x</strong> real physical compression.</p>
+      <p><strong>Long-Context Gauge Amplification:</strong> As context grows from 863 to 33,083 tokens, mid-frequency RoPE bands complete full 2pi orbits, growing Mid-Freq variance cut from 1.77x to <strong>3.86x</strong> while KIVI melts down to 20,428 PPL.</p>
     </div>
 
     <div>
-      <h3>4.2 Qwen2.5-7B-Instruct (14.2 GB, 28 Q / 4 KV)</h3>
+      <h3>4.2 Drop-In 1.5B (10-Ndl) &amp; 7B 1-Bit Regime</h3>
       <table>
-        <thead><tr><th>Method</th><th>Payld</th><th>Phys (Cut)</th><th>Recall</th><th>NLL</th><th>PPL</th></tr></thead>
+        <thead><tr><th>Model / Method</th><th>Payld</th><th>Phys (Cut)</th><th>Recall</th><th>NLL</th><th>PPL</th></tr></thead>
         <tbody>
-          <tr><td>Full BF16 Oracle</td><td>16.0b</td><td>16.0 (1.0x)</td><td>5/5</td><td>0.000</td><td>5.27</td></tr>
-          <tr><td>KIVI 2-bit Post-RoPE</td><td>2.00b</td><td>2.46 (6.5x)</td><td>5/5</td><td>0.192</td><td>5.86</td></tr>
-          <tr class="hi"><td>PhaseAttn VQ4D-256</td><td>2.00b</td><td>2.47 (6.5x)</td><td>5/5</td><td>0.000</td><td>5.31</td></tr>
-          <tr><td>No-Gauge Ablation</td><td>2.00b</td><td>2.47 (6.5x)</td><td>5/5</td><td>0.000</td><td>5.39</td></tr>
-          <tr class="hi"><td>PhaseAttn K2/V1-E8</td><td>1.50b</td><td>1.99 (8.1x)</td><td>5/5</td><td>0.000</td><td>6.02</td></tr>
-          <tr><td>PhaseAttn VQ4D-64</td><td>1.50b</td><td>1.99 (8.1x)</td><td>4/5</td><td>0.000</td><td>6.13</td></tr>
-          <tr><td>PhaseAttn K1.5/V1-E8</td><td>1.25b</td><td>1.74 (9.2x)</td><td>3/5</td><td>0.002</td><td>7.38</td></tr>
-          <tr><td>KIVI 1-bit Post-RoPE</td><td>1.00b</td><td>1.49 (10.8x)</td><td>0/5</td><td>11.27</td><td>24.51</td></tr>
-          <tr class="hi"><td>PhaseAttn E8-256</td><td>1.00b</td><td>1.50 (10.7x)</td><td>2/5</td><td>0.425</td><td>11.04</td></tr>
+          <tr><td>1.5B BF16 Oracle</td><td>16.0b</td><td>16.0 (1.0x)</td><td>10/10</td><td>0.000</td><td>12.77</td></tr>
+          <tr><td>1.5B KIVI 2-bit</td><td>2.00b</td><td>2.35 (6.8x)</td><td>5/10</td><td>1.847</td><td>16.55</td></tr>
+          <tr class="hi"><td>1.5B Phase 2.0b</td><td>2.00b</td><td>2.35 (6.8x)</td><td>10/10</td><td>0.001</td><td>12.74</td></tr>
+          <tr class="hi"><td>1.5B Phase 1.5b Asym</td><td>1.50b</td><td>1.86 (8.6x)</td><td>10/10</td><td>0.016</td><td>14.09</td></tr>
+          <tr><td>1.5B Phase 1.5b Sym</td><td>1.50b</td><td>1.86 (8.6x)</td><td>7/10</td><td>0.203</td><td>14.25</td></tr>
+          <tr><td>1.5B Phase 1.25b</td><td>1.25b</td><td>1.61 (9.9x)</td><td>5/10</td><td>0.162</td><td>15.18</td></tr>
+          <tr><td>7B BF16 (863t)</td><td>16.0b</td><td>16.0 (1.0x)</td><td>5/5</td><td>0.000</td><td>5.27</td></tr>
+          <tr><td>7B KIVI 2-bit</td><td>2.00b</td><td>2.46 (6.5x)</td><td>5/5</td><td>0.192</td><td>5.86</td></tr>
+          <tr class="hi"><td>7B Phase 2.0b</td><td>2.00b</td><td>2.47 (6.5x)</td><td>5/5</td><td>0.000</td><td>5.31</td></tr>
+          <tr><td>7B KIVI 1-bit</td><td>1.00b</td><td>1.49 (10.8x)</td><td>0/5</td><td>11.27</td><td>24.51</td></tr>
+          <tr class="hi"><td>7B Phase 1.0b E8</td><td>1.00b</td><td>1.50 (10.7x)</td><td>2/5</td><td>0.425</td><td>11.04</td></tr>
         </tbody>
       </table>
-      <p>On Qwen2.5-7B, removing the Pre-RoPE Gauge doubles PPL drift (+0.12 vs +0.04). At 1.50 bpe, byte-aligned Asymmetric <code>K2/V1-E8</code> outperforms symmetric <code>VQ4D-64</code> on both recall (5/5 vs 4/5) and PPL (6.02 vs 6.13). At 1.00 bpe, <code>E8-256</code> rescues 2/5 recall and cuts Answer NLL <strong>26.5x</strong> over 1-bit KIVI.</p>
+      <p>On Qwen2.5-1.5B, byte-aligned <code>phase-1.5bit-asym</code> hits <strong>10/10 recall</strong> using 21% less RAM than KIVI. On Qwen2.5-7B at 1.0b, <code>E8-256</code> cuts Answer NLL <strong>26.5x</strong> over 1-bit KIVI.</p>
     </div>
   </div>
-  <div class="pfoot"><span>PhaseAttn Technical Paper v1.0.0</span><span>Page 3 of 4</span></div>
+  <div class="pfoot"><span>PhaseAttn Technical Paper v1.1.0</span><span>Page 3 of 4</span></div>
 </div>
 
 <!-- ==================== PAGE 4 ==================== -->
@@ -376,12 +378,12 @@ print(cache.memory_report())  # Verified physical uint8 bytes</div>
   <p>We implement fused Pre-RoPE Gauge unwinding, double-buffered 7-barrier shared-memory <code>FWHT-128</code>, and on-the-fly lattice decode attention scoring in portable WGSL (<code>shaders/wgsl/phase_attn_kv.wgsl</code>) compiled via Rust <code>wgpu</code> on bare-metal <strong>AMD Radeon(TM) 8060S Graphics (Vulkan)</strong>. All receipts are canonically SHA-256 sealed and cross-verified by both Rust and Python CLIs.</p>
 
   <table>
-    <thead><tr><th>Context x KV Heads</th><th>FP16 VRAM</th><th>VQ4D-256 (Cut)</th><th>E8-256 (Cut)</th><th>Pack VQ4D</th><th>Score FP16</th><th>Score VQ4D</th><th>Score E8</th><th>VQ4D Cos Sim</th></tr></thead>
+    <thead><tr><th>Workload / Geometry</th><th>FP16 VRAM</th><th>VQ4D-256 (Cut)</th><th>E8-256 (Cut)</th><th>Pack VQ4D</th><th>Score FP16</th><th>Score VQ4D</th><th>Score E8</th><th>VQ4D Cos Sim</th></tr></thead>
     <tbody>
-      <tr><td>4,096 x 4 KV</td><td>4.00 MB</td><td>0.563 MB (7.11x)</td><td>0.313 MB (12.8x)</td><td>0.461 ms</td><td>0.027 ms</td><td>0.055 ms</td><td>0.072 ms</td><td>0.99861</td></tr>
-      <tr><td>16,384 x 4 KV</td><td>16.00 MB</td><td>2.250 MB (7.11x)</td><td>1.250 MB (12.8x)</td><td>2.061 ms</td><td>0.107 ms</td><td>0.239 ms</td><td>0.234 ms</td><td>0.99749</td></tr>
-      <tr class="hi"><td>32,768 x 4 KV</td><td>32.00 MB</td><td>4.500 MB (7.11x)</td><td>2.500 MB (12.8x)</td><td>4.027 ms</td><td>0.192 ms</td><td>0.469 ms</td><td>0.829 ms</td><td>0.99669</td></tr>
-      <tr><td>32,768 x 16 KV</td><td>128.00 MB</td><td>18.00 MB (7.11x)</td><td>10.00 MB (12.8x)</td><td>15.980 ms</td><td>0.849 ms</td><td>2.072 ms</td><td>2.433 ms</td><td>0.99777</td></tr>
+      <tr><td>Qwen2.5 hd=128: 4K x 4 KV</td><td>4.00 MB</td><td>0.563 MB (7.11x)</td><td>0.313 MB (12.8x)</td><td>0.466 ms</td><td>0.026 ms</td><td>0.055 ms</td><td>0.054 ms</td><td>0.99861</td></tr>
+      <tr><td>Qwen2.5 hd=128: 32K x 4 KV</td><td>32.00 MB</td><td>4.500 MB (7.11x)</td><td>2.500 MB (12.8x)</td><td>4.164 ms</td><td>0.185 ms</td><td>0.477 ms</td><td>0.476 ms</td><td>0.99669</td></tr>
+      <tr><td>Qwen4 hd=256 rope=64: 32K x 2 KV</td><td>32.00 MB</td><td>4.250 MB (7.53x)</td><td>2.250 MB (14.2x)</td><td>2.781 ms</td><td>0.196 ms</td><td>0.486 ms</td><td>0.500 ms</td><td>0.99535</td></tr>
+      <tr class="hi"><td>Qwen4 hd=256 rope=64: 128K x 2 KV</td><td>128.00 MB</td><td>17.00 MB (7.53x)</td><td>9.000 MB (14.2x)</td><td>11.218 ms</td><td>1.138 ms</td><td>2.185 ms</td><td>2.146 ms</td><td>0.99659</td></tr>
     </tbody>
   </table>
 
@@ -401,15 +403,15 @@ print(cache.memory_report())  # Verified physical uint8 bytes</div>
       <h2>7. Scope Boundaries &amp; Future Work</h2>
       <ul>
         <li><strong>Portable WGSL vs Warp-Shuffle CUDA/HIP:</strong> Our portable WGSL kernel honestly reports 0.469 ms vs 0.192 ms (L3-cached FP16) at 32K due to 7 workgroup shared-memory barriers in FWHT-128 and per-token cos/sin. Implementing subgroup warp-shuffle FWHT in FlashAttention CUDA/HIP eliminates shared-memory barriers and converts the 7.1x to 12.8x VRAM traffic cut directly into wall-clock decode speedup at multi-GB contexts.</li>
-        <li><strong>Context Horizon &amp; Model Families:</strong> Real-weight benchmarks here cover 863 to 1,321 token non-repeated archives on CPU BF16 (0.0 MB GPU VRAM). Because <code>PhaseAttnCache</code> reads <code>inv_freq</code> and <code>o_proj.weight</code> generically, extending benchmarks to 32K-128K contexts and Llama-3, Mistral, and Gemma requires zero code changes.</li>
+        <li><strong>Context Horizon &amp; Native llama.cpp Engine:</strong> Real-weight GPU benchmarks are verified up to <strong>33,083 tokens live on AMD Radeon 8060S</strong> (Qwen2.5-7B), and Qwen4 Partial-RoPE (hd=256, rotary_dim=64) is verified up to 128K in Vulkan WGSL. Wiring PhaseAttn natively inside <code>llama.cpp</code> C++/Vulkan flash-attention shaders for live 1M-context Qwen4 GGUF generation is the next milestone.</li>
         <li><strong>1.00 bpe Retrieval Floor:</strong> At 1.00 bpe, <code>E8-256</code> improves NLL 26.5x over 1-bit KIVI on Qwen2.5-7B, but exact passkey recall remains partial (2/5). Use <code>phase-2bit</code> or <code>phase-1.5bit-asym</code> for lossless exact recall.</li>
       </ul>
 
       <h2>8. Conclusion &amp; Reproducibility</h2>
-      <p>By respecting the exact U(1) rotational symmetry of RoPE, removing the 70% static carrier wave in the Co-Rotating Pre-RoPE Gauge frame, equalizing residual-stream error via static ||W_O|| norms, and packing Gaussianized vectors onto 4D and E8 spherical lattices with Key-Dominant asymmetry, <strong>PhaseAttn</strong> transforms sub-2-bit KV quantization from brittle approximation into a near-lossless drop-in cache. All source code, 7 PyTorch unit tests, Rust GPU tests, and SHA-256 receipts are open-source under MIT.</p>
+      <p>By respecting the exact U(1) rotational symmetry of RoPE, removing the 70% static carrier wave in the Co-Rotating Pre-RoPE Gauge frame, equalizing residual-stream error via static ||W_O|| norms, and packing Gaussianized vectors onto 4D and E8 spherical lattices with Key-Dominant asymmetry, <strong>PhaseAttn</strong> transforms sub-2-bit KV quantization from brittle approximation into a near-lossless drop-in cache. All source code, 8 PyTorch unit tests, Rust GPU tests, and 3 SHA-256 receipts are open-source under MIT.</p>
     </div>
   </div>
-  <div class="pfoot"><span>PhaseAttn Technical Paper v1.0.0 | MIT License | SHA-256 Sealed Receipts</span><span>Page 4 of 4</span></div>
+  <div class="pfoot"><span>PhaseAttn Technical Paper v1.1.0 | MIT License | 3 SHA-256 Sealed Receipts</span><span>Page 4 of 4</span></div>
 </div>
 
 </body>
