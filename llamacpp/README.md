@@ -30,6 +30,15 @@ llama-server -m Qwen4-35B-A3B-Q4_K_M.gguf -ngl 99 -fa on -c 262144 -ctk phase_q3
 # Maximum 128K speed (+17.3% faster than FP16 at 128K, 7.11x less Main KV, 5/5 128K recall):
 llama-server -m Qwen4-35B-A3B-Q4_K_M.gguf -ngl 99 -fa on -c 262144 -ctk phase_q2 -ctv phase_q2
 
-# Full 1M-Token Context on a 64 GB Laptop (25.0 GB FP16 -> 3.52 GB total KV + Indexer, 5/5 128K recall):
+# Full 1M-Token Context on a 64 GB Laptop (25.0 GB FP16 -> 3.52 GB total KV + Indexer, 5/5 128K recall, 16/16 unconstrained 42K agentic tool calls):
 PHASEATTN_IDX_TYPE=q4_0 llama-server -m Qwen4-35B-A3B-Q4_K_M.gguf -ngl 99 -fa on -c 1048576 -ctk phase_q2 -ctv phase_e8
+```
+
+## Reproduce the 16-Turn Unconstrained Deep Agentic Tool-Calling Benchmark (`~42K` Context)
+
+```bash
+python benchmarks/bench_qwen4_agentic_toolcall.py \
+  --llama-server /path/to/phase-attn-llamacpp/build/bin/llama-server \
+  --model /path/to/Qwen4-35B-A3B-Q4_K_M.gguf \
+  --configs stock_f16,stock_q2_0_naive,phase_q3,phase_q2_nocalib,phase_q2_e8
 ```

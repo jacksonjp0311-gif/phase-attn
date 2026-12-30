@@ -53,6 +53,24 @@ We implemented 3 native GGML KV cache formats directly in C++ & `ggml-vulkan` GL
 
 *\*All 1M-context Vulkan allocations ran live end-to-end on AMD Radeon 8060S (`rc=0`, verified `17 * 23 = 391`). On `llama-bench` `pp512@128K`, `phase_q2` also beats `f16` (`271.80` vs `264.07 t/s`). Full build & CLI commands in [llamacpp/README.md](llamacpp/README.md).*
 
+### Live 16-Turn Unconstrained Deep Agentic Tool-Calling Benchmark (`~42K` Context, Zero GBNF Grammar)
+
+To test whether strict tool-call syntax and cross-turn state survive deep multi-turn agent loops, we ran a **16-turn autonomous security incident audit** on real **`Qwen4-35B-A3B`** (`~42,000` accumulated noisy tool logs, **zero GBNF grammar**, greedy decoding, `89.1%` live `cache_prompt` KV prefix reuse, appending the model's own raw output each turn so drift genuinely compounds). Reproducible harness: [benchmarks/bench_qwen4_agentic_toolcall.py](benchmarks/bench_qwen4_agentic_toolcall.py) | Sealed receipt: [phaseattn_qwen4_35b_agentic_toolcall_receipt.json](benchmarks/phaseattn_qwen4_35b_agentic_toolcall_receipt.json) (`sha256: f3f2b9b6f8d2c8dd...`).
+
+| Config (`-ctk / -ctv`) | Main BPE (Cut) | Strict XML + `<tool_call>` | Strict JSON | Exact Args | Cross-Turn Hops (T13-T16) | 1st Failure | Avg / T16 Gen |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Stock `f16 / f16` (Oracle) | 16.00b (1.00x) | **16/16** | **7/7** | **16/16** | **22/22** | None | 36.3 / 34.6 t/s |
+| Stock `q4_0 / q4_0` | 4.50b (3.56x) | **16/16** | **7/7** | **16/16** | **22/22** | None | 36.1 / 35.7 t/s |
+| Stock `q2_0` naive (`idx=q8_0`) | 2.25b (7.11x) | **4/16** | **0/7** | **4/16** | **0/22** | **Turn 4** (DSML meltdown) | 35.9 / 35.4 t/s |
+| **`phase_q3 / phase_q3`** (`0-cal`) | **3.25b (4.92x)** | **16/16** | **7/7** | **16/16** | **22/22** | **None** | 35.0 / 35.0 t/s |
+| **`phase_q2 / phase_q2`** (`0-cal`) | **2.25b (7.11x)** | **15/16** | **7/7** | **15/16** | **22/22** | Turn 10 (1 dup call) | 35.6 / 34.9 t/s |
+| **`phase_q2 / phase_q2`** (`+mu_V`) | **2.25b (7.11x)** | **16/16** | **7/7** | **16/16** | **22/22** | **None** | 34.4 / 33.8 t/s |
+| **`phase_q2 / phase_e8`** (`0-cal`) | **1.69b (9.48x)** | **16/16** | **7/7** | **16/16** | **22/22** | **None** | 33.2 / 32.9 t/s |
+| `phase_e8 / phase_e8` (`+mu_V`) | 1.125b (14.22x) | 10/16 | 2/7 | 4/16 | 3/22 | Turn 4 (floor) | 32.4 / 32.8 t/s |
+
+- **Stock `q2_0` breaks immediately on Turn 4 (`10.5K` tok):** Drops `<tool_call>` control tokens, mutates into hallucinated `<invoke>` / DeepSeek `<｜DSML｜invoke>` syntax, hallucinates port `443`, and fails `0/7` JSON & `0/22` cross-turn hops.
+- **Asymmetric Key-Dominance ($R_K > R_V$) proven live for agents:** Compressing Values all the way down to `1.125b` Conway-Sloane $E_8$ while keeping Keys at `2.25b` (`phase_q2 / phase_e8`, **`9.48x` smaller Main KV, zero calibration**) holds a spotless **`16/16` XML+`<tool_call>`, `7/7` strict JSON, `22/22` cross-turn multi-hop artifacts** at `42K` tokens, whereas crushing Keys to `1.125b` (`phase_e8 / phase_e8`) drops to `4/16` args!
+
 ```bash
 # Run Qwen4-35B-A3B at 1M context in 4.22 GB KV VRAM (+17.3% faster than FP16 at 128K!):
 PHASEATTN_IDX_TYPE=q4_0 llama-cli -m Qwen4-35B-A3B-Q4_K_M.gguf -c 1048576 -fa on -ctk phase_q2 -ctv phase_q2 -ngl 99
@@ -175,7 +193,7 @@ out = model.generate(**inputs, past_key_values=cache, max_new_tokens=128)
 print(cache.memory_report())  # Exact physical packed uint8 bytes vs BF16
 ```
 
-### Verify Tests, Bare-Metal GPU Kernels, and All 5 Sealed SHA-256 Receipts
+### Verify Tests, Bare-Metal GPU Kernels, and All 6 Sealed SHA-256 Receipts
 
 ```bash
 # 1. Python unit tests (orthogonality, all 5 bit-packing widths, RoPE roundtrip, sphere-packing MSE, causal streaming)
@@ -184,9 +202,9 @@ pytest -v tests/test_phase_attn.py
 # 2. Bare-metal Rust/WebGPU kernel test & Radeon/Vulkan benchmark
 cd rust && cargo test --release && cargo run --release
 
-# 3. Cross-language SHA-256 receipt verification (Python + Rust, all 5 receipts)
-python -m phase_attn.receipts benchmarks/phaseattn_radeon8060s_gpu_receipt.json benchmarks/phaseattn_qwen25_model_receipt.json benchmarks/phaseattn_qwen25_7b_32k_gpu_receipt.json benchmarks/phaseattn_cross_family_wikitext2_receipt.json benchmarks/phaseattn_qwen4_35b_llamacpp_receipt.json
-./rust/target/release/phaseattn-gpu verify-receipt benchmarks/phaseattn_qwen4_35b_llamacpp_receipt.json
+# 3. Cross-language SHA-256 receipt verification (Python + Rust, all 6 receipts)
+python -m phase_attn.receipts benchmarks/phaseattn_radeon8060s_gpu_receipt.json benchmarks/phaseattn_qwen25_model_receipt.json benchmarks/phaseattn_qwen25_7b_32k_gpu_receipt.json benchmarks/phaseattn_cross_family_wikitext2_receipt.json benchmarks/phaseattn_qwen4_35b_llamacpp_receipt.json benchmarks/phaseattn_qwen4_35b_agentic_toolcall_receipt.json
+./rust/target/release/phaseattn-gpu verify-receipt benchmarks/phaseattn_qwen4_35b_agentic_toolcall_receipt.json
 ```
 
 ---
@@ -209,7 +227,7 @@ phase-attn/
 |-- python/phase_attn/        # Drop-in HuggingFace PhaseAttnCache, spherical lattices, RoPE gauge, diagnostics, SHA-256 CLI
 |-- shaders/wgsl/             # Bare-metal portable WebGPU/Vulkan WGSL pack + Flash v2 (Identity A + B) decode kernels
 |-- rust/                     # Native wgpu benchmark harness + cross-language SHA-256 receipt verifier
-|-- benchmarks/               # 5 Sealed SHA-256 receipts (Qwen4-35B llama.cpp, 33K GPU, Flash v2, Llama+Qwen WT-2, 1.5B/7B)
+|-- benchmarks/               # 6 Sealed SHA-256 receipts (Qwen4 Agentic 16T, Qwen4 128K/1M, 33K GPU, Flash v2, Llama+Qwen WT-2) + scripts
 |-- docs/                     # Interactive Obsidian Black & Crimson-Red WebGPU live app + CLAIMS_AND_SCOPE.md
 |-- paper/                    # Flagship 4-page balanced technical paper (Markdown + PDF + renderer)
 |-- assets/                   # Neon futuristic SVG banner, architecture, math proof, & v3.0 multi-scale proof card

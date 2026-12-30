@@ -454,12 +454,12 @@
 
     <div class="card">
       <div class="card-head">
-        <div class="card-title">Verified Qwen4-35B, 33K GPU &amp; Cross-Family Proofs</div>
+        <div class="card-title">Verified Qwen4-35B, Agentic 16T &amp; Cross-Family Proofs</div>
         <div class="btn-group" style="margin:0;">
           <button class="ctrl active" id="btnQ4" type="button">Qwen4 128K/1M</button>
+          <button class="ctrl" id="btnAg" type="button">Agentic 16T</button>
           <button class="ctrl" id="btn33K" type="button">7B GPU 33K</button>
           <button class="ctrl" id="btnWT2" type="button">Llama+Qwen WT-2</button>
-          <button class="ctrl" id="btn15B" type="button">1.5B 10-Ndl</button>
         </div>
       </div>
       <div id="benchTableWrap"></div>
@@ -508,13 +508,23 @@
   </section>
 
   <footer>
-    <span>PhaseAttn v3.0.0 | MIT License | Native llama.cpp Vulkan on Real Qwen4-35B-A3B (+17.3% @ 128K, 1M Context)</span>
-    <span>5 Sealed SHA-256 Receipts: Qwen4-35B Vulkan + Flash v2 + 33K GPU + Llama/Qwen WikiText-2</span>
+    <span>PhaseAttn v3.0.0 | MIT License | Native llama.cpp Vulkan on Real Qwen4-35B-A3B (16/16 Agentic Tool Calls, 128K +17.3%, 1M Ctx)</span>
+    <span>6 Sealed SHA-256 Receipts: Qwen4 Agentic 16T + Qwen4 128K/1M + Flash v2 + 33K GPU + Llama/Qwen WT-2</span>
   </footer>
 </div>
 
 <script>
 (() => {
+  const DATA_AGENTIC = [
+    { m: "Stock FP16 (42K, 89% cache)", bpe: "16.0b", ratio: "1.0x", rec: 100, recTxt: "16/16", nll: "7/7", ppl: "22/22", win: false },
+    { m: "Stock Q4_0 (42K, 89% cache)", bpe: "4.50b", ratio: "3.6x", rec: 100, recTxt: "16/16", nll: "7/7", ppl: "22/22", win: false },
+    { m: "Stock Q2_0 Naive (Turn 4 fail)", bpe: "2.25b", ratio: "7.1x", rec: 25, recTxt: "4/16!", nll: "0/7", ppl: "0/22", win: false },
+    { m: "phase_q3 (0-cal, 4.9x)", bpe: "3.25b", ratio: "4.9x", rec: 100, recTxt: "16/16", nll: "7/7", ppl: "22/22", win: true },
+    { m: "phase_q2 (0-cal, T10 dup)", bpe: "2.25b", ratio: "7.1x", rec: 94, recTxt: "15/16", nll: "7/7", ppl: "22/22", win: true },
+    { m: "phase_q2 + mu_V (7.1x)", bpe: "2.25b", ratio: "7.1x", rec: 100, recTxt: "16/16", nll: "7/7", ppl: "22/22", win: true },
+    { m: "phase_q2/e8 (0-cal, 9.5x!)", bpe: "1.69b", ratio: "9.5x", rec: 100, recTxt: "16/16", nll: "7/7", ppl: "22/22", win: true },
+    { m: "phase_e8/e8 (14.2x floor)", bpe: "1.13b", ratio: "14.2x", rec: 25, recTxt: "4/16", nll: "2/7", ppl: "3/22", win: false }
+  ];
   const DATA_QWEN4 = [
     { m: "Stock FP16 (25.0 GB @ 1M)", bpe: "16.0b", ratio: "1.0x", rec: 100, recTxt: "5/5", nll: "31.8/s", ppl: "6.623", win: false },
     { m: "Stock Q4_0 (7.03 GB @ 1M)", bpe: "4.50b", ratio: "3.6x", rec: 100, recTxt: "5/5*", nll: "21.6/s", ppl: "6.627", win: false },
@@ -566,8 +576,8 @@
     { m: "PhaseAttn 1.0b E8 Gosset", bpe: "1.50b", ratio: "10.7x", rec: 40, recTxt: "2/5", nll: "0.425", ppl: "11.04", win: true }
   ];
 
-  function renderTable(rows, col4Label = "NLL") {
-    let html = `<table><thead><tr><th>Method</th><th>BPE (Cut)</th><th>Recall</th><th>${col4Label}</th><th>PPL</th></tr></thead><tbody>`;
+  function renderTable(rows, col4Label = "NLL", col5Label = "PPL") {
+    let html = `<table><thead><tr><th>Method</th><th>BPE (Cut)</th><th>Recall</th><th>${col4Label}</th><th>${col5Label}</th></tr></thead><tbody>`;
     for (const r of rows) {
       html += `<tr class="${r.win ? "win" : ""}"><td>${r.m}</td><td>${r.bpe} (${r.ratio})</td>` +
         `<td><span class="bar-wrap"><span class="bar-fill" style="width:${r.rec}%"></span></span>${r.recTxt}</td>` +
@@ -576,21 +586,21 @@
     html += "</tbody></table>";
     document.getElementById("benchTableWrap").innerHTML = html;
   }
-  renderTable(DATA_QWEN4, "128K/Spd");
+  renderTable(DATA_QWEN4, "128K/Spd", "PPL");
 
   const btnQ4 = document.getElementById("btnQ4");
+  const btnAg = document.getElementById("btnAg");
   const btn33K = document.getElementById("btn33K");
   const btnWT2 = document.getElementById("btnWT2");
-  const btn15B = document.getElementById("btn15B");
-  const setTab = (activeBtn, rows, col4Label = "NLL") => {
-    [btnQ4, btn33K, btnWT2, btn15B].forEach(b => b.classList.remove("active"));
+  const setTab = (activeBtn, rows, col4Label = "NLL", col5Label = "PPL") => {
+    [btnQ4, btnAg, btn33K, btnWT2].forEach(b => b.classList.remove("active"));
     activeBtn.classList.add("active");
-    renderTable(rows, col4Label);
+    renderTable(rows, col4Label, col5Label);
   };
-  btnQ4.onclick = () => setTab(btnQ4, DATA_QWEN4, "128K/Spd");
-  btn33K.onclick = () => setTab(btn33K, DATA_33K, "NLL");
-  btnWT2.onclick = () => setTab(btnWT2, DATA_WT2, "Delta");
-  btn15B.onclick = () => setTab(btn15B, DATA_15B, "NLL");
+  btnQ4.onclick = () => setTab(btnQ4, DATA_QWEN4, "128K/Spd", "PPL");
+  btnAg.onclick = () => setTab(btnAg, DATA_AGENTIC, "JSON", "Hops");
+  btn33K.onclick = () => setTab(btn33K, DATA_33K, "NLL", "PPL");
+  btnWT2.onclick = () => setTab(btnWT2, DATA_WT2, "Delta", "PPL");
 
   // Context Memory Calculator
   const MODELS = {

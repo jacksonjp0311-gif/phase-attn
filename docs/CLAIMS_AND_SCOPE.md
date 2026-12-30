@@ -2,7 +2,7 @@
 
 This document defines the exact verified claims, experimental boundaries, and falsified hypotheses of **PhaseAttn v3.0.0**.
 
-## 1. Verified Claims (Backed by 5 Sealed SHA-256 Receipts)
+## 1. Verified Claims (Backed by 6 Sealed SHA-256 Receipts)
 
 1. **Scale-Invariant Pre-RoPE Gauge Variance Cut (Real Open-Weight LLMs):**
    - On `Qwen/Qwen2.5-1.5B-Instruct` (28 layers, 12 Q / 2 KV heads, `hd=128`), unwinding split-half RoPE ($z_m^{\text{pre}}(t) = e^{-i\theta_m t} z_m^{\text{post}}(t)$) and removing the stationary per-channel carrier $\mu_m^{\text{pre}}$ cuts High-Frequency (`pairs [0..15]`) variance by **4.01x** (70.6% carrier energy) and Mid-Frequency (`pairs [16..47]`) variance by **1.88x** (69.5% carrier energy).
@@ -50,6 +50,12 @@ This document defines the exact verified claims, experimental boundaries, and fa
      - **`phase_q2` (`idx=q4_0`)** cuts total 1M VRAM to **`4,320 MiB` (`4.22 GB`, `7.11x` Main)** at `38.0 t/s`.
      - **`phase_q2/e8` (`idx=q4_0`)** cuts total 1M VRAM to **`3,600 MiB` (`3.52 GB`, `9.48x` Main)** at `36.5 t/s`.
      - **`phase_e8/e8` (`idx=q4_0`)** cuts total 1M VRAM to **`2,880 MiB` (`2.81 GB`, `14.22x` Main)** at `42.3 t/s`.
+8. **Live 16-Turn Deep Agentic Tool-Calling Integrity (`~42K` Context, Zero GBNF Grammar, Sealed Receipt `f3f2b9b6f8d2c8dd...`):**
+   - Evaluated on real `Qwen4-35B-A3B-CORTEX-v2-Q4_K_M` via native `llama-server` Vulkan under **100% unconstrained greedy decoding** (`temperature=0.0`, `top_k=1`, zero grammar constraints, `89.1%` live `cache_prompt` KV prefix reuse, autoregressive raw assistant history appended every turn) across a 16-turn security incident audit (`7` strict RFC-8259 JSON tool payloads + `22` cross-turn multi-hop artifacts synthesized on Turns 13-16 from facts buried 5-15 turns earlier).
+   - **Baselines:** Both `stock_f16` (`36.3 t/s`) and `stock_q4_0` (`36.1 t/s`) pass **`16/16` XML + special `<tool_call>` control tokens (`248058`/`248059`), `7/7` strict JSON, `16/16` exact args, `22/22` cross-turn hops**.
+   - **Stock Naive `q2_0` Collapse:** Fails catastrophically on Turn 4 (`10.5K` tokens), scoring **`4/16` XML, `0/7` JSON, `4/16` args, `0/22` cross-turn hops** as it mutates into hallucinated `<invoke>` / DeepSeek `<｜DSML｜invoke>` syntax and hallucinates port `443` instead of `44491`.
+   - **PhaseAttn Agentic Proof:** **`phase_q3` (`3.25b`, `4.92x`, zero calib)**, **`phase_q2 + mu_V` (`2.25b`, `7.11x`)**, and zero-calibration asymmetric **`phase_q2 / phase_e8` (`1.69b`, `9.48x` Main KV cut)** ALL achieve **`16/16 (100%)` XML+`<tool_call>`, `7/7 (100%)` strict JSON, `16/16 (100%)` exact args, and `22/22 (100%)` cross-turn hops**! Zero-calibration `phase_q2` scores **`15/16` (`7/7` JSON, `22/22` cross-turn hops)** with a single duplicate valid tool call on Turn 10 before self-recovering cleanly on Turns 11-16.
+   - **Verified Floor:** Symmetric `phase_e8 / phase_e8` (`1.125b`, `14.22x`) degrades to **`10/16` XML, `2/7` JSON, `4/16` args, `3/22` hops** (first failure Turn 4, hallucinating `.evil` instead of `.invalid`), confirming that strict unconstrained agentic tool calling requires Keys at `>= 2.25b` while Values can safely drop to `1.125b` $E_8$ lattice.
 
 ## 2. Explicit Scope Boundaries and Honest Tradeoffs
 
