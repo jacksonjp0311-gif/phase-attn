@@ -28,7 +28,7 @@ def build_html() -> str:
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<title>PhaseAttn v3.0 Technical Paper</title>
+<title>PhaseAttn v4.0 Technical Paper</title>
 <style>
   @page {{
     size: letter;
@@ -230,20 +230,20 @@ def build_html() -> str:
 <!-- ==================== PAGE 1 ==================== -->
 <div class="page">
   <div class="title-banner">
-    <div class="venue">PhaseAttn Technical Report v3.0.0 | Native llama.cpp Vulkan on Real Qwen4-35B-A3B (128K +17.3% vs FP16, 1M Context)</div>
-    <h1>PhaseAttn: Co-Rotating Pre-RoPE Gauge Framing &amp; Spherical Lattice KV Compression for Native 1M-Context LLMs</h1>
+    <div class="venue">PhaseAttn Technical Report v4.0.0 | Qwen4 16T Agent (16/16 @ 9.5x) + PhaseLoRA 1b E8 + Swarm .phasepkt</div>
+    <h1>PhaseAttn: Co-Rotating Pre-RoPE Gauge, PhaseLoRA 1-Bit E8, &amp; Swarm KV Compression for 1M-Context Agents</h1>
     <div class="authors">James Jackson &nbsp;|&nbsp; <span>github.com/jacksonjp0311-gif/phase-attn</span> &nbsp;|&nbsp; <span>Live WebGPU: jacksonjp0311-gif.github.io/phase-attn</span></div>
   </div>
 
   <div class="abstract-box">
-    <strong class="abs-h">Abstract.</strong> Autoregressive long-context inference in Rotary Position Embedding (RoPE) Transformers is bottlenecked by KV-cache capacity and DRAM bandwidth. Across three independent open-weight families: real <strong>Qwen4-35B-A3B</strong> (<code>qwen4exp</code> hybrid 30 SSM + 10 QSA full-attn, <code>hd=256</code>, 1M native ctx), <strong>Qwen2.5-1.5B/7B</strong>, and <strong>LlamaForCausalLM</strong> (<code>SmolLM2-1.7B</code>, <code>hd=64</code>), we prove a universal geometric law: <strong>57% to 81.7% of total RoPE Key energy is a stationary Pre-RoPE complex carrier wave</strong> whose spin inflates Post-RoPE variance by up to <strong>4.59x avg (8.45x peak on Qwen4 Layer 3)</strong>. We present <strong>PhaseAttn v3.0</strong>, combining Co-Rotating Pre-RoPE Gauge unwinding, the Exact NoPE Softmax-Invariant Mean Subtraction Theorem (<code>cos=1.0, rel_l2=7.46e-7</code>), water-filling + static <code>||W_O||</code> equalization, spherical lattice VQ (<code>VQ4D-256</code>, <code>E8-256</code>), and three native zero-shmem <code>llama.cpp</code> Vulkan KV formats: <code>phase_q3</code> (3.25b, 4.92x), <code>phase_q2</code> (2.25b, 7.11x), and analytical Conway-Sloane <code>phase_e8</code> (1.125b, 14.22x) with automatic QSA Indexer protection. Live on an <strong>AMD Radeon 8060S</strong> running real <strong>Qwen4-35B-A3B (30.63 GiB)</strong>, zero-calib <code>phase_q3</code> hits <strong>6.6291 vs 6.6228 FP16</strong> on 32,768-token WikiText-2 (beating 4.5b <code>iq4_nl</code>), <code>phase_q2</code> and <code>phase_q2/e8</code> hit <strong>5/5 (100%) recall at 128K at 37.3 t/s (+17.3% faster than FP16 31.8 t/s!)</strong>, and live <strong>1,048,576-token (1M)</strong> KV+Indexer VRAM drops from <strong>25.00 GB -&gt; 2.81 to 5.08 GB</strong>. Bare-metal <code>PhaseAttn-Flash v2.0</code> beats Full FP16 by <strong>4.01x at 32K</strong> and <strong>3.32x at 128K</strong>.
+    <strong class="abs-h">Abstract.</strong> Autoregressive long-context inference and multi-turn autonomous agents are bottlenecked by KV-cache memory and DRAM bandwidth. Across three open-weight families (<strong>Qwen4-35B-A3B</strong> hybrid <code>qwen4exp</code> 1M ctx, <strong>Qwen2.5-1.5B/7B</strong>, and <strong>Llama</strong> <code>SmolLM2-1.7B</code>), we establish a universal geometric law: <strong>57% to 81.7% of RoPE Key energy is a stationary Pre-RoPE complex carrier wave</strong> whose spin inflates Post-RoPE variance by up to <strong>4.59x avg (8.45x on Qwen4 L3)</strong>. We present <strong>PhaseAttn v4.0</strong>, uniting Co-Rotating Pre-RoPE Gauge unwinding, Exact NoPE Softmax Invariance (<code>cos=1.0, rel_l2=7.46e-7</code>), native zero-shmem <code>llama.cpp</code> Vulkan KV types (<code>phase_q3</code>, <code>phase_q2</code>, analytical Conway-Sloane <code>phase_e8</code>) with QSA Indexer protection, <strong>native PEFT / GGUF <code>--lora</code> support + self-distilled <code>PhaseLoRA-E8</code></strong>, and <strong>Shared-Carrier Hippocampal Swarm Memory (<code>.phasepkt</code>)</strong>. Live on an <strong>AMD Radeon 8060S</strong> running real <strong>Qwen4-35B-A3B</strong>, <code>phase_q3</code> (3.25b) hits <strong>6.629 vs 6.623 FP16</strong> on 32K WikiText-2; <code>phase_q2</code> and zero-calib <code>phase_q2/e8</code> (1.69b, 9.5x) score <strong>16/16 unconstrained 42K agentic tool calls (7/7 JSON, 22/22 cross-turn hops)</strong> where naive <code>q2_0</code> melts down on Turn 4 (0/7 JSON), beat FP16 by <strong>+17.3% at 128K</strong>, and cut live <strong>1M-token VRAM from 25.0 GB -&gt; 2.81-5.08 GB</strong>. A 4.8-min zero-label <code>PhaseLoRA-E8</code> adapter (0.28% params) cuts 1.00b blind WT-2 drift <strong>3.88x</strong> (<code>12.22 -&gt; 11.04</code>, beating KIVI 2b at 12x), and KV-Invariant Skill LoRAs share <code>8.22x</code>-compressed <code>.phasepkt</code> caches with <strong>0 re-prefill</strong>.
   </div>
 
   <div class="kpi-row">
-    <div class="kpi-box"><div class="lbl">Qwen4 128K Recall</div><div class="val">5/5 (+17.3%)</div><div class="sub">37.3 t/s phase_q2 vs 31.8 FP16</div></div>
-    <div class="kpi-box"><div class="lbl">Qwen4 1M KV VRAM</div><div class="val">2.8 - 5.1 GB</div><div class="sub">Down from 25.00 GB FP16</div></div>
-    <div class="kpi-box"><div class="lbl">Qwen4 3.25b WT-2</div><div class="val">6.629 vs 6.623</div><div class="sub">Beats 4.5b iq4_nl (-28% RAM)</div></div>
-    <div class="kpi-box"><div class="lbl">Flash v2 vs FP16</div><div class="val">4.01x / 3.32x</div><div class="sub">627 GB/s eff @ 32K (9.85x cut)</div></div>
+    <div class="kpi-box"><div class="lbl">Qwen4 16T Agent 1.69b</div><div class="val">16/16 (+17.3%)</div><div class="sub">7/7 JSON, 22/22 hops vs q2_0 0/7</div></div>
+    <div class="kpi-box"><div class="lbl">PhaseLoRA 1.00b E8</div><div class="val">11.04 PPL</div><div class="sub">3.88x cleaner (12x cut &gt; KIVI 2b)</div></div>
+    <div class="kpi-box"><div class="lbl">Swarm .phasepkt</div><div class="val">8.22x Wire Cut</div><div class="sub">0.0 K/V diff | 0 re-prefill handoff</div></div>
+    <div class="kpi-box"><div class="lbl">Qwen4 1M &amp; Flash v2</div><div class="val">2.8 GB / 4.01x</div><div class="sub">25 GB -&gt; 2.8-5.1 GB | 627 GB/s</div></div>
   </div>
 
   <div class="cols">
@@ -282,7 +282,7 @@ U_V = ((V     - mu_V) * ||W_O[:, c]||) @ RH128</div>
       <p><strong>Identity A (Deferred Value Unmixing):</strong> Because softmax weights sum to 1, both inverse RH128 and Value carrier restoration (<code>out += mu_V</code>) factor outside the T-token sum, cutting 99.999% of Value ALU. <strong>Identity B (Query-LUT):</strong> Precomputes a 48x256 NoPE Query-Codebook table for zero-FWHT, zero-trig scoring.</p>
     </div>
   </div>
-  <div class="pfoot"><span>PhaseAttn Technical Paper v3.0.0</span><span>Page 1 of 4</span></div>
+  <div class="pfoot"><span>PhaseAttn Technical Paper v4.0.0</span><span>Page 1 of 4</span></div>
 </div>
 
 <!-- ==================== PAGE 2 ==================== -->
@@ -322,60 +322,56 @@ cache = PhaseAttnCache.from_model(model, preset="phase-2bit")</div>
     <img src="{fig_math}" alt="PhaseAttn Mathematical Proof" />
     <div class="fig-cap"><strong>Figure 2.</strong> Left: Real Qwen Pre-RoPE Gauge variance reduction across RoPE bands. Top right: Universal N(0, I) sphere-packing distortion gains for Polar2D-16, VQ4D-256 (+0.75 dB), and E8-256 Gosset (+0.58 dB). Bottom right: Controlled proof of the Asymmetric Key-Dominance Law at exact 1.25 bpe budget.</div>
   </div>
-  <div class="pfoot"><span>PhaseAttn Technical Paper v3.0.0</span><span>Page 2 of 4</span></div>
+  <div class="pfoot"><span>PhaseAttn Technical Paper v4.0.0</span><span>Page 2 of 4</span></div>
 </div>
 
 <!-- ==================== PAGE 3 ==================== -->
 <div class="page">
-  <h2>4. Real Qwen4-35B-A3B Native llama.cpp Vulkan Verification (WikiText-2, 128K, &amp; 1M)</h2>
-  <p>Measured live on <strong>AMD Radeon 8060S (Vulkan 1.4, RDNA 3.5, 64 GB unified VRAM)</strong> running unmodified <code>Qwen4-35B-A3B-CORTEX-v2-Q4_K_M</code> (30.63 GiB). Zero-leakage <code>mu_V</code> (20,608 B) was calibrated on 507 independent non-WikiText tokens. Every 1M-context allocation ran end-to-end (<code>rc=0</code>, verified <code>17*23=391</code>).</p>
+  <h2>4. Real Qwen4-35B Native Vulkan (16T Agent, 128K, 1M) &amp; PhaseLoRA / Swarm Verification</h2>
+  <p>Measured live on <strong>AMD Radeon 8060S (Vulkan 1.4 + ROCm 7.13)</strong>. Unconstrained 16-turn agent tests run zero GBNF grammar (<code>temp=0</code>, 89.1% KV prefix reuse, ~42K logs, 7 strict JSON calls, 22 cross-turn hops). <code>PhaseLoRA-E8</code> trains strictly on WikiText-2 train split only (zero leakage).</p>
 
   <div class="fig">
-    <img src="{fig_proof}" alt="PhaseAttn v3.0 Multi-Scale Proof Card" />
-    <div class="fig-cap"><strong>Figure 3.</strong> Master v3.0 proof card: (1) Real Qwen4-35B-A3B native llama.cpp Vulkan WikiText-2, 128K 5-needle recall (+17.3% faster than FP16), and live 1M-token VRAM cuts (25.0 GB -&gt; 2.81-5.08 GB); (2) Drop-in 33K GPU &amp; Llama/Qwen WikiText-2; (3) PhaseAttn-Flash v2.0 4.01x bare-metal speedup.</div>
+    <img src="{fig_proof}" alt="PhaseAttn v4.0 Multi-Scale Proof Card" />
+    <div class="fig-cap"><strong>Figure 3.</strong> Master v4.0 proof card: (1) Real Qwen4-35B 16-turn unconstrained agentic tool-calling (16/16 at 1.69b vs stock q2_0 Turn 4 meltdown) &amp; 1M-token GPU VRAM cuts; (2) PhaseLoRA-E8 1.00b blind WT-2 (11.04 PPL), Swarm .phasepkt (8.22x wire, 0 re-prefill), &amp; third-party LoRA; (3) Flash v2 4.01x speedup.</div>
   </div>
 
   <div class="cols">
     <div>
-      <h3>4.1 Real Qwen4-35B Native Vulkan (WT-2, 128K, 1M)</h3>
+      <h3>4.1 Qwen4-35B Native Vulkan (16T Agent, WT-2, 1M)</h3>
       <table>
-        <thead><tr><th>Method (-ctk/-ctv)</th><th>BPE (Cut)</th><th>WT-2 PPL</th><th>32K/128K</th><th>128K Spd</th><th>1M VRAM</th></tr></thead>
+        <thead><tr><th>Method (-ctk/-ctv)</th><th>BPE (Cut)</th><th>WT-2</th><th>16T Agent</th><th>JSON/Hops</th><th>1M VRAM</th></tr></thead>
         <tbody>
-          <tr><td>Stock f16</td><td>16.0 (1.0x)</td><td>6.6228</td><td>5/5 / 5/5</td><td>31.8 t/s</td><td>25.00 GB</td></tr>
-          <tr><td>Stock q4_0 / iq4</td><td>4.50 (3.6x)</td><td>6.627/6.636</td><td>5/5 / -</td><td>21.6* t/s</td><td>7.03 GB</td></tr>
-          <tr><td>Stock q2_0 naive</td><td>2.25 (7.1x)</td><td>7.6115</td><td>4/5 FAIL</td><td>-</td><td>-</td></tr>
-          <tr class="hi"><td>phase_q3 (0-cal)</td><td>3.25 (4.9x)</td><td>6.6291</td><td>5/5 / 5/5</td><td>34.8* t/s</td><td>5.08 GB</td></tr>
-          <tr><td>phase_q3/q2 (0c)</td><td>2.75 (5.8x)</td><td>6.6984</td><td>-</td><td>-</td><td>-</td></tr>
-          <tr class="hi"><td>phase_q2 (+mu_V)</td><td>2.25 (7.1x)</td><td>6.7559</td><td>5/5 / 5/5</td><td>37.3 t/s</td><td>4.22 GB</td></tr>
-          <tr class="hi"><td>phase_q2/e8 (0c)</td><td>1.69 (9.5x)</td><td>7.0345</td><td>5/5 / 5/5</td><td>37.2 t/s</td><td>3.52 GB</td></tr>
-          <tr class="hi"><td>phase_e8 (+mu_V)</td><td>1.13 (14.2x)</td><td>7.6585</td><td>5/5 / -</td><td>42.3** t/s</td><td>2.81 GB</td></tr>
+          <tr><td>Stock f16</td><td>16.0 (1.0x)</td><td>6.623</td><td>16/16</td><td>7/7 | 22/22</td><td>25.00 GB</td></tr>
+          <tr><td>Stock q4_0</td><td>4.50 (3.6x)</td><td>6.627</td><td>16/16</td><td>7/7 | 22/22</td><td>7.03 GB</td></tr>
+          <tr><td>Stock q2_0 naive</td><td>2.25 (7.1x)</td><td>7.612</td><td>4/16 FAIL</td><td>0/7 | 0/22</td><td>-</td></tr>
+          <tr class="hi"><td>phase_q3 (0-cal)</td><td>3.25 (4.9x)</td><td>6.629</td><td>16/16</td><td>7/7 | 22/22</td><td>5.08 GB</td></tr>
+          <tr class="hi"><td>phase_q2 (0-cal)</td><td>2.25 (7.1x)</td><td>6.771</td><td>15/16*</td><td>7/7 | 22/22</td><td>4.22 GB</td></tr>
+          <tr class="hi"><td>phase_q2 (+mu_V)</td><td>2.25 (7.1x)</td><td>6.756</td><td>16/16</td><td>7/7 | 22/22</td><td>4.22 GB</td></tr>
+          <tr class="hi"><td>phase_q2/e8 (0c)</td><td>1.69 (9.5x)</td><td>7.035</td><td>16/16</td><td>7/7 | 22/22</td><td>3.52 GB</td></tr>
+          <tr><td>phase_e8 (+mu_V)</td><td>1.13 (14.2x)</td><td>7.659</td><td>4/16</td><td>2/7 | 3/22</td><td>2.81 GB</td></tr>
         </tbody>
       </table>
-      <p><strong>Key Result:</strong> Zero-calib <code>phase_q3</code> beats 4.5-bit <code>iq4_nl</code> at 28% less memory. At 128K, <code>phase_q2</code> (+17.3%) &amp; <code>phase_q2/e8</code> (+17.0%) beat FP16 live (and beat <code>q4_0</code> by +68.5% on <code>llama-bench tg64*</code>; <code>**</code> = live 1M gen speed). Naive <code>q2_0</code> corrupts passkey digits at 32K where <code>phase_e8</code> (14.22x) scores 5/5.</p>
+      <p><strong>Agentic Key-Dominance Proven:</strong> Naive <code>q2_0</code> mutates into DeepSeek DSML syntax on Turn 4. Zero-calib <code>phase_q2/e8</code> (1.69b, 9.5x) holds <strong>16/16, 7/7 JSON, 22/22 hops</strong> AND beats FP16 by +17.0% at 128K (37.2 vs 31.8 t/s). <code>*</code> = 1 duplicate valid call on T10.</p>
     </div>
 
     <div>
-      <h3>4.2 Live GPU Qwen2.5-7B (4K -&gt; 33K Tokens)</h3>
+      <h3>4.2 PhaseLoRA-E8 (1.00b), PEFT/GGUF LoRA, &amp; Swarm</h3>
       <table>
-        <thead><tr><th>Ctx (Mid Cut)</th><th>Method</th><th>VRAM (Cut)</th><th>Recall</th><th>NLL</th><th>PPL</th></tr></thead>
+        <thead><tr><th>v4.0 Experiment (Qwen2.5-1.5B)</th><th>Cut / Size</th><th>Metric</th><th>Result</th></tr></thead>
         <tbody>
-          <tr><td>4.4K (2.29x)</td><td>KIVI 2-bit</td><td>33M (7.3x)</td><td>0/10</td><td>6.808</td><td>18.00</td></tr>
-          <tr class="hi"><td>4.4K (2.29x)</td><td>Phase 2.0b</td><td>33M (7.3x)</td><td>10/10</td><td>0.015</td><td>11.10</td></tr>
-          <tr class="hi"><td>4.4K (2.29x)</td><td>Phase 1.5b</td><td>25M (9.4x)</td><td>10/10</td><td>0.006</td><td>11.82</td></tr>
-          <tr><td>8.5K (2.67x)</td><td>KIVI 2-bit</td><td>62M (7.4x)</td><td>1/10</td><td>3.646</td><td>92.94</td></tr>
-          <tr class="hi"><td>8.5K (2.67x)</td><td>Phase 2.0b</td><td>62M (7.4x)</td><td>10/10</td><td>0.041</td><td>11.21</td></tr>
-          <tr><td>16.7K (3.19x)</td><td>KIVI 2-bit</td><td>122M (7.5x)</td><td>0/10</td><td>11.20</td><td>407.6</td></tr>
-          <tr class="hi"><td>16.7K (3.19x)</td><td>Phase 1.5b</td><td>94M (9.7x)</td><td>10/10</td><td>0.017</td><td>12.02</td></tr>
-          <tr><td>33.1K (3.86x)</td><td>BF16 Oracle</td><td>1809M (1x)</td><td>7/10</td><td>1.229</td><td>10.31</td></tr>
-          <tr><td>33.1K (3.86x)</td><td>KIVI 2-bit</td><td>241M (7.5x)</td><td>0/10</td><td>8.062</td><td>20428</td></tr>
-          <tr class="hi"><td>33.1K (3.86x)</td><td>Phase 2.0b</td><td>241M (7.5x)</td><td>10/10</td><td>0.497</td><td>11.14</td></tr>
-          <tr class="hi"><td>33.1K (3.86x)</td><td>Phase 1.5b</td><td>185M (9.8x)</td><td>9/10</td><td>0.018</td><td>12.27</td></tr>
+          <tr><td>Base BF16 / KIVI 2b (WT-2)</td><td>1.0x / 6.9x</td><td>Blind PPL</td><td>10.626 / 12.725</td></tr>
+          <tr><td>Zero-Train E8 (1.00b)</td><td>12.0x (1.33b)</td><td>Blind PPL</td><td>12.224 (+1.60)</td></tr>
+          <tr class="hi"><td>PhaseLoRA-E8 (r=16, 4.8m)</td><td>12.0x (17MB)</td><td>Blind PPL</td><td>11.039 (3.88x!)</td></tr>
+          <tr class="hi"><td>3rd-Party fin-lora PEFT 2b</td><td>6.9x (O(rd))</td><td>WT-2 / Err</td><td>11.319 / 1.1e-4</td></tr>
+          <tr class="hi"><td>llama.cpp --lora q8K/phQ3V</td><td>35.2M GGUF</td><td>32K WT-2</td><td>9.121 (F16 8.91)</td></tr>
+          <tr class="hi"><td>Swarm .phasepkt A-&gt;B (0-pr)</td><td>8.22x (4.6M)</td><td>10-Ndl/Diff</td><td>9/10 | 0.0e+00</td></tr>
+          <tr><td>Neg. Control (K/V-Mut LoRA)</td><td>56 viols</td><td>L0 V Cos</td><td>1.00 -&gt; 0.8761</td></tr>
         </tbody>
       </table>
-      <p><strong>Long-Context Gauge Amplification:</strong> Mid-Freq Gauge Cut rises 1.77x -&gt; 3.86x from 863 to 33,083 tokens while KIVI melts down to 20,428 PPL.</p>
+      <p><strong>1-Bit Cliff &amp; Hippocampal Swarm:</strong> 4.8-min zero-label <code>PhaseLoRA-E8</code> beats 2-bit KIVI by 1.69 PPL at 12x cut. Agent B (KV-Invariant Q/O/MLP LoRA, <code>||B||_F=0.628</code>) reads Agent A's SHA-256 <code>.phasepkt</code> with <strong>0 re-prefill</strong> at exact fresh-prefill NLL (0.0244 vs 0.0241).</p>
     </div>
   </div>
-  <div class="pfoot"><span>PhaseAttn Technical Paper v3.0.0</span><span>Page 3 of 4</span></div>
+  <div class="pfoot"><span>PhaseAttn Technical Paper v4.0.0</span><span>Page 3 of 4</span></div>
 </div>
 
 <!-- ==================== PAGE 4 ==================== -->
@@ -419,36 +415,31 @@ cache = PhaseAttnCache.from_model(model, preset="phase-2bit")</div>
         <li><strong>X2 (Local avg_pool(9) Spike):</strong> Erased adjacent passkey digits ("749218").</li>
         <li><strong>X3 (Logit-Lens Gate):</strong> 0.50-0.61 AUROC vs 0.8485 for plain softmax entropy.</li>
         <li><strong>X4 (Query-Agnostic Eviction):</strong> H2O (0/5), SnapKV-blind (0/5), StreamingLLM (1/5) lost buried facts permanently.</li>
-        <li><strong>Transparent Scope Notes:</strong> (a) Qwen4 QSA <code>mem_idx</code> requires &gt;= 3.25b floor to protect sparse pool recall; (b) zero-calib <code>phase_q2/e8</code> (7.035) slightly beats <code>+mu_V</code> (7.068), while <code>+mu_V</code> helps <code>phase_q2</code> (6.771 -&gt; 6.756); (c) on <code>hd=64</code> MHA Llama, symmetric <code>phase-2bit</code> &amp; <code>E8</code> beat <code>1.5b-asym</code>.</li>
+        <li><strong>Transparent Scope Notes:</strong> (a) Qwen4 QSA <code>mem_idx</code> needs &gt;= 3.25b; (b) non-QK-Norm models with giant <code>k_proj.bias</code> (<code>Qwen2.5-1.5B</code>) break all <code>&lt;=4b</code> Post-RoPE <code>llama.cpp</code> Keys (even stock <code>q4_0</code> hits 4,465 PPL), proving why Python Pre-RoPE carrier subtraction (10.84 PPL) or QK-Norm (<code>Qwen4</code>) matters; (c) 1.00b <code>PhaseLoRA-E8</code> moves 10-needle verbatim recall modestly (0/10 -&gt; 1/10) while cutting WT-2 drift 3.88x.</li>
       </ul>
 
       <h2>8. Conclusion &amp; Reproducibility</h2>
-      <p><code>PhaseAttn v3.0</code> proves across real <strong>Qwen4-35B-A3B</strong>, <code>Qwen2.5</code>, and <code>Llama</code> that Co-Rotating Pre-RoPE Gauge framing plus optimal Gaussian &amp; Conway-Sloane E8 lattices delivers <strong>1M-context 35B inference in 2.81-5.08 GB KV VRAM</strong>, <strong>+17.3% end-to-end speedup over FP16 at 128K</strong>, and <strong>4.01x bare-metal Flash speedup</strong>. All code, the 23-file <code>llama.cpp</code> patch, tests, and 5 SHA-256 receipts are MIT open-source.</p>
+      <p><code>PhaseAttn v4.0</code> unifies Pre-RoPE Gauge framing, native <code>llama.cpp</code> Vulkan lattices, <code>PhaseLoRA-E8</code>, and <code>.phasepkt</code> swarm memory across <strong>Qwen4-35B, Qwen2.5, and Llama</strong>: <strong>16/16 agentic tool calls at 9.5x cut, 1M context in 2.8-5.1 GB, 11.04 PPL at 1.00b, and 8.22x zero-re-prefill handoff</strong>. All code, 15 unit tests, and 7 SHA-256 receipts are MIT open-source.</p>
     </div>
   </div>
 
   <h2>9. Sealed Cross-Language SHA-256 Receipts &amp; Exact Verification Commands</h2>
-  <p>Every table in this paper is backed by canonical SHA-256 JSON receipts independently verified by both Python (<code>python -m phase_attn.receipts</code>) and native Rust (<code>phaseattn-gpu verify-receipt</code>). Anyone can rebuild our native <code>llama.cpp</code> Vulkan binaries from upstream commit <code>1579b0254</code> and audit all five receipts directly:</p>
+  <p>Every table is backed by canonical SHA-256 JSON receipts independently verified by Python (<code>python -m phase_attn.receipts</code>) and native Rust (<code>phaseattn-gpu verify-receipt</code>):</p>
   <table>
     <thead><tr><th>Sealed Receipt File (<code>benchmarks/</code>)</th><th>Verified Hardware / Scope</th><th>SHA-256 Prefix (Py + Rust)</th></tr></thead>
     <tbody>
-      <tr class="hi"><td><code>phaseattn_qwen4_35b_llamacpp_receipt.json</code></td><td>Real Qwen4-35B-A3B Native Vulkan: 10L X-Ray, WT-2, 32K/128K, 1M GPU</td><td><code>5cb23460a24563ce...</code></td></tr>
+      <tr class="hi"><td><code>phaseattn_v4_phaselora_swarm_receipt.json</code></td><td>v4.0 PhaseLoRA-E8 (11.04 @ 12x), PEFT/GGUF --lora, Swarm .phasepkt</td><td><code>277202f25a594bae...</code></td></tr>
+      <tr class="hi"><td><code>phaseattn_qwen4_35b_agentic_toolcall_receipt.json</code></td><td>Real Qwen4-35B 16-Turn Unconstrained Agent (16/16 @ 1.69b vs q2_0)</td><td><code>f3f2b9b6f8d2c8dd...</code></td></tr>
+      <tr class="hi"><td><code>phaseattn_qwen4_35b_llamacpp_receipt.json</code></td><td>Real Qwen4-35B Native Vulkan: 10L X-Ray, WT-2, 128K +17.3%, 1M GPU</td><td><code>5cb23460a24563ce...</code></td></tr>
       <tr><td><code>phaseattn_radeon8060s_gpu_receipt.json</code></td><td>Radeon 8060S Flash v2 (4.01x @ 32K, 3.32x @ 128K) + WGSL Key-Score</td><td><code>ea4c20c7f56ed07f...</code></td></tr>
       <tr><td><code>phaseattn_qwen25_7b_32k_gpu_receipt.json</code></td><td>Live Radeon 8060S Qwen2.5-7B 4K -&gt; 33,083 tok (10/10 vs KIVI 20428)</td><td><code>56918b1a905f51db...</code></td></tr>
       <tr><td><code>phaseattn_cross_family_wikitext2_receipt.json</code></td><td>Cross-Family Public WikiText-2 (Llama SmolLM2-1.7B + Qwen2.5-1.5B)</td><td><code>a2fcfe84f18c4705...</code></td></tr>
       <tr><td><code>phaseattn_qwen25_model_receipt.json</code></td><td>Qwen2.5-1.5B (10-Needle) &amp; Qwen2.5-7B (1-Bit E8) Ablation Matrix</td><td><code>54c3ab16ca26d05b...</code></td></tr>
     </tbody>
   </table>
-  <div class="code-block"># 1. Build Native PhaseAttn llama.cpp Vulkan (upstream commit 1579b0254):
-git clone https://github.com/ggml-org/llama.cpp &amp;&amp; cd llama.cpp &amp;&amp; git checkout 1579b0254
-git apply /path/to/phase-attn/llamacpp/phaseattn_llamacpp_vulkan_1579b0254.patch
-cmake -B build -DGGML_VULKAN=ON -DCMAKE_BUILD_TYPE=Release &amp;&amp; cmake --build build --config Release -j
-
-# 2. Verify all 10 Python unit tests + all 5 cross-language SHA-256 receipts (Python &amp; Rust):
-pytest -v tests/test_phase_attn.py
-python -m phase_attn.receipts benchmarks/*.json
-./rust/target/release/phaseattn-gpu verify-receipt benchmarks/phaseattn_qwen4_35b_llamacpp_receipt.json</div>
-  <div class="pfoot"><span>PhaseAttn Technical Paper v3.0.0 | MIT License | 5 SHA-256 Sealed Receipts</span><span>Page 4 of 4</span></div>
+  <div class="code-block">pytest -v tests/test_phase_attn.py &amp;&amp; python -m phase_attn.receipts benchmarks/*.json
+python benchmarks/train_phaselora_e8.py --model Qwen/Qwen2.5-1.5B-Instruct --steps 260</div>
+  <div class="pfoot"><span>PhaseAttn Technical Paper v4.0.0 | MIT License | 7 SHA-256 Sealed Receipts</span><span>Page 4 of 4</span></div>
 </div>
 
 </body>

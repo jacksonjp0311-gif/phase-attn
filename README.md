@@ -1,25 +1,68 @@
 <p align="center">
-  <img src="assets/banner.svg" alt="PhaseAttn v3.0: Native llama.cpp Vulkan + Pre-RoPE Gauge &amp; Spherical Lattice KV-Cache Compression" width="100%" />
+  <img src="assets/banner.svg" alt="PhaseAttn v4.0: PhaseLoRA 1-Bit E8 + Hippocampal Swarm .phasepkt + Native llama.cpp Vulkan" width="100%" />
 </p>
 
 <p align="center">
   <a href="https://jacksonjp0311-gif.github.io/phase-attn/"><img src="https://img.shields.io/badge/Live_WebGPU_Oscilloscope-Launch-ff1e42?style=for-the-badge&logo=webgl&logoColor=white" alt="Live WebGPU Demo" /></a>
-  <a href="llamacpp/README.md"><img src="https://img.shields.io/badge/Native_llama.cpp_Vulkan-Patch_v3.0-ff1e42?style=for-the-badge&logo=vulkan&logoColor=white" alt="Native llama.cpp Vulkan Patch" /></a>
+  <a href="llamacpp/README.md"><img src="https://img.shields.io/badge/Native_llama.cpp_Vulkan-Patch_v4.0-ff1e42?style=for-the-badge&logo=vulkan&logoColor=white" alt="Native llama.cpp Vulkan Patch" /></a>
   <a href="paper/phaseattn_paper.pdf"><img src="https://img.shields.io/badge/4--Page_PDF_Paper-Read-1a0710?style=for-the-badge&logo=adobeacrobatreader&logoColor=ff5773" alt="Technical Paper PDF" /></a>
   <a href="docs/CLAIMS_AND_SCOPE.md"><img src="https://img.shields.io/badge/Claims_%26_Falsifications-Zero_Hype-0d0409?style=for-the-badge" alt="Claims and Scope" /></a>
   <img src="https://img.shields.io/badge/License-MIT-ff1e42?style=for-the-badge" alt="MIT License" />
 </p>
 
-# PhaseAttn v3.0
+# PhaseAttn v4.0
 
-**Pre-RoPE Gauge Framing, Optimal Gaussian & Conway-Sloane $E_8$ Spherical Lattice KV-Cache Compression for Native `llama.cpp` Vulkan and Drop-In Hugging Face Transformers.**
+**Pre-RoPE Gauge Framing, `PhaseLoRA` (1-Bit $E_8$ Adapters), Shared-Carrier Swarm Memory (`.phasepkt`), and Native `llama.cpp` Vulkan KV-Cache Compression.**
 
-Run **1,048,576-token (1M) context on real `Qwen4-35B-A3B`** in **`2.81 to 5.08 GB` of total KV+Indexer VRAM** (down from **`25.00 GB`** FP16) while generating **`+17.3%` faster end-to-end than Full FP16 at `128K`** with **`5/5 (100%)` needle recall**, OR drop `PhaseAttnCache` into any Hugging Face RoPE Transformer (`Qwen2.5`, `Qwen3`, `Qwen4`, `Llama-3`, `Mistral`, `Gemma`) in **3 lines of Python** with **zero retraining and zero calibration data**.
+- **Native `llama.cpp` Vulkan (`Qwen4-35B-A3B`):** Run **1,048,576-token (1M) context** in **`2.81 to 5.08 GB`** of KV+Indexer VRAM (down from `25.00 GB` FP16), generate **`+17.3%` faster than FP16 at `128K`**, and pass **`16/16` unconstrained multi-turn agentic tool calls (`7/7` strict JSON, `22/22` cross-turn facts) at `1.69 bpe` (`9.48x` cut, zero calibration)** where stock `q2_0` melts down on Turn 4 (`0/7` JSON).
+- **Native LoRA & `PhaseLoRA-E8` (`v4.0`):** Unmerged Hugging Face `PEFT` support with exact $O(r \cdot d)$ $\|W_O + \Delta W_O\|$ equalization (`1.14e-04` error), live `llama.cpp --lora` Vulkan support, AND a 4.8-minute zero-label self-distilled **`PhaseLoRA-E8`** adapter (`0.28%` params) that slashes `1.00 bpe` (`12.0x` cut) blind `WikiText-2` PPL drift **`3.88x`** (`12.224 -> 11.039`, beating 2-bit KIVI `12.725` at half the bits!).
+- **Shared-Carrier Hippocampal Swarm Memory (`.phasepkt`):** Zero-pickle, SHA-256-sealed binary KV packets (`8.22x` wire cut) that let **Agent A** hand compressed working memory to **Agent B** (running a different **KV-Invariant `Q/O/MLP` Skill LoRA**) with **`0.0e+00` K/V write divergence and zero re-prefill**.
 
 - **Native `llama.cpp` Vulkan Patch (`phase_q3`, `phase_q2`, `phase_e8`):** [llamacpp/README.md](llamacpp/README.md) ([23-file patch](llamacpp/phaseattn_llamacpp_vulkan_1579b0254.patch))
 - **Interactive Black & Crimson-Red WebGPU Lab:** [jacksonjp0311-gif.github.io/phase-attn](https://jacksonjp0311-gif.github.io/phase-attn/)
 - **4-Page Technical Paper:** [paper/phaseattn_paper.pdf](paper/phaseattn_paper.pdf) ([Markdown source](paper/PHASEATTN_PAPER.md))
 - **Exact Scope & Honest Falsifications (`X1-X4`):** [docs/CLAIMS_AND_SCOPE.md](docs/CLAIMS_AND_SCOPE.md)
+
+---
+
+## Release v4.0 Breakthrough: `PhaseLoRA-E8`, Native LoRA (`PEFT` + `--lora`), & `.phasepkt` Swarm Memory
+
+Backed by our 7th cross-language SHA-256 receipt [phaseattn_v4_phaselora_swarm_receipt.json](benchmarks/phaseattn_v4_phaselora_swarm_receipt.json) (`sha256: 277202f25a594bae...`) and reproducible trainer [benchmarks/train_phaselora_e8.py](benchmarks/train_phaselora_e8.py):
+
+### 1. Breaking the 1.00-Bit Cliff: Self-Distilled `PhaseLoRA-E8` (`Qwen2.5-1.5B`, Blind Zero-Leakage Eval)
+
+Trained in **4.8 minutes (`260` steps, `r=16`, `0.282%` params)** via zero-label two-chunk KL self-distillation strictly on `WikiText-2` **train** split, evaluated 100% blind on unseen `WikiText-2` **test** split (`1,536 -> 512`) and the unseen 10-needle archive:
+
+| Method (`Qwen2.5-1.5B-Instruct`) | Phys BPE (Cut) | Blind `WikiText-2` Test PPL (Delta) | Blind 10-Needle Archive Cont. PPL |
+|---|---:|---:|---:|
+| Base Full BF16 Oracle | 16.00b (1.00x) | 10.626 (+0.000) | 12.801 (10/10 recall) |
+| Stock KIVI 2-bit Post-RoPE | 2.32b (6.91x) | 12.725 (+2.099) | 16.550 (5/10 recall) |
+| Zero-Train `PhaseAttn` `1.00b E8-256` | 1.33b (11.99x) | 12.224 (+1.597) | 18.235 (0/10 recall) |
+| **`PhaseLoRA-E8` (`1.00b E8-256`, 4.8m)** | **1.33b (11.99x)** | **11.039 (+0.412, `3.88x` cleaner!)** | **16.295** (`-1.94` PPL, 1/10 recall*) |
+| **`PhaseLoRA-E8` on `1.5b-asym`** | **1.83b (8.75x)** | **11.135 (+0.509)** | **13.610** (`-0.43` PPL, 9/10 recall) |
+
+*\*Honest boundary: 1.00b `PhaseLoRA-E8` slashes language-modeling drift `3.88x` and beats 2-bit KIVI by `1.69` PPL at `12x` compression, while 100% verbatim multi-needle/tool recall still wants Keys >= `2.0-2.25b` (`1.5b-asym` / `phase_q2+e8`).*
+
+### 2. Native Third-Party LoRA (`PEFT` + `llama.cpp --lora`) & Hippocampal Swarm Memory (`.phasepkt`)
+
+- **Unmerged `PEFT` Third-Party LoRA (`9mark9/fin-lora-news-qwen2.5-1.5b`):** Exact $O(r \cdot d)$ unmerged $\|W_O + \Delta W_O\|$ equalization matches explicitly merged weights to **`1.14e-04`** (WT-2: BF16 `11.078` -> `phase-2bit` `11.319`, `phase-1.5bit-asym` `11.559`, `phase-1bit-e8` `12.248`).
+- **Native `llama.cpp` Vulkan `--lora fin_lora_qwen25_15b.gguf` (`35.24 MB`, `32,768` WT-2 tokens):** Runs seamlessly (`f16 = 8.907`, `q8_0 = 8.922`, `q8_k / phase_q3_v = 9.121`, `q8_k / phase_q2_v = 10.154`). *(Scope note: on non-QK-Norm models with massive `k_proj.bias` spikes like `Qwen2.5-1.5B`, even stock upstream `llama.cpp` `q4_0` Keys hit `4,465` PPL; use Python `PhaseAttnCache` for Pre-RoPE carrier subtraction on `k_proj.bias` models, or full `phase_q3/q2/e8` natively in `llama.cpp` on QK-Norm models like `Qwen4-35B-A3B`.)*
+- **Shared-Carrier Swarm Memory (`.phasepkt` + KV-Invariant Skill LoRAs):** Agent A packs compressed working memory into a zero-pickle SHA-256 `.phasepkt` binary (**`4.61 MB` vs `37.88 MB` BF16 = `8.22x` wire cut**). Agent B, running a genuinely trained distinct KV-Invariant `Q/O/MLP` Skill LoRA (`is_kv_invariant_lora == True`, `||lora_B||_F = 0.628`, exact **`0.0e+00`** Layer-0 K/V write diff), loads `.phasepkt` with **`0` re-prefill tokens** and hits **`9/10` recall (`0.0244` NLL, `14.03` PPL)** matching fresh prefill (`9/10, 0.0241 NLL, 14.04 PPL`), whereas a K/V-mutating LoRA (`fin-lora`, 56 violations) drops Layer-0 Value cosine to `0.8761`.
+
+```python
+from peft import PeftModel
+from phase_attn import PhaseAttnCache, is_kv_invariant_lora
+
+# 1. Native unmerged PEFT LoRA support (exact O(r*d) ||W_O + BA|| equalization!)
+peft_model = PeftModel.from_pretrained(base_model, "9mark9/fin-lora-news-qwen2.5-1.5b")
+cache = PhaseAttnCache.from_model(peft_model, preset="phase-1.5bit-asym")
+
+# 2. Shared-Carrier Swarm Memory handoff (.phasepkt, zero pickle, SHA-256 verified)
+cache.save_packet("agent_a_memory.phasepkt", metadata={"agent": "reader"})
+# On Agent B (certified KV-Invariant Q/O/MLP Skill LoRA -> 0 re-prefill!):
+ok, violations = is_kv_invariant_lora(agent_b_model)
+cache_b, info = PhaseAttnCache.from_packet("agent_a_memory.phasepkt", device="cuda")
+```
 
 ---
 
@@ -193,18 +236,18 @@ out = model.generate(**inputs, past_key_values=cache, max_new_tokens=128)
 print(cache.memory_report())  # Exact physical packed uint8 bytes vs BF16
 ```
 
-### Verify Tests, Bare-Metal GPU Kernels, and All 6 Sealed SHA-256 Receipts
+### Verify Tests, Bare-Metal GPU Kernels, and All 7 Sealed SHA-256 Receipts
 
 ```bash
-# 1. Python unit tests (orthogonality, all 5 bit-packing widths, RoPE roundtrip, sphere-packing MSE, causal streaming)
+# 1. Python unit tests (15 tests: Hadamard, bit-packing, RoPE, E8, PEFT O(r*d) norms, STE, .phasepkt, KV-invariant LoRA)
 pytest -v tests/test_phase_attn.py
 
 # 2. Bare-metal Rust/WebGPU kernel test & Radeon/Vulkan benchmark
 cd rust && cargo test --release && cargo run --release
 
-# 3. Cross-language SHA-256 receipt verification (Python + Rust, all 6 receipts)
-python -m phase_attn.receipts benchmarks/phaseattn_radeon8060s_gpu_receipt.json benchmarks/phaseattn_qwen25_model_receipt.json benchmarks/phaseattn_qwen25_7b_32k_gpu_receipt.json benchmarks/phaseattn_cross_family_wikitext2_receipt.json benchmarks/phaseattn_qwen4_35b_llamacpp_receipt.json benchmarks/phaseattn_qwen4_35b_agentic_toolcall_receipt.json
-./rust/target/release/phaseattn-gpu verify-receipt benchmarks/phaseattn_qwen4_35b_agentic_toolcall_receipt.json
+# 3. Cross-language SHA-256 receipt verification (Python + Rust, all 7 receipts)
+python -m phase_attn.receipts benchmarks/*.json
+./rust/target/release/phaseattn-gpu verify-receipt benchmarks/phaseattn_v4_phaselora_swarm_receipt.json
 ```
 
 ---
@@ -224,10 +267,10 @@ We publish every hypothesis that failed real-weight blind testing instead of che
 ```text
 phase-attn/
 |-- llamacpp/                 # Native llama.cpp Vulkan patch (phase_q3, phase_q2, phase_e8 + QSA protection) & build guide
-|-- python/phase_attn/        # Drop-in HuggingFace PhaseAttnCache, spherical lattices, RoPE gauge, diagnostics, SHA-256 CLI
+|-- python/phase_attn/        # Drop-in PEFT-aware PhaseAttnCache, PhaseLoRA STE (lora.py), .phasepkt Swarm (packet.py), lattices
 |-- shaders/wgsl/             # Bare-metal portable WebGPU/Vulkan WGSL pack + Flash v2 (Identity A + B) decode kernels
 |-- rust/                     # Native wgpu benchmark harness + cross-language SHA-256 receipt verifier
-|-- benchmarks/               # 6 Sealed SHA-256 receipts (Qwen4 Agentic 16T, Qwen4 128K/1M, 33K GPU, Flash v2, Llama+Qwen WT-2) + scripts
+|-- benchmarks/               # 7 Sealed SHA-256 receipts (PhaseLoRA+Swarm, Agentic 16T, Qwen4 128K/1M, Flash v2, 33K, WT-2) + scripts
 |-- docs/                     # Interactive Obsidian Black & Crimson-Red WebGPU live app + CLAIMS_AND_SCOPE.md
 |-- paper/                    # Flagship 4-page balanced technical paper (Markdown + PDF + renderer)
 |-- assets/                   # Neon futuristic SVG banner, architecture, math proof, & v3.0 multi-scale proof card

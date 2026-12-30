@@ -30,7 +30,7 @@
 
   <!-- Top and bottom laser framing lines -->
   <rect x="28" y="24" width="1224" height="352" rx="18" fill="none" stroke="#ff1e42" stroke-opacity="0.35" stroke-width="1.5"/>
-  <rect x="28" y="24" width="490" height="3" rx="1.5" fill="url(#laser)" filter="url(#neon)"/>
+  <rect x="28" y="24" width="520" height="3" rx="1.5" fill="url(#laser)" filter="url(#neon)"/>
 
   <!-- Right side geometric RoPE Complex Phase & Spherical Lattice Graphic -->
   <g transform="translate(995, 200)">
@@ -45,7 +45,6 @@
     <path d="M 132 -36 C 115 -108, 25 -134, -52 -106 C -112 -82, -118 -8, -74 52 C -42 92, 24 88, 52 44 C 72 14, 52 -32, 18 -38 C -8 -42, -26 -18, -14 6 C -6 18, 12 16, 10 0"
           fill="none" stroke="#ff1e42" stroke-width="2.6" filter="url(#neon)"/>
 
-    <!-- 11 outer ring lattice nodes + 5 inner ring nodes -->
     <g fill="#ffffff" stroke="#ff1e42" stroke-width="2" filter="url(#neon)">
       <circle cx="102" cy="0" r="4.5"/><circle cx="85" cy="56" r="4.5"/><circle cx="42" cy="93" r="4.5"/>
       <circle cx="-15" cy="101" r="4.5"/><circle cx="-67" cy="77" r="4.5"/><circle cx="-98" cy="29" r="4.5"/>
@@ -57,36 +56,36 @@
       <circle cx="-48" cy="-35" r="4"/><circle cx="19" cy="-57" r="4"/>
     </g>
     <circle cx="0" cy="0" r="5" fill="#ffffff" filter="url(#neon)"/>
-    <text x="0" y="160" text-anchor="middle" fill="#c9a8b2" font-family="Consolas, monospace" font-size="11.2" letter-spacing="1.0">phase_q3 | phase_q2 | phase_e8 (E8 Lattice)</text>
+    <text x="0" y="160" text-anchor="middle" fill="#c9a8b2" font-family="Consolas, monospace" font-size="11.0" letter-spacing="0.8">PhaseLoRA | .phasepkt Swarm | E8 Vulkan</text>
   </g>
 
   <!-- Left Title Block -->
   <g transform="translate(64, 72)">
-    <rect x="0" y="0" width="388" height="28" rx="14" fill="#ff1e42" fill-opacity="0.16" stroke="#ff1e42" stroke-opacity="0.55"/>
-    <text x="16" y="18.5" fill="#ff748b" font-family="Consolas, monospace" font-size="11.5" font-weight="700" letter-spacing="0.9">RELEASE v3.0.0 | NATIVE LLAMA.CPP VULKAN | MIT</text>
+    <rect x="0" y="0" width="448" height="28" rx="14" fill="#ff1e42" fill-opacity="0.16" stroke="#ff1e42" stroke-opacity="0.55"/>
+    <text x="16" y="18.5" fill="#ff748b" font-family="Consolas, monospace" font-size="11.2" font-weight="700" letter-spacing="0.8">RELEASE v4.0.0 | PHASELORA + SWARM + LLAMA.CPP | MIT</text>
 
     <text x="0" y="96" fill="#ffffff" font-family="Segoe UI, Arial, sans-serif" font-size="70" font-weight="800" letter-spacing="-1">Phase<tspan fill="#ff1e42" filter="url(#neon)">Attn</tspan></text>
 
-    <text x="2" y="134" fill="#e9d8de" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="500">Pre-RoPE Gauge &amp; Spherical Lattice KV-Cache Compression</text>
-    <text x="2" y="162" fill="#a88b94" font-family="Consolas, monospace" font-size="13.2">Native llama.cpp Vulkan (Real Qwen4-35B 128K &amp; 1M) + HuggingFace Cache + Flash v2 WGSL</text>
+    <text x="2" y="134" fill="#e9d8de" font-family="Segoe UI, Arial, sans-serif" font-size="19.5" font-weight="500">Pre-RoPE Gauge, PhaseLoRA 1-Bit E8, &amp; Swarm KV-Cache Compression</text>
+    <text x="2" y="162" fill="#a88b94" font-family="Consolas, monospace" font-size="13.0">Native llama.cpp Vulkan (Qwen4 1M &amp; 16T Agent) + PEFT PhaseLoRA + .phasepkt Memory</text>
 
     <!-- 4 Crisp KPI Pills -->
     <g transform="translate(0, 198)">
       <rect x="0" y="0" width="184" height="62" rx="10" fill="#12060c" stroke="#ff1e42" stroke-opacity="0.60"/>
-      <text x="14" y="22" fill="#a88b94" font-family="Consolas, monospace" font-size="10">QWEN4 128K RECALL</text>
-      <text x="14" y="48" fill="#ffffff" font-family="Consolas, monospace" font-size="18.5" font-weight="700">5/5 <tspan fill="#ff5e78" font-size="12">+17.3% vs F16</tspan></text>
+      <text x="14" y="22" fill="#a88b94" font-family="Consolas, monospace" font-size="10">QWEN4 16T AGENT 1.69b</text>
+      <text x="14" y="48" fill="#ffffff" font-family="Consolas, monospace" font-size="18.0" font-weight="700">16/16 <tspan fill="#ff5e78" font-size="11.8">9.5x / +17%</tspan></text>
 
-      <rect x="196" y="0" width="184" height="62" rx="10" fill="#12060c" stroke="#ff1e42" stroke-opacity="0.50"/>
-      <text x="210" y="22" fill="#a88b94" font-family="Consolas, monospace" font-size="10">QWEN4 1M KV VRAM</text>
-      <text x="210" y="48" fill="#ffffff" font-family="Consolas, monospace" font-size="18.5" font-weight="700">2.8<tspan fill="#ff5e78">GB</tspan> <tspan fill="#ff5e78" font-size="12">vs 25 GB</tspan></text>
+      <rect x="196" y="0" width="184" height="62" rx="10" fill="#12060c" stroke="#ff1e42" stroke-opacity="0.52"/>
+      <text x="210" y="22" fill="#a88b94" font-family="Consolas, monospace" font-size="10">PHASELORA 1.00b E8</text>
+      <text x="210" y="48" fill="#ffffff" font-family="Consolas, monospace" font-size="18.0" font-weight="700">11.04 <tspan fill="#ff5e78" font-size="11.8">3.9x CLEANER</tspan></text>
 
-      <rect x="392" y="0" width="176" height="62" rx="10" fill="#12060c" stroke="#ff1e42" stroke-opacity="0.45"/>
-      <text x="406" y="22" fill="#a88b94" font-family="Consolas, monospace" font-size="10">QWEN4 3.25b PPL</text>
-      <text x="406" y="48" fill="#ffffff" font-family="Consolas, monospace" font-size="18.5" font-weight="700">6.629 <tspan fill="#ff5e78" font-size="12">vs 6.623</tspan></text>
+      <rect x="392" y="0" width="176" height="62" rx="10" fill="#12060c" stroke="#ff1e42" stroke-opacity="0.48"/>
+      <text x="406" y="22" fill="#a88b94" font-family="Consolas, monospace" font-size="10">SWARM .phasepkt</text>
+      <text x="406" y="48" fill="#ffffff" font-family="Consolas, monospace" font-size="18.0" font-weight="700">8.22<tspan fill="#ff5e78">x</tspan> <tspan fill="#ff5e78" font-size="11.5">0 REPREFILL</tspan></text>
 
       <rect x="580" y="0" width="182" height="62" rx="10" fill="#12060c" stroke="#ff1e42" stroke-opacity="0.45"/>
-      <text x="594" y="22" fill="#a88b94" font-family="Consolas, monospace" font-size="10">FLASH v2 vs FP16</text>
-      <text x="594" y="48" fill="#ffffff" font-family="Consolas, monospace" font-size="18.5" font-weight="700">4.01<tspan fill="#ff5e78">x</tspan> <tspan fill="#ff5e78" font-size="12">FASTER</tspan></text>
+      <text x="594" y="22" fill="#a88b94" font-family="Consolas, monospace" font-size="10">QWEN4 1M KV VRAM</text>
+      <text x="594" y="48" fill="#ffffff" font-family="Consolas, monospace" font-size="18.0" font-weight="700">2.8<tspan fill="#ff5e78">GB</tspan> <tspan fill="#ff5e78" font-size="11.8">vs 25.0 GB</tspan></text>
     </g>
   </g>
 </svg>

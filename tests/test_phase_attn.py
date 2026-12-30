@@ -15,16 +15,24 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "python"))
 import torch
 
 from phase_attn import (
+    KV_INVARIANT_TARGET_MODULES,
     PRESETS,
     PhaseAttnCache,
     PhaseAttnConfig,
+    STEPhaseAttnCache,
+    effective_linear_column_norms,
     get_codebook,
+    is_kv_invariant_lora,
+    load_phase_packet,
     make_randomized_hadamard,
     measure_rope_gauge_physics,
     pack_indices,
     rope_rewind,
     rope_unwind,
+    save_phase_packet,
     seal_receipt,
+    ste_lattice_quantize,
+    ste_llamacpp_e8_quantize,
     unpack_indices,
     verify_receipt,
 )
@@ -228,4 +236,148 @@ def test_identity_b_query_lut_nope_exact() -> None:
 
     err = (dots_explicit - dots_lut).abs().max().item()
     assert err < 1e-4, f"Identity B Query-LUT algebraic error {err}"
+
+
+def test_peft_unmerged_effective_wo_column_norms_exact() -> None:
+    """Verify O(r * d) unmerged PEFT ||W_0 + sum_a s_a B_a A_a||_2 matches explicit merge to < 1e-5."""
+    g = torch.Generator().manual_seed(2028)
+    d_out, d_in, r = 128, 256, 8
+
+    class MockLoraLayer(torch.nn.Module):
+        def __init__(self) -> None:
+            super().__init__()
+            self.base_layer = torch.nn.Linear(d_in, d_out, bias=False)
+            self.base_layer.weight.data = torch.randn(d_out, d_in, generator=g) * 0.1
+            self.lora_A = torch.nn.ModuleDict({
+                "a1": torch.nn.Linear(d_in, r, bias=False),
+                "a2": torch.nn.Linear(d_in, r, bias=False),
+            })
+            self.lora_B = torch.nn.ModuleDict({
+                "a1": torch.nn.Linear(r, d_out, bias=False),
+                "a2": torch.nn.Linear(r, d_out, bias=False),
+            })
+            for k in ("a1", "a2"):
+                self.lora_A[k].weight.data = torch.randn(r, d_in, generator=g) * 0.2
+                self.lora_B[k].weight.data = torch.randn(d_out, r, generator=g) * 0.2
+            self.scaling = {"a1": 2.0, "a2": 0.5}
+            self.active_adapters = ["a1", "a2"]
+            self.disable_adapters = False
+            self.merged = False
+            self.merged_adapters = []
+
+    mod = MockLoraLayer()
+    fast_norms = effective_linear_column_norms(mod)
+    w_explicit = (
+        mod.base_layer.weight
+        + 2.0 * (mod.lora_B["a1"].weight @ mod.lora_A["a1"].weight)
+        + 0.5 * (mod.lora_B["a2"].weight @ mod.lora_A["a2"].weight)
+    )
+    exact_norms = w_explicit.pow(2).sum(dim=0).sqrt()
+    err = (fast_norms - exact_norms).abs().max().item()
+    assert err < 1e-5, f"O(r*d) PEFT norm error {err}"
+
+    # Verify disabled adapters fall back to exact base_layer norm
+    mod.disable_adapters = True
+    base_norms = effective_linear_column_norms(mod)
+    assert (base_norms - mod.base_layer.weight.pow(2).sum(dim=0).sqrt()).abs().max().item() < 1e-6
+
+
+def test_ste_phase_attn_cache_gradient_flow_e8_and_llamacpp() -> None:
+    """Verify gradients flow cleanly through Pre-RoPE Gauge + E8-256 and native llama.cpp Conway-Sloane E8."""
+    g = torch.Generator().manual_seed(2029)
+    hd = 128
+    inv_freq = 1.0 / (1000000.0 ** (torch.arange(0, hd, 2, dtype=torch.float32) / hd))
+    wo_norms = [torch.ones(hd)]
+
+    for mode in ("e8_256", "llamacpp_phase_e8"):
+        k = (torch.randn(1, 2, 32, hd, generator=g) * 0.5).requires_grad_(True)
+        v = (torch.randn(1, 2, 32, hd, generator=g) * 0.5).requires_grad_(True)
+        cache = STEPhaseAttnCache(1, inv_freq, wo_norms, key_mode=mode, value_mode=mode, sink_tokens=4)
+        kq, vq = cache.update(k, v, 0)
+        assert kq.shape == k.shape and vq.shape == v.shape
+        loss = kq.pow(2).mean() + vq.pow(2).mean() + 0.1 * cache.mean_align_loss()
+        loss.backward()
+        assert k.grad is not None and torch.isfinite(k.grad).all() and k.grad.abs().sum().item() > 0
+        assert v.grad is not None and torch.isfinite(v.grad).all() and v.grad.abs().sum().item() > 0
+
+
+def test_phase_packet_roundtrip_and_tamper_rejection(tmp_path: Path) -> None:
+    """Verify zero-pickle `.phasepkt` binary roundtrip bit-exactness and SHA-256 tamper rejection."""
+    g = torch.Generator().manual_seed(2030)
+    n_layers, n_kv, hd = 2, 2, 128
+    inv_freq = 1.0 / (1000000.0 ** (torch.arange(0, hd, 2, dtype=torch.float32) / hd))
+    wo_norms = [torch.ones(hd) for _ in range(n_layers)]
+    cache = PhaseAttnCache(n_layers, inv_freq, wo_norms, PRESETS["phase-1.5bit-asym"])
+
+    for li in range(n_layers):
+        k = torch.randn(1, n_kv, 1024, hd, generator=g, dtype=torch.bfloat16)
+        v = torch.randn(1, n_kv, 1024, hd, generator=g, dtype=torch.bfloat16)
+        cache.update(k, v, li)
+
+    pkt_path = tmp_path / "swarm_handoff.phasepkt"
+    info_w = cache.save_packet(pkt_path, metadata={"agent": "agent-A", "kv_invariant": True})
+    assert info_w["wire_compression_ratio"] > 7.5
+
+    loaded, info_r = PhaseAttnCache.from_packet(pkt_path, device="cpu", verify_sha256=True)
+    assert info_r["payload_sha256"] == info_w["payload_sha256"]
+    assert loaded.get_seq_length(0) == 1024
+    for li in range(n_layers):
+        k1, v1 = cache[li]
+        k2, v2 = loaded[li]
+        assert torch.equal(k1, k2) and torch.equal(v1, v2)
+
+    # Flip 1 byte in binary payload -> MUST raise ValueError!
+    raw = bytearray(pkt_path.read_bytes())
+    raw[-1] ^= 0xFF
+    pkt_path.write_bytes(bytes(raw))
+    try:
+        load_phase_packet(pkt_path, verify_sha256=True)
+        raise AssertionError("Tampered PhasePacket should have failed SHA-256 verification!")
+    except ValueError as exc:
+        assert "SHA-256 mismatch" in str(exc)
+
+
+def test_kv_invariant_lora_certification() -> None:
+    """Verify is_kv_invariant_lora certifies Q/O/MLP adapters safe and flags active k_proj/v_proj adapters."""
+    class DummyLora(torch.nn.Module):
+        def __init__(self, b_val: float) -> None:
+            super().__init__()
+            self.base_layer = torch.nn.Linear(16, 16, bias=False)
+            self.lora_A = torch.nn.ModuleDict({"default": torch.nn.Linear(16, 4, bias=False)})
+            self.lora_B = torch.nn.ModuleDict({"default": torch.nn.Linear(4, 16, bias=False)})
+            self.lora_B["default"].weight.data.fill_(b_val)
+            self.scaling = {"default": 1.0}
+            self.active_adapters = ["default"]
+            self.disable_adapters = False
+
+    class SafeModel(torch.nn.Module):
+        def __init__(self) -> None:
+            super().__init__()
+            self.q_proj = DummyLora(0.1)
+            self.o_proj = DummyLora(0.1)
+            self.k_proj = torch.nn.Linear(16, 16, bias=False)
+            self.v_proj = torch.nn.Linear(16, 16, bias=False)
+
+    class MutatingModel(torch.nn.Module):
+        def __init__(self) -> None:
+            super().__init__()
+            self.q_proj = DummyLora(0.1)
+            self.k_proj = DummyLora(0.2)
+            self.v_proj = DummyLora(0.2)
+
+    ok_safe, viol_safe = is_kv_invariant_lora(SafeModel())
+    assert ok_safe and not viol_safe
+    ok_mut, viol_mut = is_kv_invariant_lora(MutatingModel())
+    assert (not ok_mut) and len(viol_mut) == 2
+    assert "k_proj" not in KV_INVARIANT_TARGET_MODULES and "v_proj" not in KV_INVARIANT_TARGET_MODULES
+
+
+def test_llamacpp_e8_ste_unit_shell_geometry() -> None:
+    """Verify ste_llamacpp_e8_quantize matches exact E8 240-root quantization with zero NaN and strong SNR."""
+    g = torch.Generator().manual_seed(2031)
+    x = torch.randn(32, 128, generator=g)
+    xq, align = ste_llamacpp_e8_quantize(x)
+    cos = torch.nn.functional.cosine_similarity(x.reshape(-1), xq.reshape(-1), dim=0).item()
+    assert torch.isfinite(xq).all() and cos > 0.78 and align.item() < 0.45, f"E8 cos={cos:.4f} align={align.item():.4f}"
+
 

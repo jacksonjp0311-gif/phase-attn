@@ -83,16 +83,22 @@ def rope_rewind(
 
 
 def extract_wo_column_norms(model) -> list[torch.Tensor]:
-    """Compute exact static ||W_O^(h)[:, d]||_2 output-space sensitivity per layer (0 runtime cost)."""
-    layers = model.model.layers
+    """Compute exact static ||W_O^(h)[:, d]||_2 output-space sensitivity per layer (0 runtime cost).
+
+    Natively supports both plain HuggingFace CausalLM models AND unmerged PEFT PeftModel LoRA
+    adapters using the exact O(r * d) effective column-norm identity without materializing W_0 + B A.
+    """
+    from phase_attn.lora import effective_linear_column_norms, unwrap_backbone
+
+    backbone = unwrap_backbone(model)
+    layers = backbone.layers
     cfg = model.config
     n_q = cfg.num_attention_heads
     hd = getattr(cfg, "head_dim", cfg.hidden_size // n_q)
     norms: list[torch.Tensor] = []
     for layer in layers:
-        wo = layer.self_attn.o_proj.weight.detach().float()
-        wo_h = wo.view(wo.shape[0], n_q, hd)
-        cn = wo_h.pow(2).sum(dim=0).sqrt().mean(dim=0).clamp(min=1e-4)
+        col_norms = effective_linear_column_norms(layer.self_attn.o_proj)  # [n_q * hd]
+        cn = col_norms.view(n_q, hd).mean(dim=0).clamp(min=1e-4)
         norms.append(cn)
     return norms
 

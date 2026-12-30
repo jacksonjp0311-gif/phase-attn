@@ -1,0 +1,297 @@
+{
+  "schema": "phaseattn.v4_phaselora_swarm.v1",
+  "generated_utc": "2026-12-30T04:28:00Z",
+  "hardware": {
+    "host": "ASUS ROG Flow Z13 (Windows 11 Pro)",
+    "gpu": "AMD Radeon(TM) 8060S Graphics (RDNA 3.5, 64 GB unified VRAM, ROCm 7.13 + Vulkan 1.4)",
+    "backends": "PyTorch 2.9.1 + PEFT 0.22.0 + Native llama.cpp Vulkan (commit 1579b0254 + phaseattn patch)"
+  },
+  "exp1_third_party_peft_lora": {
+    "adapter": "9mark9/fin-lora-news-qwen2.5-1.5b",
+    "kv_invariant": false,
+    "kv_mutating_modules": 56,
+    "unmerged_vs_merged_wo_norm_max_err_str": "1.14e-04",
+    "wikitext2_test": [
+      {
+        "preset": "bf16_oracle",
+        "ppl": 11.0777,
+        "nll": 2.40494,
+        "compression_ratio": 1.0,
+        "effective_physical_bpe": 16.0
+      },
+      {
+        "preset": "phase-2bit",
+        "ppl": 11.3194,
+        "nll": 2.42652,
+        "compression_ratio": 6.893,
+        "effective_physical_bpe": 2.3213
+      },
+      {
+        "preset": "phase-1.5bit-asym",
+        "ppl": 11.5588,
+        "nll": 2.44745,
+        "compression_ratio": 8.754,
+        "effective_physical_bpe": 1.8278
+      },
+      {
+        "preset": "phase-1bit-e8",
+        "ppl": 12.2481,
+        "nll": 2.50537,
+        "compression_ratio": 11.991,
+        "effective_physical_bpe": 1.3343
+      }
+    ]
+  },
+  "exp2_phaselora_e8_self_distilled": {
+    "training": {
+      "rank": 16,
+      "trainable_params": 4358144,
+      "total_params": 1548072448,
+      "trainable_pct": 0.2815,
+      "steps": 260,
+      "train_seconds": 289.55,
+      "adapter_safetensors_bytes": 17462432,
+      "loss_start": {
+        "loss": 0.2736,
+        "kl": 0.2266,
+        "align": 0.3132
+      },
+      "loss_end": {
+        "loss": 0.1593,
+        "kl": 0.1122,
+        "align": 0.3134
+      },
+      "protocol": "Zero-leakage WikiText-2 train split ONLY; two-chunk ctx=384 BF16 -> STE E8-256 [4:-16] -> KL on cont=128"
+    },
+    "base_bf16_wt2": {
+      "preset": "bf16_oracle",
+      "ppl": 10.6264,
+      "nll": 2.36334,
+      "compression_ratio": 1.0,
+      "effective_physical_bpe": 16.0
+    },
+    "zero_train_e8_wt2": {
+      "preset": "phase-1bit-e8",
+      "ppl": 12.2236,
+      "nll": 2.50337,
+      "compression_ratio": 11.991,
+      "effective_physical_bpe": 1.3343
+    },
+    "phaselora_e8_wt2": {
+      "preset": "phase-1bit-e8",
+      "ppl": 11.0386,
+      "nll": 2.40139,
+      "compression_ratio": 11.991,
+      "effective_physical_bpe": 1.3343
+    },
+    "phaselora_15b_wt2": {
+      "preset": "phase-1.5bit-asym",
+      "ppl": 11.1354,
+      "nll": 2.41013,
+      "compression_ratio": 8.754,
+      "effective_physical_bpe": 1.8278
+    },
+    "phaselora_bf16_active_wt2": {
+      "preset": "bf16_oracle",
+      "ppl": 11.2027,
+      "nll": 2.41615,
+      "compression_ratio": 1.0,
+      "effective_physical_bpe": 16.0
+    },
+    "base_bf16_10needle": {
+      "preset": "bf16_oracle",
+      "ctx_tokens": 1321,
+      "recall": "10/10",
+      "recall_n": 10,
+      "answer_nll": 0.0002,
+      "cont_ppl": 12.801,
+      "compression_ratio": 1.0,
+      "effective_physical_bpe": 16.0
+    },
+    "base_15b_10needle": {
+      "preset": "phase-1.5bit-asym",
+      "ctx_tokens": 1321,
+      "recall": "9/10",
+      "recall_n": 9,
+      "answer_nll": 0.0241,
+      "cont_ppl": 14.04,
+      "compression_ratio": 8.598,
+      "effective_physical_bpe": 1.8608
+    },
+    "zero_train_e8_10needle": {
+      "preset": "phase-1bit-e8",
+      "ctx_tokens": 1321,
+      "recall": "0/10",
+      "recall_n": 0,
+      "answer_nll": 2.7682,
+      "cont_ppl": 18.235,
+      "compression_ratio": 11.693,
+      "effective_physical_bpe": 1.3684
+    },
+    "phaselora_e8_10needle": {
+      "preset": "phase-1bit-e8",
+      "ctx_tokens": 1321,
+      "recall": "1/10",
+      "recall_n": 1,
+      "answer_nll": 2.747,
+      "cont_ppl": 16.295,
+      "compression_ratio": 11.693,
+      "effective_physical_bpe": 1.3684
+    },
+    "phaselora_15b_10needle": {
+      "preset": "phase-1.5bit-asym",
+      "ctx_tokens": 1321,
+      "recall": "9/10",
+      "recall_n": 9,
+      "answer_nll": 0.0225,
+      "cont_ppl": 13.61,
+      "compression_ratio": 8.598,
+      "effective_physical_bpe": 1.8608
+    },
+    "phaselora_bf16_active_10needle": {
+      "preset": "bf16_oracle",
+      "ctx_tokens": 1321,
+      "recall": "10/10",
+      "recall_n": 10,
+      "answer_nll": 0.0002,
+      "cont_ppl": 13.306,
+      "compression_ratio": 1.0,
+      "effective_physical_bpe": 16.0
+    }
+  },
+  "exp3_hippocampal_swarm_phasepkt": {
+    "agent_a_kv_invariant": true,
+    "agent_b_kv_invariant": true,
+    "agent_b_trained_lora_b_frobenius_norm": 0.628,
+    "packet_file_bytes": 4610780,
+    "bf16_bytes": 37875712,
+    "wire_compression_ratio": 8.215,
+    "packet_payload_sha256": "49593995582e81af84d3cd3062e1821a3b4aa8b8f0172497a765434c7ea51216",
+    "layer0_k_write_max_diff": 0.0,
+    "layer0_v_write_max_diff": 0.0,
+    "agent_b_zero_reprefill_eval": {
+      "preset": "phase-1.5bit-asym",
+      "ctx_tokens": 1321,
+      "recall": "9/10",
+      "recall_n": 9,
+      "answer_nll": 0.0244,
+      "cont_ppl": 14.03,
+      "compression_ratio": 8.598,
+      "effective_physical_bpe": 1.8608
+    },
+    "negative_control_kv_mutating_fin_lora": {
+      "layer0_k_cos": 0.99999,
+      "layer0_v_cos": 0.87611,
+      "stale_handoff_eval": {
+        "preset": "phase-1.5bit-asym",
+        "ctx_tokens": 1321,
+        "recall": "9/10",
+        "recall_n": 9,
+        "answer_nll": 0.0438,
+        "cont_ppl": 14.189,
+        "compression_ratio": 8.598,
+        "effective_physical_bpe": 1.8608
+      },
+      "fresh_prefill_eval": {
+        "preset": "phase-1.5bit-asym",
+        "ctx_tokens": 1321,
+        "recall": "6/10",
+        "recall_n": 6,
+        "answer_nll": 0.4095,
+        "cont_ppl": 14.043,
+        "compression_ratio": 8.598,
+        "effective_physical_bpe": 1.8608
+      }
+    }
+  },
+  "exp4_llamacpp_vulkan_lora": {
+    "gguf_model": "Qwen2.5-1.5B-Instruct-Q4_K_M.gguf",
+    "third_party_lora_gguf": "fin_lora_qwen25_15b.gguf",
+    "third_party_lora_gguf_bytes": 36956544,
+    "runs": [
+      {
+        "label": "base_f16",
+        "ctk": "f16",
+        "ctv": "f16",
+        "lora": null,
+        "ppl": 8.6656,
+        "ppl_err": 0.16937,
+        "elapsed_s": 23.38
+      },
+      {
+        "label": "base_q8_0",
+        "ctk": "q8_0",
+        "ctv": "q8_0",
+        "lora": null,
+        "ppl": 8.6632,
+        "ppl_err": 0.1692,
+        "elapsed_s": 22.93
+      },
+      {
+        "label": "base_q8_k_phase_q3_v",
+        "ctk": "q8_0",
+        "ctv": "phase_q3",
+        "lora": null,
+        "ppl": 8.8541,
+        "ppl_err": 0.17168,
+        "elapsed_s": 25.11
+      },
+      {
+        "label": "base_q8_k_phase_q2_v",
+        "ctk": "q8_0",
+        "ctv": "phase_q2",
+        "lora": null,
+        "ppl": 9.7963,
+        "ppl_err": 0.18675,
+        "elapsed_s": 20.39
+      },
+      {
+        "label": "fin_lora_f16",
+        "ctk": "f16",
+        "ctv": "f16",
+        "lora": "fin_lora_qwen25_15b.gguf",
+        "ppl": 8.9071,
+        "ppl_err": 0.16921,
+        "elapsed_s": 18.5
+      },
+      {
+        "label": "fin_lora_q8_0",
+        "ctk": "q8_0",
+        "ctv": "q8_0",
+        "lora": "fin_lora_qwen25_15b.gguf",
+        "ppl": 8.9222,
+        "ppl_err": 0.16947,
+        "elapsed_s": 18.83
+      },
+      {
+        "label": "fin_lora_q8_k_phase_q3_v",
+        "ctk": "q8_0",
+        "ctv": "phase_q3",
+        "lora": "fin_lora_qwen25_15b.gguf",
+        "ppl": 9.1206,
+        "ppl_err": 0.1717,
+        "elapsed_s": 19.4
+      },
+      {
+        "label": "fin_lora_q8_k_phase_q2_v",
+        "ctk": "q8_0",
+        "ctv": "phase_q2",
+        "lora": "fin_lora_qwen25_15b.gguf",
+        "ppl": 10.1543,
+        "ppl_err": 0.18797,
+        "elapsed_s": 34.86
+      },
+      {
+        "label": "non_qknorm_stock_q4_0_k_collapse",
+        "ctk": "q4_0",
+        "ctv": "f16",
+        "lora": null,
+        "ppl": 4465.084,
+        "ppl_err": 267.6185,
+        "elapsed_s": 10.63
+      }
+    ],
+    "note_non_qknorm_k_bias": "Qwen2.5-1.5B lacks QK-Norm and has large attn_k.bias spikes (~300), causing even stock upstream llama.cpp q4_0 Keys to explode (PPL 4465.08), whereas QK-Norm models (Qwen4-35B-A3B) run native phase_q3/phase_q2/phase_e8 cleanly on both K and V (6.629 PPL), and Python PhaseAttnCache unwinds and subtracts the Pre-RoPE carrier so Qwen2.5-1.5B hits 10.84 PPL at 2-bit and 11.04 PPL at 1-bit with PhaseLoRA-E8."
+  },
+  "receipt_sha256": "277202f25a594bae6c93715c877e62bb3cd44cc23f05d9f412512219b91c6986"
+}

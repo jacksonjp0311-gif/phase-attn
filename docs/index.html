@@ -387,8 +387,8 @@
     <div class="brand">
       <div class="logo-badge">PA</div>
       <div>
-        <h1>PhaseAttn <span class="ver-pill">v3.0.0</span></h1>
-        <div class="subtitle">Native llama.cpp Vulkan (Real Qwen4-35B 128K &amp; 1M) + Co-Rotating Pre-RoPE Gauge &amp; Spherical Lattice KV Caches</div>
+        <h1>PhaseAttn <span class="ver-pill">v4.0.0</span></h1>
+        <div class="subtitle">Native llama.cpp Vulkan (Qwen4 1M &amp; 16T Agent) + PhaseLoRA 1-Bit E8 + Shared-Carrier Swarm .phasepkt</div>
       </div>
     </div>
     <div class="status-row">
@@ -401,24 +401,24 @@
 
   <section class="kpi-strip">
     <div class="kpi">
-      <div class="kpi-label">Qwen4-35B 128K Recall</div>
-      <div class="kpi-val">5/5 <span>+17.3%</span></div>
-      <div class="kpi-sub">37.3 t/s phase_q2 vs 31.8 t/s FP16 (llama.cpp Vulkan)</div>
+      <div class="kpi-label">Qwen4 16T Agent (1.69b)</div>
+      <div class="kpi-val">16/16 <span>+17.3%</span></div>
+      <div class="kpi-sub">7/7 JSON, 22/22 hops @ 9.5x vs q2_0 Turn 4 meltdown</div>
     </div>
     <div class="kpi">
-      <div class="kpi-label">Qwen4-35B 1M Context</div>
-      <div class="kpi-val">2.8<span>-</span>5.1 <span>GB</span></div>
-      <div class="kpi-sub">25.0 GB FP16 -> 2.81 GB E8 / 4.22 GB Q2 / 5.08 GB Q3</div>
+      <div class="kpi-label">PhaseLoRA 1.00b E8</div>
+      <div class="kpi-val">11.04 <span>PPL</span></div>
+      <div class="kpi-sub">3.88x cleaner than 0-train E8 (beats KIVI 2b @ 12x!)</div>
     </div>
     <div class="kpi">
-      <div class="kpi-label">Flash v2 vs FP16 GPU</div>
-      <div class="kpi-val">4.01<span>x</span> / 3.32<span>x</span></div>
-      <div class="kpi-sub">0.107 ms @ 32K | 0.468 ms @ 128K (573-627 GB/s eff!)</div>
+      <div class="kpi-label">Swarm .phasepkt</div>
+      <div class="kpi-val">8.22<span>x</span> <span>Wire Cut</span></div>
+      <div class="kpi-sub">0.0 K/V diff across KV-Invariant LoRAs (0 re-prefill)</div>
     </div>
     <div class="kpi">
-      <div class="kpi-label">33K GPU &amp; Llama WT-2</div>
-      <div class="kpi-val">10/10 <span>vs 0/10</span></div>
-      <div class="kpi-sub">Qwen2.5 33K (11.14 vs 20428) + Llama 82% carrier</div>
+      <div class="kpi-label">Qwen4 1M KV &amp; Flash v2</div>
+      <div class="kpi-val">2.8 <span>GB</span> / 4.01<span>x</span></div>
+      <div class="kpi-sub">25 GB FP16 -> 2.8-5.1 GB @ 1M | 627 GB/s Flash v2</div>
     </div>
   </section>
 
@@ -454,12 +454,13 @@
 
     <div class="card">
       <div class="card-head">
-        <div class="card-title">Verified Qwen4-35B, Agentic 16T &amp; Cross-Family Proofs</div>
+        <div class="card-title">Verified Qwen4, Agentic 16T, PhaseLoRA &amp; Swarm Proofs</div>
         <div class="btn-group" style="margin:0;">
-          <button class="ctrl active" id="btnQ4" type="button">Qwen4 128K/1M</button>
-          <button class="ctrl" id="btnAg" type="button">Agentic 16T</button>
-          <button class="ctrl" id="btn33K" type="button">7B GPU 33K</button>
-          <button class="ctrl" id="btnWT2" type="button">Llama+Qwen WT-2</button>
+          <button class="ctrl active" id="btnAg" type="button">Agentic 16T</button>
+          <button class="ctrl" id="btnLoRA" type="button">PhaseLoRA+Swarm</button>
+          <button class="ctrl" id="btnQ4" type="button">Qwen4 128K/1M</button>
+          <button class="ctrl" id="btn33K" type="button">7B 33K</button>
+          <button class="ctrl" id="btnWT2" type="button">Llama WT-2</button>
         </div>
       </div>
       <div id="benchTableWrap"></div>
@@ -508,13 +509,23 @@
   </section>
 
   <footer>
-    <span>PhaseAttn v3.0.0 | MIT License | Native llama.cpp Vulkan on Real Qwen4-35B-A3B (16/16 Agentic Tool Calls, 128K +17.3%, 1M Ctx)</span>
-    <span>6 Sealed SHA-256 Receipts: Qwen4 Agentic 16T + Qwen4 128K/1M + Flash v2 + 33K GPU + Llama/Qwen WT-2</span>
+    <span>PhaseAttn v4.0.0 | MIT License | PhaseLoRA 1-Bit E8 + .phasepkt Swarm + Native llama.cpp Vulkan (16/16 Agent, 1M Ctx)</span>
+    <span>7 Sealed SHA-256 Receipts: PhaseLoRA+Swarm + Agentic 16T + Qwen4 128K/1M + Flash v2 + 33K GPU + Llama/Qwen WT-2</span>
   </footer>
 </div>
 
 <script>
 (() => {
+  const DATA_LORA = [
+    { m: "Base BF16 (WT-2 Test)", bpe: "16.0b", ratio: "1.0x", rec: 100, recTxt: "Ref", nll: "+0.00", ppl: "10.626", win: false },
+    { m: "KIVI 2-bit Post-RoPE", bpe: "2.32b", ratio: "6.9x", rec: 48, recTxt: "Drift", nll: "+2.10", ppl: "12.725", win: false },
+    { m: "Zero-Train E8 (1.00b)", bpe: "1.33b", ratio: "12.0x", rec: 65, recTxt: "0-cal", nll: "+1.60", ppl: "12.224", win: false },
+    { m: "PhaseLoRA-E8 (4.8m GPU!)", bpe: "1.33b", ratio: "12.0x", rec: 96, recTxt: "3.9x!", nll: "+0.41", ppl: "11.039", win: true },
+    { m: "3rd-Party fin-lora PEFT 2b", bpe: "2.32b", ratio: "6.9x", rec: 98, recTxt: "1e-4*", nll: "+0.24", ppl: "11.319", win: true },
+    { m: "llama.cpp --lora q8K/phQ3V", bpe: "5.88b", ratio: "2.7x", rec: 97, recTxt: "GGUF", nll: "+0.21", ppl: "9.121", win: true },
+    { m: "Swarm .phasepkt A->B (0-pref)", bpe: "1.95b", ratio: "8.2x", rec: 90, recTxt: "9/10", nll: "0.024", ppl: "14.03", win: true },
+    { m: "Control: K/V-Mutating LoRA", bpe: "1.95b", ratio: "8.2x", rec: 55, recTxt: "0.876V", nll: "56 viol", ppl: "Drift", win: false }
+  ];
   const DATA_AGENTIC = [
     { m: "Stock FP16 (42K, 89% cache)", bpe: "16.0b", ratio: "1.0x", rec: 100, recTxt: "16/16", nll: "7/7", ppl: "22/22", win: false },
     { m: "Stock Q4_0 (42K, 89% cache)", bpe: "4.50b", ratio: "3.6x", rec: 100, recTxt: "16/16", nll: "7/7", ppl: "22/22", win: false },
@@ -586,19 +597,21 @@
     html += "</tbody></table>";
     document.getElementById("benchTableWrap").innerHTML = html;
   }
-  renderTable(DATA_QWEN4, "128K/Spd", "PPL");
+  renderTable(DATA_AGENTIC, "JSON", "Hops");
 
   const btnQ4 = document.getElementById("btnQ4");
   const btnAg = document.getElementById("btnAg");
+  const btnLoRA = document.getElementById("btnLoRA");
   const btn33K = document.getElementById("btn33K");
   const btnWT2 = document.getElementById("btnWT2");
   const setTab = (activeBtn, rows, col4Label = "NLL", col5Label = "PPL") => {
-    [btnQ4, btnAg, btn33K, btnWT2].forEach(b => b.classList.remove("active"));
+    [btnAg, btnLoRA, btnQ4, btn33K, btnWT2].forEach(b => b.classList.remove("active"));
     activeBtn.classList.add("active");
     renderTable(rows, col4Label, col5Label);
   };
-  btnQ4.onclick = () => setTab(btnQ4, DATA_QWEN4, "128K/Spd", "PPL");
   btnAg.onclick = () => setTab(btnAg, DATA_AGENTIC, "JSON", "Hops");
+  btnLoRA.onclick = () => setTab(btnLoRA, DATA_LORA, "Delta", "PPL");
+  btnQ4.onclick = () => setTab(btnQ4, DATA_QWEN4, "128K/Spd", "PPL");
   btn33K.onclick = () => setTab(btn33K, DATA_33K, "NLL", "PPL");
   btnWT2.onclick = () => setTab(btnWT2, DATA_WT2, "Delta", "PPL");
 

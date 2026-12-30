@@ -276,9 +276,30 @@ class PhaseAttnCache(_HFCacheBase):
             rope_style=rope_style,
             waterfill_alpha=base.waterfill_alpha,
         )
-        inv_freq = model.model.rotary_emb.inv_freq.detach().float()
+        from phase_attn.lora import unwrap_backbone
+
+        backbone = unwrap_backbone(model)
+        inv_freq = backbone.rotary_emb.inv_freq.detach().float()
         wo_norms = extract_wo_column_norms(model)
-        return cls(len(model.model.layers), inv_freq, wo_norms, cfg)
+        return cls(len(backbone.layers), inv_freq, wo_norms, cfg)
+
+    def save_packet(self, path: str | Any, metadata: dict[str, Any] | None = None) -> dict[str, Any]:
+        """Serialize this compressed KV cache into a SHA-256-verified `.phasepkt` file."""
+        from phase_attn.packet import save_phase_packet
+
+        return save_phase_packet(self, path, metadata=metadata)
+
+    @classmethod
+    def from_packet(
+        cls,
+        path: str | Any,
+        device: str | torch.device = "cpu",
+        verify_sha256: bool = True,
+    ) -> tuple["PhaseAttnCache", dict[str, Any]]:
+        """Load and verify a `.phasepkt` compressed KV cache onto target device."""
+        from phase_attn.packet import load_phase_packet
+
+        return load_phase_packet(path, device=device, verify_sha256=verify_sha256)
 
     def update(
         self,
