@@ -1,50 +1,60 @@
-# PhaseAttn Native `llama.cpp` Vulkan KV Cache Patch (`Qwen4-35B-A3B` Verified)
+# PhaseAttn v6.0 Native `llama.cpp` Vulkan KV Cache Patch (`Qwen4-35B-A3B` Verified)
 
-This directory contains the clean, self-contained patch against upstream `ggml-org/llama.cpp` (`commit 1579b0254`, v1.1.1) adding native ultra-low-bit `PhaseAttn` KV cache types and Partial-RoPE / QSA geometry handling across both CPU (`ggml-base`/`ggml-cpu`) and GPU (`ggml-vulkan`):
+This directory contains the self-contained patch against upstream `ggml-org/llama.cpp` (`commit 1579b0254`) adding ultra-low-bit `PhaseAttn` KV cache formats, Biphasic Working-Memory Frontier + MMSE Key Temperature Equalization, Layer-35 Synthesis-Bus Water-Filling, 8x Lossless Compact QSA Indexing, Compact QSA `CIDX` state serialization, and Zero-Re-Prefill KV-Invariant LoRA Cache Reuse across both CPU (`ggml-base`/`ggml-cpu`) and GPU (`ggml-vulkan`):
 
 - **`phase_q3` (`3.25 bpe`, `4.92x` smaller than FP16):** 8-level optimal Gaussian Lloyd-Max (`64`-element blocks, `26` bytes/block, zero shared-memory LUT, LSQ optimal block scaling).
 - **`phase_q2` (`2.25 bpe`, `7.11x` smaller than FP16):** 4-level optimal Gaussian Lloyd-Max (`64`-element blocks, `18` bytes/block, zero shared-memory LUT, LSQ optimal block scaling).
 - **`phase_e8` (`1.125 bpe`, `14.22x` smaller than FP16):** Exact 240-root 8D **E8 Gosset Lattice** (`128`-element blocks, `18` bytes/block = 16 x `uint8` root indices, O(8) analytical Conway-Sloane encoder and zero-shmem analytical decoder).
-- **Block-64 Partial-RoPE Subspace Decoupling (`n_rot_k = 64`):** Keeps Qwen4's `64` IMRoPE dimensions cleanly separated from its `192` stationary NoPE dimensions instead of smearing them with a `256x256` post-RoPE Hadamard matrix.
-- **Protected & 8x Lossless Compact QSA Sparse Indexer (`PHASEATTN_COMPACT_IDX=1` in v5):** Automatically protects `qwen4exp`'s side indexer cache (`q8_0` default, configurable via `PHASEATTN_IDX_TYPE=q4_0|q8_0|phase_q3|f16`) AND in v5 (`phaseattn_llamacpp_vulkan_v5_1579b0254.patch`) compacts `mem_idx` 8x (`5.00 GiB -> 0.35 GiB q8_0` / `0.19 GiB q4_0` at 1M context) with bit-exact FP16 parity (`6.6228 == 6.6228`), bringing total 1M-token KV + Indexer VRAM down to **`1.59-2.45 GiB`** (`10.2x-15.7x` cut).
-- **Native Zero-Re-Prefill KV-Invariant LoRA Cache Reuse (`v5` `llama-server`):** Automatically inspects `phaseattn.kv_invariant="true"` in GGUF adapter metadata inside `lora_should_clear_cache()` so `llama-server` preserves live KV + DeltaNet slots across Q/O specialist LoRA hot-swaps (`0` archive re-prefill tokens, `10.05x` faster 32K handoff on 35B).
-- **Optional Identity-A Deferred Value Carrier Centering (`PHASEATTN_V_MEAN_FILE`):** Subtracts static per-layer Value carrier $\mu_V$ before Hadamard rotation and restores it once after inverse Hadamard unmixing (`20 KB` total for 10 layers).
+- **Biphasic Working-Memory Frontier (`PHASEATTN_FRONTIER=512|1024`, new in v6):** Keeps the most recent `W` tokens in a `10-20 MiB` lossless FP16 circular ring buffer fused with the quantized 1M archive via exact `ggml_flash_attn_ext_lse` Split-KV online softmax merge (`0.000000` Layer-3 CPU diff, `-0.0024` unfused Vulkan 32K parity).
+- **MMSE Key Temperature Equalization Law (`PHASEATTN_ARCH_K_GAIN`, automatic in v6):** Automatically equalizes archive `kq_scale` per layer by `k_a->type` (`1.0172x` for `phase_q3`, `1.0630x` for `phase_q2`, `1.4704x` for `phase_e8`) to cure the $(1 - \text{NMSE}_K)$ MMSE logit attenuation bias against the FP16 frontier (lifts `1.125b` `60K Long-Needle` from `1/10` to `10/10` and drops 32K WT-2 PPL by `-0.51`).
+- **Per-Layer Depth Water-Filling (`PHASEATTN_WATERFILL=qwen4_l35` / `PHASEATTN_LAYER_TYPES`, new in v6):** Upgrades Layer 35 (the lone high-rank synthesis bus) to `phase_q3/phase_q2` for `+0.132 GiB` @ 1M (`2.594 GiB` total), hitting **`57/60` `MATH-60`**, **`22/24` `CODE-24`**, **`16/16` 42K Agent (`22/22` hops)**, and **`6.7772`** (`g=1.063`) / **`6.7166`** (`g=1.13`) 32K WT-2 PPL.
+- **8x Lossless Compact QSA Sparse Indexer + `CIDX` Serialization (`PHASEATTN_COMPACT_IDX=1`):** Bit-exact FP16 parity (`6.6228 == 6.6228`), cutting 1M-context indexer VRAM from `5.00 GiB -> 0.35 GiB q8_0` / `0.19 GiB q4_0`, and serializing directly via `CIDX` (`0x43494458`) in v6 to cut 32K 35B `.phasepkt` v5 wire packets in half (`267.07 MB -> 132.26 MB`).
+- **Native Zero-Re-Prefill KV-Invariant LoRA Cache Reuse (`llama-server`):** Inspects `phaseattn.kv_invariant="true"` in GGUF adapter metadata inside `lora_should_clear_cache()` to preserve live KV + DeltaNet slots across Q/O specialist LoRA hot-swaps (`0` archive re-prefill, `10/10` recall).
+- **Optional Identity-A Deferred Value Carrier Centering (`PHASEATTN_V_MEAN_FILE`):** Subtracts static per-layer Value carrier $\mu_V$ before Hadamard rotation and restores it once after inverse Hadamard unmixing (`20 KB` total).
 
-## Apply & Build (Recommended v5 Patch)
+## Apply & Build (Recommended v6 Patch)
 
 ```bash
 git clone https://github.com/ggml-org/llama.cpp.git phase-attn-llamacpp
 cd phase-attn-llamacpp
 git checkout 1579b0254
-git apply /path/to/phase-attn/llamacpp/phaseattn_llamacpp_vulkan_v5_1579b0254.patch
+git apply /path/to/phase-attn/llamacpp/phaseattn_llamacpp_vulkan_v6_1579b0254.patch
 
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DGGML_VULKAN=ON
 cmake --build build --target llama-server llama-cli llama-perplexity llama-bench -j
 ```
 
-## Recommended `PhaseQwen4-35B-A3B` Flags (AMD Radeon 8060S / Vulkan)
+## Recommended `PhaseQwen4-35B-A3B` v6 Flags (AMD Radeon 8060S / Vulkan)
 
 Download the drop-in model and standalone adapters from [`unifiedenergy11/PhaseQwen4-35B-A3B`](https://huggingface.co/unifiedenergy11/PhaseQwen4-35B-A3B):
 
 ```bash
-# 1M-Token Context in 2.45 GiB VRAM (10.2x cut, 16/16 42K agent, 10/10 60K needle, 43.1 t/s):
+# Flagship v6: 1M-Token Context in 2.594 GiB VRAM (9.64x cut, 57/60 MATH, 22/24 CODE, 16/16 42K Agent, 44.5 t/s):
 PHASEATTN_COMPACT_IDX=1 PHASEATTN_IDX_TYPE=q8_0 PHASEATTN_V_MEAN_FILE=phase_qwen4_vmean_noleak.bin \
-  llama-server -m PhaseQwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf -ngl 99 -fa on -c 1048576 -ctk phase_q2 -ctv phase_e8
+  PHASEATTN_WATERFILL=qwen4_l35 PHASEATTN_FRONTIER=512 \
+  llama-server -m PhaseQwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf -ngl 99 -fa on -c 1048576 -ub 512 -ctk phase_q2 -ctv phase_e8
 
-# Ultra-Low 1.59 GiB 1M-Token Context (15.7x cut, 1.125 bpe E8, 43.9 t/s):
+# Extreme 1.125-bit v6: 1M-Token Context in 1.612 GiB VRAM (15.51x cut, 56/60 MATH, 23/24 CODE, 10/10 60K Needle, 44.0 t/s):
 PHASEATTN_COMPACT_IDX=1 PHASEATTN_IDX_TYPE=q4_0 PHASEATTN_V_MEAN_FILE=phase_qwen4_vmean_noleak.bin \
-  llama-server -m PhaseQwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf -ngl 99 -fa on -c 1048576 -ctk phase_e8 -ctv phase_e8
-
-# Maximum Math & Coding Scratchpad Precision at 4.40 GiB / 1M (matches Q4_0 PPL at 37% less VRAM):
-PHASEATTN_COMPACT_IDX=1 PHASEATTN_IDX_TYPE=q8_0 \
-  llama-server -m PhaseQwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf -ngl 99 -fa on -c 1048576 -ctk phase_q3 -ctv phase_q3
+  PHASEATTN_FRONTIER=1024 \
+  llama-server -m PhaseQwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf -ngl 99 -fa on -c 1048576 -ub 512 -ctk phase_e8 -ctv phase_e8
 ```
 
-## Reproduce the 16-Turn Unconstrained Deep Agentic Tool-Calling Benchmark (`~42K` Context)
+## Reproduce the `.phasepkt` v5 Swarm Handoff & 16-Turn Agentic Benchmarks
 
 ```bash
+# Live 35B .phasepkt v5 (132.26 MB @ 32K, 1.65s restore, 0 re-prefill, 10/10 recall):
+python benchmarks/run_phase_qwen4_swarm_v5_demo.py \
+  --server /path/to/phase-attn-llamacpp/build/bin/llama-server \
+  --model /path/to/PhaseQwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf \
+  --lora /path/to/PhaseQwen4-35B-QO-Swarm-Specialist.gguf \
+  --vmean /path/to/phase_qwen4_vmean_noleak.bin \
+  --dn-mode q8_0 --frontier 512
+
+# Live 16-Turn Unconstrained Deep Agentic Tool-Calling Benchmark (~42K Context, 0 GBNF):
+PHASEATTN_COMPACT_IDX=1 PHASEATTN_WATERFILL=qwen4_l35 PHASEATTN_FRONTIER=512 \
 python benchmarks/bench_qwen4_agentic_toolcall.py \
   --llama-server /path/to/phase-attn-llamacpp/build/bin/llama-server \
-  --model /path/to/Qwen4-35B-A3B-Q4_K_M.gguf \
-  --configs stock_f16,stock_q2_0_naive,phase_q3,phase_q2_nocalib,phase_q2_e8
+  --model /path/to/PhaseQwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf \
+  --configs stock_f16,phase_q2_e8
 ```

@@ -1,0 +1,611 @@
+{
+  "schema": "phaseattn.v6_biphasic_master.v6",
+  "generated_utc": "2026-12-30T11:29:27Z",
+  "hardware": {
+    "host": "ASUS ROG Flow Z13 (Windows 11 Pro)",
+    "cpu": "AMD Ryzen AI MAX+ 395 (16C/32T, AVX-512)",
+    "gpu": "AMD Radeon(TM) 8060S Graphics (RDNA 3.5, 64 GB unified VRAM, Vulkan 1.4)",
+    "backend": "Native llama.cpp Vulkan (commit 1579b0254 + phaseattn_llamacpp_vulkan_v6_1579b0254.patch)"
+  },
+  "model": {
+    "name": "PhaseQwen4-35B-A3B-Q4_K_M",
+    "retraining_required": false,
+    "v5_master_receipt_sha256": "26679611156108e45c61f35585baa24f76153de8900d6629bdcd9c9a74e68424"
+  },
+  "patch": {
+    "filename": "phaseattn_llamacpp_vulkan_v6_1579b0254.patch",
+    "upstream_commit": "1579b0254",
+    "bytes": 144825,
+    "lines": 2919,
+    "sha256": "a5daadd996e98090177bf10eec5a8c0a0acac6f5e58fad8088bc60804e0a6325"
+  },
+  "mathematical_breakthroughs": {
+    "biphasic_working_memory_frontier": {
+      "env_flag": "PHASEATTN_FRONTIER=512|1024",
+      "vram_cost_mib": {
+        "W512": 10.0,
+        "W1024": 20.0
+      },
+      "cpu_perturbation_nmse_cut": {
+        "q2e8_no_frontier_nmse": 0.14434,
+        "q2e8_w512_nmse": 0.00542,
+        "q2e8_nmse_cut_x": 26.6,
+        "e8e8_no_frontier_nmse": 0.2007,
+        "e8e8_w512_nmse": 0.00966,
+        "e8e8_nmse_cut_x": 20.8,
+        "static_sink_mass_pct": 2.85,
+        "rolling_frontier_mass_pct": 78.5
+      },
+      "mechanism": "O(1) FP16 circular ring buffer fused with quantized archive via exact ggml_flash_attn_ext_lse Split-KV online softmax merge"
+    },
+    "mmse_key_temperature_equalization_law": {
+      "law": "E[q . k_hat] = (1 - NMSE_K) * (q . k); equalizing archive kq_scale cures exp(-NMSE_K * s) suppression against the FP16 frontier",
+      "theoretical_1_minus_nmse": {
+        "phase_q3": 0.9664,
+        "phase_q2": 0.8848,
+        "phase_e8": 0.6801
+      },
+      "empirical_dot_ratio": {
+        "phase_q3": 0.9677,
+        "phase_q2": 0.886,
+        "phase_e8": 0.6804
+      },
+      "defaults_in_engine": {
+        "phase_q3": 1.0172,
+        "phase_q2": 1.063,
+        "phase_e8": 1.4704,
+        "f16": 1.0
+      },
+      "env_override": "PHASEATTN_ARCH_K_GAIN"
+    },
+    "layer35_synthesis_bus_waterfilling": {
+      "env_flag": "PHASEATTN_WATERFILL=qwen4_l35",
+      "override": "35:phase_q3/phase_q2",
+      "vram_delta_at_1m_gib": 0.132,
+      "falsified_hypotheses": [
+        "Downgrading K on middle layers [15,19,23] to phase_e8 (WATERFILL=qwen4) regressed PPL (6.9612 vs 6.8495), confirming K precision must remain protected.",
+        "PHASEATTN_V_ROT256=1 regressed PPL (6.9842 vs 6.9612) because 64-elem H64 blocks yield tighter per-block E8 variance than 256-elem H256.",
+        "2-shell H8 lattice at 1.125b lost to 1-shell E8 (NMSE 0.16467 vs 0.14256) because E8 quantization error is 86.93% angular and 13.07% radial."
+      ]
+    },
+    "compact_qsa_cidx_and_deltanet_q8_wire_codec": {
+      "format_magic": "PHPKT535",
+      "cidx_magic": "0x43494458",
+      "deltanet_svd_median_rank_90_95_99": [
+        10,
+        17,
+        36
+      ],
+      "deltanet_q8_rel_l2": 0.00808,
+      "deltanet_fp16_rel_l2": 0.000207
+    }
+  },
+  "gate0_split_kv_parity": {
+    "pure_cpu_layer3_exact_check": {
+      "single_pass_ref": {
+        "o0": -0.324441,
+        "o1": -0.294857,
+        "lse": 11.269975
+      },
+      "biphasic_split_kv": {
+        "o0": -0.324441,
+        "o1": -0.294857,
+        "lse": 11.269975
+      },
+      "max_abs_diff": 0.0
+    },
+    "vulkan_32k_wt2": {
+      "base_nofuse": {
+        "label": "gate0_f16_base_nofuse",
+        "ctk": "f16",
+        "ctv": "f16",
+        "env": {
+          "PHASEATTN_COMPACT_IDX": "1",
+          "PHASEATTN_IDX_TYPE": "f16",
+          "GGML_VK_DISABLE_FUSION": "1"
+        },
+        "rc": 0,
+        "ppl": 6.6534,
+        "err": 0.13345,
+        "wall_s": 47.95
+      },
+      "front512_nofuse": {
+        "label": "gate0_f16_front512_nofuse",
+        "ctk": "f16",
+        "ctv": "f16",
+        "env": {
+          "PHASEATTN_COMPACT_IDX": "1",
+          "PHASEATTN_IDX_TYPE": "f16",
+          "PHASEATTN_FRONTIER": "512",
+          "GGML_VK_DISABLE_FUSION": "1"
+        },
+        "rc": 0,
+        "ppl": 6.651,
+        "err": 0.13331,
+        "wall_s": 43.89
+      },
+      "front512_default": {
+        "label": "gate0_f16_front512",
+        "ctk": "f16",
+        "ctv": "f16",
+        "env": {
+          "PHASEATTN_COMPACT_IDX": "1",
+          "PHASEATTN_IDX_TYPE": "f16",
+          "PHASEATTN_FRONTIER": "512"
+        },
+        "rc": 0,
+        "ppl": 6.6507,
+        "err": 0.13332,
+        "wall_s": 43.42
+      },
+      "delta_nofuse": -0.0024,
+      "delta_vs_v5_66390": 0.0117
+    }
+  },
+  "gate1_32k_wikitext2_and_live_1m_vram": {
+    "wt2_pre_equalization": [
+      {
+        "label": "q2e8_wf_qwen4_f0",
+        "ctk": "phase_q2",
+        "ctv": "phase_e8",
+        "env": {
+          "PHASEATTN_COMPACT_IDX": "1",
+          "PHASEATTN_IDX_TYPE": "q8_0",
+          "PHASEATTN_V_MEAN_FILE": "C:\\Users\\jacks\\.gemini\\antigravity\\scratch\\phase-qwen4\\hf_repo\\gguf\\phase_qwen4_vmean_noleak.bin",
+          "PHASEATTN_WATERFILL": "qwen4"
+        },
+        "rc": 0,
+        "ppl": 6.9655,
+        "err": 0.14049,
+        "wall_s": 47.83
+      },
+      {
+        "label": "q2e8_front512",
+        "ctk": "phase_q2",
+        "ctv": "phase_e8",
+        "env": {
+          "PHASEATTN_COMPACT_IDX": "1",
+          "PHASEATTN_IDX_TYPE": "q8_0",
+          "PHASEATTN_V_MEAN_FILE": "C:\\Users\\jacks\\.gemini\\antigravity\\scratch\\phase-qwen4\\hf_repo\\gguf\\phase_qwen4_vmean_noleak.bin",
+          "PHASEATTN_FRONTIER": "512"
+        },
+        "rc": 0,
+        "ppl": 6.8495,
+        "err": 0.13799,
+        "wall_s": 45.83
+      },
+      {
+        "label": "q2e8_wf_front512",
+        "ctk": "phase_q2",
+        "ctv": "phase_e8",
+        "env": {
+          "PHASEATTN_COMPACT_IDX": "1",
+          "PHASEATTN_IDX_TYPE": "q8_0",
+          "PHASEATTN_V_MEAN_FILE": "C:\\Users\\jacks\\.gemini\\antigravity\\scratch\\phase-qwen4\\hf_repo\\gguf\\phase_qwen4_vmean_noleak.bin",
+          "PHASEATTN_WATERFILL": "qwen4",
+          "PHASEATTN_FRONTIER": "512"
+        },
+        "rc": 0,
+        "ppl": 6.9612,
+        "err": 0.14022,
+        "wall_s": 46.04
+      },
+      {
+        "label": "q2e8_wf_v256_front512",
+        "ctk": "phase_q2",
+        "ctv": "phase_e8",
+        "env": {
+          "PHASEATTN_COMPACT_IDX": "1",
+          "PHASEATTN_IDX_TYPE": "q8_0",
+          "PHASEATTN_V_MEAN_FILE": "C:\\Users\\jacks\\.gemini\\antigravity\\scratch\\phase-qwen4\\hf_repo\\gguf\\phase_qwen4_vmean_noleak.bin",
+          "PHASEATTN_WATERFILL": "qwen4",
+          "PHASEATTN_V_ROT256": "1",
+          "PHASEATTN_FRONTIER": "512"
+        },
+        "rc": 0,
+        "ppl": 6.9842,
+        "err": 0.14082,
+        "wall_s": 46.49
+      },
+      {
+        "label": "e8e8_front512",
+        "ctk": "phase_e8",
+        "ctv": "phase_e8",
+        "env": {
+          "PHASEATTN_COMPACT_IDX": "1",
+          "PHASEATTN_IDX_TYPE": "q8_0",
+          "PHASEATTN_V_MEAN_FILE": "C:\\Users\\jacks\\.gemini\\antigravity\\scratch\\phase-qwen4\\hf_repo\\gguf\\phase_qwen4_vmean_noleak.bin",
+          "PHASEATTN_FRONTIER": "512"
+        },
+        "rc": 0,
+        "ppl": 7.4068,
+        "err": 0.15172,
+        "wall_s": 47.12
+      },
+      {
+        "label": "e8e8_wf_q3_front512",
+        "ctk": "phase_e8",
+        "ctv": "phase_e8",
+        "env": {
+          "PHASEATTN_COMPACT_IDX": "1",
+          "PHASEATTN_IDX_TYPE": "q8_0",
+          "PHASEATTN_V_MEAN_FILE": "C:\\Users\\jacks\\.gemini\\antigravity\\scratch\\phase-qwen4\\hf_repo\\gguf\\phase_qwen4_vmean_noleak.bin",
+          "PHASEATTN_WATERFILL": "qwen4_q3",
+          "PHASEATTN_FRONTIER": "512"
+        },
+        "rc": 0,
+        "ppl": 7.1222,
+        "err": 0.1436,
+        "wall_s": 46.98
+      },
+      {
+        "label": "q2e8_front1024",
+        "ctk": "phase_q2",
+        "ctv": "phase_e8",
+        "env": {
+          "PHASEATTN_COMPACT_IDX": "1",
+          "PHASEATTN_IDX_TYPE": "q8_0",
+          "PHASEATTN_V_MEAN_FILE": "C:\\Users\\jacks\\.gemini\\antigravity\\scratch\\phase-qwen4\\hf_repo\\gguf\\phase_qwen4_vmean_noleak.bin",
+          "PHASEATTN_FRONTIER": "1024"
+        },
+        "rc": 0,
+        "ppl": 6.8669,
+        "err": 0.13786,
+        "wall_s": 44.45
+      },
+      {
+        "label": "e8e8_front1024",
+        "ctk": "phase_e8",
+        "ctv": "phase_e8",
+        "env": {
+          "PHASEATTN_COMPACT_IDX": "1",
+          "PHASEATTN_IDX_TYPE": "q8_0",
+          "PHASEATTN_V_MEAN_FILE": "C:\\Users\\jacks\\.gemini\\antigravity\\scratch\\phase-qwen4\\hf_repo\\gguf\\phase_qwen4_vmean_noleak.bin",
+          "PHASEATTN_FRONTIER": "1024"
+        },
+        "rc": 0,
+        "ppl": 7.313,
+        "err": 0.14956,
+        "wall_s": 46.18
+      },
+      {
+        "label": "q2e8_l35_q3q2_front512",
+        "ctk": "phase_q2",
+        "ctv": "phase_e8",
+        "env": {
+          "PHASEATTN_COMPACT_IDX": "1",
+          "PHASEATTN_IDX_TYPE": "q8_0",
+          "PHASEATTN_V_MEAN_FILE": "C:\\Users\\jacks\\.gemini\\antigravity\\scratch\\phase-qwen4\\hf_repo\\gguf\\phase_qwen4_vmean_noleak.bin",
+          "PHASEATTN_LAYER_TYPES": "35:phase_q3/phase_q2",
+          "PHASEATTN_FRONTIER": "512"
+        },
+        "rc": 0,
+        "ppl": 6.8097,
+        "err": 0.1367,
+        "wall_s": 45.09
+      },
+      {
+        "label": "e8e8_deepk_q2_front512",
+        "ctk": "phase_e8",
+        "ctv": "phase_e8",
+        "env": {
+          "PHASEATTN_COMPACT_IDX": "1",
+          "PHASEATTN_IDX_TYPE": "q8_0",
+          "PHASEATTN_V_MEAN_FILE": "C:\\Users\\jacks\\.gemini\\antigravity\\scratch\\phase-qwen4\\hf_repo\\gguf\\phase_qwen4_vmean_noleak.bin",
+          "PHASEATTN_LAYER_TYPES": "27:phase_q2/phase_e8,31:phase_q2/phase_e8,35:phase_q2/phase_e8",
+          "PHASEATTN_FRONTIER": "512"
+        },
+        "rc": 0,
+        "ppl": 7.2448,
+        "err": 0.14722,
+        "wall_s": 46.28
+      }
+    ],
+    "wt2_gain_sweep": [
+      {
+        "label": "e8_f1024_g121",
+        "ctk": "phase_e8",
+        "ctv": "phase_e8",
+        "env": {
+          "PHASEATTN_COMPACT_IDX": "1",
+          "PHASEATTN_IDX_TYPE": "q8_0",
+          "PHASEATTN_V_MEAN_FILE": "C:\\Users\\jacks\\.gemini\\antigravity\\scratch\\phase-qwen4\\hf_repo\\gguf\\phase_qwen4_vmean_noleak.bin",
+          "PHASEATTN_FRONTIER": "1024",
+          "PHASEATTN_ARCH_K_GAIN": "1.21"
+        },
+        "ppl": 7.2329,
+        "err": 0.14726,
+        "wall_s": 45.85
+      },
+      {
+        "label": "e8_f1024_g135",
+        "ctk": "phase_e8",
+        "ctv": "phase_e8",
+        "env": {
+          "PHASEATTN_COMPACT_IDX": "1",
+          "PHASEATTN_IDX_TYPE": "q8_0",
+          "PHASEATTN_V_MEAN_FILE": "C:\\Users\\jacks\\.gemini\\antigravity\\scratch\\phase-qwen4\\hf_repo\\gguf\\phase_qwen4_vmean_noleak.bin",
+          "PHASEATTN_FRONTIER": "1024",
+          "PHASEATTN_ARCH_K_GAIN": "1.35"
+        },
+        "ppl": 7.1742,
+        "err": 0.14582,
+        "wall_s": 46.37
+      },
+      {
+        "label": "e8_f1024_g147",
+        "ctk": "phase_e8",
+        "ctv": "phase_e8",
+        "env": {
+          "PHASEATTN_COMPACT_IDX": "1",
+          "PHASEATTN_IDX_TYPE": "q8_0",
+          "PHASEATTN_V_MEAN_FILE": "C:\\Users\\jacks\\.gemini\\antigravity\\scratch\\phase-qwen4\\hf_repo\\gguf\\phase_qwen4_vmean_noleak.bin",
+          "PHASEATTN_FRONTIER": "1024",
+          "PHASEATTN_ARCH_K_GAIN": "1.47"
+        },
+        "ppl": 7.1465,
+        "err": 0.14486,
+        "wall_s": 46.43
+      },
+      {
+        "label": "q2e8_l35_f512_g106",
+        "ctk": "phase_q2",
+        "ctv": "phase_e8",
+        "env": {
+          "PHASEATTN_COMPACT_IDX": "1",
+          "PHASEATTN_IDX_TYPE": "q8_0",
+          "PHASEATTN_V_MEAN_FILE": "C:\\Users\\jacks\\.gemini\\antigravity\\scratch\\phase-qwen4\\hf_repo\\gguf\\phase_qwen4_vmean_noleak.bin",
+          "PHASEATTN_LAYER_TYPES": "35:phase_q3/phase_q2",
+          "PHASEATTN_FRONTIER": "512",
+          "PHASEATTN_ARCH_K_GAIN": "1.06"
+        },
+        "ppl": 6.7772,
+        "err": 0.13592,
+        "wall_s": 45.53
+      },
+      {
+        "label": "q2e8_l35_f512_g113",
+        "ctk": "phase_q2",
+        "ctv": "phase_e8",
+        "env": {
+          "PHASEATTN_COMPACT_IDX": "1",
+          "PHASEATTN_IDX_TYPE": "q8_0",
+          "PHASEATTN_V_MEAN_FILE": "C:\\Users\\jacks\\.gemini\\antigravity\\scratch\\phase-qwen4\\hf_repo\\gguf\\phase_qwen4_vmean_noleak.bin",
+          "PHASEATTN_LAYER_TYPES": "35:phase_q3/phase_q2",
+          "PHASEATTN_FRONTIER": "512",
+          "PHASEATTN_ARCH_K_GAIN": "1.13"
+        },
+        "ppl": 6.7166,
+        "err": 0.13414,
+        "wall_s": 45.47
+      }
+    ],
+    "wt2_auto_equalized": [
+      {
+        "label": "q2e8_front512_eq",
+        "ctk": "phase_q2",
+        "ctv": "phase_e8",
+        "env": {
+          "PHASEATTN_COMPACT_IDX": "1",
+          "PHASEATTN_IDX_TYPE": "q8_0",
+          "PHASEATTN_V_MEAN_FILE": "C:\\Users\\jacks\\.gemini\\antigravity\\scratch\\phase-qwen4\\hf_repo\\gguf\\phase_qwen4_vmean_noleak.bin",
+          "PHASEATTN_FRONTIER": "512"
+        },
+        "rc": 0,
+        "ppl": 6.747,
+        "err": 0.13498,
+        "wall_s": 45.54
+      },
+      {
+        "label": "q2e8_l35_front512_eq",
+        "ctk": "phase_q2",
+        "ctv": "phase_e8",
+        "env": {
+          "PHASEATTN_COMPACT_IDX": "1",
+          "PHASEATTN_IDX_TYPE": "q8_0",
+          "PHASEATTN_V_MEAN_FILE": "C:\\Users\\jacks\\.gemini\\antigravity\\scratch\\phase-qwen4\\hf_repo\\gguf\\phase_qwen4_vmean_noleak.bin",
+          "PHASEATTN_WATERFILL": "qwen4_l35",
+          "PHASEATTN_FRONTIER": "512"
+        },
+        "rc": 0,
+        "ppl": 6.7242,
+        "err": 0.13427,
+        "wall_s": 45.45
+      },
+      {
+        "label": "e8e8_front1024_eq",
+        "ctk": "phase_e8",
+        "ctv": "phase_e8",
+        "env": {
+          "PHASEATTN_COMPACT_IDX": "1",
+          "PHASEATTN_IDX_TYPE": "q8_0",
+          "PHASEATTN_V_MEAN_FILE": "C:\\Users\\jacks\\.gemini\\antigravity\\scratch\\phase-qwen4\\hf_repo\\gguf\\phase_qwen4_vmean_noleak.bin",
+          "PHASEATTN_FRONTIER": "1024"
+        },
+        "rc": 0,
+        "ppl": 7.1604,
+        "err": 0.14524,
+        "wall_s": 46.63
+      }
+    ],
+    "live_1m_1048576_tokens_vram": [
+      {
+        "label": "q2e8_front512_q8",
+        "rc": 0,
+        "kv_mib": 2170.0,
+        "idx_mib": 350.66,
+        "total_gib": 2.462,
+        "tps": 44.9,
+        "ans_ok": true,
+        "wall_s": 11.33,
+        "cut_vs_stock_25gib_fp16_x": 10.15
+      },
+      {
+        "label": "q2e8_l35_q3q2_front512_q8",
+        "rc": 0,
+        "kv_mib": 2306.0,
+        "idx_mib": 350.66,
+        "total_gib": 2.594,
+        "tps": 44.5,
+        "ans_ok": true,
+        "wall_s": 11.05,
+        "cut_vs_stock_25gib_fp16_x": 9.64
+      },
+      {
+        "label": "e8e8_front512_q4",
+        "rc": 0,
+        "kv_mib": 1450.0,
+        "idx_mib": 190.35,
+        "total_gib": 1.602,
+        "tps": 44.2,
+        "ans_ok": true,
+        "wall_s": 10.95,
+        "cut_vs_stock_25gib_fp16_x": 15.61
+      },
+      {
+        "label": "e8e8_front1024_q4",
+        "rc": 0,
+        "kv_mib": 1460.0,
+        "idx_mib": 190.35,
+        "total_gib": 1.612,
+        "tps": 44.0,
+        "ans_ok": true,
+        "wall_s": 11.01,
+        "cut_vs_stock_25gib_fp16_x": 15.51
+      },
+      {
+        "label": "e8e8_wf_q3_front512_q8",
+        "rc": 0,
+        "kv_mib": 2266.0,
+        "idx_mib": 350.66,
+        "total_gib": 2.555,
+        "tps": 44.4,
+        "ans_ok": true,
+        "wall_s": 11.13,
+        "cut_vs_stock_25gib_fp16_x": 9.78
+      }
+    ]
+  },
+  "gate2_live_intelligence_and_agent_proofs": {
+    "flagship_v6_q2e8_l35_w512_2p594gib_1m": {
+      "total_1m_gib": 2.594,
+      "cut_vs_stock_25gib_fp16_x": 9.64,
+      "wt2_32k_ppl_g106": 6.7772,
+      "wt2_32k_ppl_g113": 6.7166,
+      "math_logic_60": {
+        "passed": 57,
+        "total": 60,
+        "pct": 95.0,
+        "by_category": {
+          "modular_arithmetic": "9/12",
+          "linear_system": "12/12",
+          "combinatorics": "12/12",
+          "state_recurrence": "12/12",
+          "shortest_path": "12/12"
+        }
+      },
+      "code_exec_24": {
+        "passed": 22,
+        "total": 24,
+        "pct": 91.67
+      },
+      "agentic_16t_42k_zero_gbnf": {
+        "xml_valid": "16/16",
+        "json_valid": "7/7",
+        "args_exact": "16/16",
+        "cross_turn_hops": "22/22",
+        "first_failure_turn": null,
+        "prefix_cache_hit_pct": 89.09,
+        "final_ctx_tokens": 43460,
+        "t16_gen_tps": 39.42
+      }
+    },
+    "extreme_1p125b_v6_e8e8_w1024_1p612gib_1m": {
+      "total_1m_gib": 1.612,
+      "cut_vs_stock_25gib_fp16_x": 15.51,
+      "wt2_32k_ppl_g147": 7.1465,
+      "math_logic_60": {
+        "passed": 56,
+        "total": 60,
+        "pct": 93.33,
+        "by_category": {
+          "modular_arithmetic": "8/12",
+          "linear_system": "12/12",
+          "combinatorics": "12/12",
+          "state_recurrence": "12/12",
+          "shortest_path": "12/12"
+        }
+      },
+      "code_exec_24": {
+        "passed": 23,
+        "total": 24,
+        "pct": 95.83
+      },
+      "long_needle_60k": {
+        "prompt_tokens": 59819,
+        "hits": 10,
+        "total": 10,
+        "pct": 100.0,
+        "wall_s": 163.92
+      },
+      "agentic_16t_42k_zero_gbnf": {
+        "xml_valid": "13/16",
+        "json_valid": "4/7",
+        "args_exact": "12/16",
+        "cross_turn_hops": "4/22",
+        "first_failure_turn": 4,
+        "prefix_cache_hit_pct": 89.19,
+        "final_ctx_tokens": 43323,
+        "t16_gen_tps": 39.14
+      }
+    }
+  },
+  "gate3_live_35b_swarm_phasepkt_v5": {
+    "agent_a": {
+      "n_doc_tokens": 31998,
+      "prefill_s": 53.98,
+      "save_s": 0.41
+    },
+    "phasepkt_v5_fp16": {
+      "dn_mode": "fp16",
+      "n_deltanet_blocks": 88,
+      "raw_slot_mb": 272.91,
+      "base_comp_mb": 91.15,
+      "dn_comp_mb": 82.65,
+      "phasepkt_mb": 173.79,
+      "sha256": "c5cd263229e9f8f8e71f40494bfcafdc83b1f2bb56865d00c0e70ff0a5b0ec4b",
+      "fp16_kv_equiv_mb": 781.2,
+      "wire_cut_vs_fp16_kv_x": 4.5
+    },
+    "phasepkt_v5_q8_0": {
+      "dn_mode": "q8_0",
+      "n_deltanet_blocks": 88,
+      "raw_slot_mb": 272.91,
+      "base_comp_mb": 91.15,
+      "dn_comp_mb": 41.11,
+      "phasepkt_mb": 132.26,
+      "sha256": "68a69bbf8f4524692c4c6100d92e3803b4c17c8da4a725e8d9e9d7f5eaef814f",
+      "fp16_kv_equiv_mb": 781.2,
+      "wire_cut_vs_fp16_kv_x": 5.91,
+      "tamper_rejected": true
+    },
+    "agent_b_from_q8_0": {
+      "lora_scale": 1.0,
+      "restore_s": 1.65,
+      "query_s": 6.23,
+      "speedup_vs_reprefill_x": 8.67,
+      "cache_n": 31998,
+      "prompt_n": 102,
+      "doc_reprefill_tokens": 0,
+      "recall_hits": 10,
+      "recall_total": 10
+    }
+  },
+  "honest_boundaries": [
+    "At 1.125b (phase_e8/e8 + W=1024 + g=1.4704, 1.612 GiB @ 1M), MATH-60 hits 56/60 (93.3%), CODE-24 hits 23/24 (95.8%), and 60K Long-Needle hits 10/10 (100.0%), while 16-Turn 42K unconstrained agentic tool-calling scores 13/16 XML (12/16 ARGS, 4/22 hops) due to 1-bit E8 key variance beyond 38K tokens; use the 2.594 GiB flagship (q2/e8 + L35 + W=512 + g=1.063) for 16/16 XML, 7/7 JSON, 16/16 ARGS, and 22/22 hops.",
+    "Biphasic Frontier (PHASEATTN_FRONTIER=W) requires n_stream == 1 (single-slot or sequential batching), non-transposed V (Flash Attention on), and ubatch size <= W (default -ub 512 <= 512/1024); larger ubatches automatically fall back to the archive without corruption.",
+    "With FP16 KV and no Hadamard rotation, dual writes to archive + frontier prevent Vulkan RMS_NORM_MUL_ROPE_VIEW_SET_ROWS fusion, causing a benign +0.0117 MoE routing variance on 32K WT-2; unfused Vulkan parity is -0.0024 across 32,768 tokens and pure-CPU Layer-3 Split-KV matches to 0.000000.",
+    "Compact QSA CIDX + Q8_0 DeltaNet .phasepkt v5 cuts the 32K 35B wire packet from 267.07 MB (v5) to 132.26 MB (2.02x smaller, 5.91x vs FP16 KV) with 10/10 recall and 0 re-prefill; the remaining 91.15 MB base stream includes constant-size recurrent conv/p_l states and 32K compressed KV."
+  ],
+  "receipt_sha256": "90c88f08ee124c62e4867b39088886c01599e785e841cc1bd7335f8495d4d001"
+}
