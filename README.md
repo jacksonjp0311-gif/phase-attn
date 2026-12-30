@@ -3,19 +3,27 @@
 </p>
 
 <p align="center">
+  <a href="https://huggingface.co/unifiedenergy11/PhaseGemma4-31B"><img src="https://img.shields.io/badge/Hugging_Face-PhaseGemma4--31B-ff1e42?style=for-the-badge&logo=huggingface&logoColor=white" alt="PhaseGemma4-31B on Hugging Face" /></a>
   <a href="https://huggingface.co/unifiedenergy11/PhaseQwen4-35B-A3B"><img src="https://img.shields.io/badge/Hugging_Face-PhaseQwen4--35B--A3B-ff1e42?style=for-the-badge&logo=huggingface&logoColor=white" alt="PhaseQwen4-35B-A3B on Hugging Face" /></a>
   <a href="https://jacksonjp0311-gif.github.io/phase-attn/"><img src="https://img.shields.io/badge/Live_WebGPU_Oscilloscope-Launch-ff1e42?style=for-the-badge&logo=webgl&logoColor=white" alt="Live WebGPU Demo" /></a>
-  <a href="llamacpp/README.md"><img src="https://img.shields.io/badge/Native_llama.cpp_Vulkan-Patch_v6.0-ff1e42?style=for-the-badge&logo=vulkan&logoColor=white" alt="Native llama.cpp Vulkan Patch v6.0" /></a>
+  <a href="llamacpp/README.md"><img src="https://img.shields.io/badge/Native_llama.cpp_Vulkan-Patch_v7.0-ff1e42?style=for-the-badge&logo=vulkan&logoColor=white" alt="Native llama.cpp Vulkan Patch v7.0" /></a>
   <a href="paper/phaseattn_paper.pdf"><img src="https://img.shields.io/badge/4--Page_PDF_Paper-Read-1a0710?style=for-the-badge&logo=adobeacrobatreader&logoColor=ff5773" alt="Technical Paper PDF" /></a>
   <a href="docs/CLAIMS_AND_SCOPE.md"><img src="https://img.shields.io/badge/Claims_%26_Falsifications-Zero_Hype-0d0409?style=for-the-badge" alt="Claims and Scope" /></a>
   <img src="https://img.shields.io/badge/License-MIT-ff1e42?style=for-the-badge" alt="MIT License" />
 </p>
 
-# PhaseAttn v6.0 + PhaseQwen4-35B-A3B
+# PhaseAttn v7.0 + PhaseGemma4-31B + PhaseQwen4-35B-A3B
 
-**Biphasic Working-Memory Frontier (`10-20 MiB`), MMSE Key Temperature Equalization Law, Layer-35 Synthesis-Bus Water-Filling, 8x Lossless Compact QSA Indexer, Ultra-Compact `.phasepkt` v5 Swarm Memory, and Native `llama.cpp` Vulkan KV-Cache Compression.**
+**Universal Biphasic Working-Memory Frontier + MMSE Key Temperature Equalization, Gemma 4 Algebraic `K=V` Fusion (`256K` 31B Context in `2.020 GiB`), Post-Restore Partial FP16 Frontier, 8x Lossless Compact QSA Indexer (`1M` 35B Context in `1.61-2.59 GiB`), Ultra-Compact `.phasepkt` Swarm Memory, and Native `llama.cpp` Vulkan KV Compression.**
 
-- **NEW in v6.0 (Zero Model Retraining, 9th Rust-Verified SHA-256 Receipt):** [phaseattn_v6_biphasic_receipt.json](benchmarks/phaseattn_v6_biphasic_receipt.json) (`sha256: 90c88f08ee124c62...`) + [phaseattn_llamacpp_vulkan_v6_1579b0254.patch](llamacpp/phaseattn_llamacpp_vulkan_v6_1579b0254.patch) (`27` files, `2,919` lines) closes the entire coding & math scratchpad gap to full `25 GiB` FP16 inside `1.61-2.59 GiB` for **1,048,576 tokens**:
+- **NEW in v7.0 (Universal Engine + `Gemma 4 31B`, Zero Retraining, 10th Rust-Verified SHA-256 Receipt):** [phaseattn_v7_gemma4_receipt.json](benchmarks/phaseattn_v7_gemma4_receipt.json) (`sha256: dff0cdc8c58e85d6...`) + [phaseattn_llamacpp_vulkan_v7_1579b0254.patch](llamacpp/phaseattn_llamacpp_vulkan_v7_1579b0254.patch) (`33` files, `3,630` lines) + [**`unifiedenergy11/PhaseGemma4-31B` on Hugging Face**](https://huggingface.co/unifiedenergy11/PhaseGemma4-31B):
+  - **Universal Biphasic Frontier & ISWA Support (`PHASEATTN_FRONTIER=512|1024`, `PHASEATTN_SWA_TYPE=phase_q3`):** Lifted Split-KV Online-Softmax FP16 working memory + MMSE Key Temperature Equalization into shared `build_attn()` (all GQA models) and `build_attn_iswa_impl()` (all ISWA global layers), with zero regression on `PhaseQwen4-35B-A3B` (`rc=0`, `37.0 t/s`).
+  - **Breakthrough #6 - Gemma 4 Algebraic `K=V` Fusion (`PHASEATTN_GEMMA4_KEQV=1`):** Exploits $Q_{\text{nope}}^\top K_{\text{nope}} = (Q_{\text{nope}} \odot \gamma_{K,\text{nope}})^\top V_{\text{nope}}$ across all `384` exact NeoX NoPE dims in Gemma 4's 10 global layers, storing one `H64`-aligned `640`-dim buffer (`[K_rope(128) | V_nope(384) | V_rope_src(128)]`) for a **lossless `1.60x` pre-quant cut** and zero-copy Vulkan FlashAttention (`v_misalign_blocks` in `mask_n_head_log2` bits `16..23`).
+  - **Flagship `Gemma 4 31B` (`2.020 GiB` @ 256K, `10.48x` total / `11.22x` global cut vs `21.172 GiB` FP16):** Fits full **256K 31B** inside a **24 GB consumer GPU** (`19.085 GiB` total vs `38.237 GiB` FP16), scoring **`22/24` (`91.67%`) blind `CODE-EXEC-24`** (exact FP16 parity, `25.5s` faster), **`10/10` (`100%`) 16K `.phasepkt` swarm recall** (`3.76s` restore, `9.15x` faster than re-prefill, `9.44 t/s`), `-0.000065` 1.9K logprob parity (vs FP16 `-0.000076`), and **`7.48 t/s` live 32K decode** (`90.12%` of Stock `8.30 t/s`, faster total bench wall `738.68s` vs `750.44s`).
+  - **Extreme Sub-GiB Global `Gemma 4 31B` (`1.166 GiB` total / `0.928 GiB` global @ 256K, `18.16x` / `21.56x` cut):** Matches Stock FP16 **`22/24` (`91.67%`)** on `CODE-EXEC-24` (`20.0s` faster) and locates `10/10` needles at 16K (`7/10` exact strings, `3.18 t/s` @ 32K honest boundary).
+  - **Breakthrough #7 - Post-Restore Partial FP16 Frontier:** Dynamic `get_frontier_f0()` wakes up FP16 working memory on token #1 immediately after `.phasepkt` restore (proven live on 16K `K=V phase_e8`: `0/10` before fix -> `1/10` with frontier ON and gain `1.00` -> **`7/10` exact / `10/10` located** with frontier ON + `1.4704x` MMSE gain).
+
+- **Engine v6.0 (`Qwen4-35B-A3B`, Zero Retraining, 9th Rust-Verified SHA-256 Receipt):** [phaseattn_v6_biphasic_receipt.json](benchmarks/phaseattn_v6_biphasic_receipt.json) (`sha256: 90c88f08ee124c62...`) + [phaseattn_llamacpp_vulkan_v6_1579b0254.patch](llamacpp/phaseattn_llamacpp_vulkan_v6_1579b0254.patch) (`27` files, `2,919` lines) closes the entire coding & math scratchpad gap to full `25 GiB` FP16 inside `1.61-2.59 GiB` for **1,048,576 tokens**:
   - **Biphasic Working-Memory Frontier (`PHASEATTN_FRONTIER=512|1024`) + Exact Split-KV Online-Softmax Merge (`ggml_flash_attn_ext_lse`):** Keeps the live reasoning frontier (`78.5%` of attention mass) in a `10-20 MiB` lossless FP16 ring buffer fused algebraically (`0.000000` Layer-3 CPU diff, `-0.0024` unfused Vulkan 32K parity) with the quantized 1M archive.
   - **MMSE Key Temperature Equalization Law:** Any optimal MMSE quantizer attenuates dot products by $\mathbb{E}[q^\top \hat{k}] = (1 - \text{NMSE}_K)(q^\top k)$ (`0.9677` `phase_q3`, `0.8860` `phase_q2`, **`0.6804`** `phase_e8`), causing up to `3,000x` (`exp(-8.0)`) archive suppression against an uncompressed `1.00x` FP16 frontier. Per-layer archive temperature equalization (`1.0172x` `q3`, `1.0630x` `q2`, `1.4704x` `e8`, zero extra bits) flipped `1.125b` `60K Long-Needle` from `1/10` to **`10/10` (`100.0%`)** and cut `1.125b` 32K WT-2 PPL by **`-0.5101`** (`7.6566 -> 7.1465`)!
   - **Flagship v6 (`2.594 GiB` @ 1M, `9.64x` smaller than FP16, `44.5 tok/s`):** `phase_q2/e8` + `PHASEATTN_WATERFILL=qwen4_l35` (`35:phase_q3/phase_q2`) + `W=512` hits **`57/60` (`95.0%`) `MATH-60`** (up from v5 `53/60`, `4/5` categories `12/12`), **`22/24` (`91.7%`) `CODE-24`** (up from v5 `17/24`, **exact FP16 parity!**), **`16/16` XML, `7/7` JSON, `16/16` ARGS, `22/22` hops** on `16-Turn 42K Agent` (`0` GBNF, `39.4 tok/s`), and **`6.7772`** (`g=1.063`) / **`6.7166`** (`g=1.13`) 32K WT-2 PPL (down from v5 `6.9609`).
@@ -25,10 +33,23 @@
 - **8x Lossless Compact QSA Indexer (`PHASEATTN_COMPACT_IDX=1`):** Bit-exact `6.6228 == 6.6228` FP16 32K WikiText-2 parity while cutting **live 1,048,576-token (1M context) GPU VRAM from `25.00 GiB` (FP16) to `2.45-2.59 GiB`** at `phase_q2/e8 + q8_0` and **`1.59-1.61 GiB`** at `phase_e8/e8 + q4_0` on AMD Radeon 8060S.
 - **Native LoRA & `PhaseLoRA-E8` (`v4.0`):** Unmerged Hugging Face `PEFT` support with exact $O(r \cdot d)$ $\|W_O + \Delta W_O\|$ equalization (`1.14e-04` error), live `llama.cpp --lora` Vulkan support, AND a 4.8-minute zero-label self-distilled **`PhaseLoRA-E8`** adapter (`0.28%` params) that slashes `1.00 bpe` (`12.0x` cut) blind `WikiText-2` PPL drift **`3.88x`** (`12.224 -> 11.039`, beating 2-bit KIVI `12.725` at half the bits!).
 
-- **Native `llama.cpp` Vulkan Patch (`v6` + `v5` + `v4`):** [llamacpp/README.md](llamacpp/README.md) ([v6 27-file patch](llamacpp/phaseattn_llamacpp_vulkan_v6_1579b0254.patch))
+- **Native `llama.cpp` Vulkan Patch (`v7` + `v6` + `v5` + `v4`):** [llamacpp/README.md](llamacpp/README.md) ([v7 33-file patch](llamacpp/phaseattn_llamacpp_vulkan_v7_1579b0254.patch))
 - **Interactive Black & Crimson-Red WebGPU Lab:** [jacksonjp0311-gif.github.io/phase-attn](https://jacksonjp0311-gif.github.io/phase-attn/)
 - **4-Page Technical Paper:** [paper/phaseattn_paper.pdf](paper/phaseattn_paper.pdf) ([Markdown source](paper/PHASEATTN_PAPER.md))
 - **Exact Scope & Honest Falsifications (`X1-X4`):** [docs/CLAIMS_AND_SCOPE.md](docs/CLAIMS_AND_SCOPE.md)
+
+---
+
+## Release v7.0 Verified Scorecard: `Gemma 4 31B` (`256K` Context, Radeon 8060S, Zero Retraining)
+
+| Live `Gemma 4 31B` Benchmark (Radeon 8060S) | Stock FP16 (`21.172 GiB`/256K) | **`v7_keqv_q2_w512_swa_q3` (`2.020 GiB`, Flagship)** | **`v7_keqv_e8_w1024_swa_q3` (`1.166 GiB`, Extreme)** |
+| :--- | :---: | :---: | :---: |
+| **262,144-tok Global / Total KV VRAM** | `20.00 GiB` / `21.172 GiB` (`1.00x`) | **`1.782 GiB` / `2.020 GiB`** (**`11.22x` / `10.48x` cut**) | **`0.928 GiB` / `1.166 GiB`** (**`21.56x` / `18.16x` cut**) |
+| **Total Footprint (`Q4_K_M` + 256K KV)** | `38.237 GiB` (OOM on 24/32 GB GPU) | **`19.085 GiB`** (**fits single 24 GB GPU!**) | **`18.231 GiB`** (**fits single 24 GB GPU!**) |
+| **1,901-tok `'London'` Logprob Parity** | `-0.000076` | **`-0.000065`** (matches FP16!) | `-0.008606` (`99.14%` conf) |
+| **Blind `CODE-EXEC-24` (Python Tests)** | `22 / 24` (`91.67%`) in `611.28s` | **`22 / 24` (`91.67%`)** in **`585.75s`** (`25.5s` faster!) | **`22 / 24` (`91.67%`)** in **`591.24s`** (`20.0s` faster!) |
+| **16K 10-Needle `.phasepkt` Swarm** | `2,026 MB` FP16 KV eq. | **`10 / 10` (`100%`) EXACT** (`3.76s` restore, `9.15x` faster, `9.44 t/s`) | **`7 / 10` exact (`10 / 10` located)** (`3.26s` restore, `10.79x` faster) |
+| **Live `32K` Decode (`llama-bench`)** | `8.30 t/s` (`wall = 750.44s`; `64K = 6.74 t/s`) | **`7.48 t/s`** (`90.12%` of FP16, **faster wall `738.68s`**) | `3.18 t/s` (`wall = 1,323.34s`, honest boundary) |
 
 ---
 
@@ -258,7 +279,7 @@ out = model.generate(**inputs, past_key_values=cache, max_new_tokens=128)
 print(cache.memory_report())  # Exact physical packed uint8 bytes vs BF16
 ```
 
-### Verify Tests, Bare-Metal GPU Kernels, and All 7 Sealed SHA-256 Receipts
+### Verify Tests, Bare-Metal GPU Kernels, and All 10 Sealed SHA-256 Receipts
 
 ```bash
 # 1. Python unit tests (15 tests: Hadamard, bit-packing, RoPE, E8, PEFT O(r*d) norms, STE, .phasepkt, KV-invariant LoRA)
@@ -267,9 +288,9 @@ pytest -v tests/test_phase_attn.py
 # 2. Bare-metal Rust/WebGPU kernel test & Radeon/Vulkan benchmark
 cd rust && cargo test --release && cargo run --release
 
-# 3. Cross-language SHA-256 receipt verification (Python + Rust, all 7 receipts)
+# 3. Cross-language SHA-256 receipt verification (Python + Rust, all 10 receipts)
 python -m phase_attn.receipts benchmarks/*.json
-./rust/target/release/phaseattn-gpu verify-receipt benchmarks/phaseattn_v4_phaselora_swarm_receipt.json
+./rust/target/release/phaseattn-gpu verify-receipt benchmarks/phaseattn_v7_gemma4_receipt.json
 ```
 
 ---

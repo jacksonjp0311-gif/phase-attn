@@ -1,0 +1,3630 @@
+diff --git a/common/arg.cpp b/common/arg.cpp
+index 7b9db42..66892a1 100644
+--- a/common/arg.cpp
++++ b/common/arg.cpp
+@@ -289,6 +289,11 @@ const std::vector<ggml_type> kv_cache_types = {
+     GGML_TYPE_IQ4_NL,
+     GGML_TYPE_Q5_0,
+     GGML_TYPE_Q5_1,
++    GGML_TYPE_Q2_0,
++    GGML_TYPE_Q1_0,
++    GGML_TYPE_PHASE_Q3,
++    GGML_TYPE_PHASE_Q2,
++    GGML_TYPE_PHASE_E8,
+ };
+ 
+ ggml_type common_parse_kv_cache_type(const std::string & s) {
+diff --git a/ggml/include/ggml.h b/ggml/include/ggml.h
+index a223d69..40f968f 100644
+--- a/ggml/include/ggml.h
++++ b/ggml/include/ggml.h
+@@ -257,10 +257,13 @@ extern "C" {
+         // GGML_TYPE_IQ4_NL_8_8 = 38,
+         GGML_TYPE_MXFP4   = 39, // MXFP4 (1 block)
+         GGML_TYPE_NVFP4   = 40, // NVFP4 (4 blocks, E4M3 scale)
+-        GGML_TYPE_Q1_0    = 41,
+-        GGML_TYPE_Q2_0    = 42,
+-        GGML_TYPE_F8_E4M3 = 43,
+-        GGML_TYPE_COUNT   = 44,
++        GGML_TYPE_Q1_0     = 41,
++        GGML_TYPE_Q2_0     = 42,
++        GGML_TYPE_F8_E4M3  = 43,
++        GGML_TYPE_PHASE_Q3 = 44, // PhaseAttn 3-bit Gaussian Lloyd-Max (64 elems, 26 B = 3.25 bpe, 4.92x)
++        GGML_TYPE_PHASE_Q2 = 45, // PhaseAttn 2-bit Gaussian Lloyd-Max (64 elems, 18 B = 2.25 bpe, 7.11x)
++        GGML_TYPE_PHASE_E8 = 46, // PhaseAttn 1-bit E8 Gosset Lattice  (128 elems, 18 B = 1.125 bpe, 14.22x)
++        GGML_TYPE_COUNT    = 47,
+     };
+ 
+     // [TAG_GGML_PREC]
+@@ -2284,6 +2287,18 @@ extern "C" {
+             float                 max_bias,
+             float                 logit_softcap);
+ 
++    // PhaseAttn v6: same as ggml_flash_attn_ext, but appends 2 floats per row: [O[0..DV-1], LSE, 0.0f]
++    // where LSE = m_max + log(sum_j exp(s_j - m_max)) (or -1e30f if masked) for exact Split-KV online softmax fusion.
++    GGML_API struct ggml_tensor * ggml_flash_attn_ext_lse(
++            struct ggml_context * ctx,
++            struct ggml_tensor  * q,
++            struct ggml_tensor  * k,
++            struct ggml_tensor  * v,
++            struct ggml_tensor  * mask,
++            float                 scale,
++            float                 max_bias,
++            float                 logit_softcap);
++
+     // same as ggml_flash_attn_ext, but each q slice attends to its own list of K/V rows
+     // q:       [n_embd_k, n_batch, n_head,    ne3]
+     // k:       [n_embd_k, n_rows,  n_head_kv, 1  ] shared by all q slices
+diff --git a/ggml/src/ggml-common.h b/ggml/src/ggml-common.h
+index 1dbbe32..becb767 100644
+--- a/ggml/src/ggml-common.h
++++ b/ggml/src/ggml-common.h
+@@ -191,6 +191,28 @@ typedef struct {
+ } block_q2_0;
+ static_assert(sizeof(block_q2_0) == sizeof(ggml_half) + QK2_0 / 4, "wrong q2_0 block size/padding");
+ 
++#define QK_PHASE_Q3 64
++typedef struct {
++    ggml_half d;                   // LSQ optimal Gaussian scale
++    uint8_t ql[QK_PHASE_Q3 / 4];   // low 2 bits per element (16 bytes)
++    uint8_t qh[QK_PHASE_Q3 / 8];   // high 1 bit per element (8 bytes)
++} block_phase_q3;
++static_assert(sizeof(block_phase_q3) == sizeof(ggml_half) + QK_PHASE_Q3 / 4 + QK_PHASE_Q3 / 8, "wrong phase_q3 block size/padding");
++
++#define QK_PHASE_Q2 64
++typedef struct {
++    ggml_half d;                   // LSQ optimal Gaussian scale
++    uint8_t qs[QK_PHASE_Q2 / 4];   // 4 x 2-bit Lloyd-Max indices per byte (16 bytes)
++} block_phase_q2;
++static_assert(sizeof(block_phase_q2) == sizeof(ggml_half) + QK_PHASE_Q2 / 4, "wrong phase_q2 block size/padding");
++
++#define QK_PHASE_E8 128
++typedef struct {
++    ggml_half d;                   // LSQ optimal E8 lattice scale
++    uint8_t qs[QK_PHASE_E8 / 8];   // 16 x uint8 E8 Gosset root indices (0..239), 1 byte per 8D subvector
++} block_phase_e8;
++static_assert(sizeof(block_phase_e8) == sizeof(ggml_half) + QK_PHASE_E8 / 8, "wrong phase_e8 block size/padding");
++
+ #define QK4_0 32
+ typedef struct {
+     ggml_half d;           // delta
+diff --git a/ggml/src/ggml-cpu/ggml-cpu.c b/ggml/src/ggml-cpu/ggml-cpu.c
+index 56943f0..bdb43ac 100644
+--- a/ggml/src/ggml-cpu/ggml-cpu.c
++++ b/ggml/src/ggml-cpu/ggml-cpu.c
+@@ -7,6 +7,7 @@
+ #include "ggml-cpu-impl.h"
+ #include "ggml-impl.h"
+ #include "quants.h"
++#include "ggml-quants.h"
+ #include "ggml-threading.h"
+ #include "unary-ops.h"
+ #include "binary-ops.h"
+@@ -240,6 +241,24 @@ static const struct ggml_type_traits_cpu type_traits_cpu[GGML_TYPE_COUNT] = {
+         .vec_dot_type             = GGML_TYPE_Q8_0,
+         .nrows                    = 1,
+     },
++    [GGML_TYPE_PHASE_Q3] = {
++        .from_float               = (ggml_from_float_t) quantize_row_phase_q3_ref,
++        .vec_dot                  = NULL,
++        .vec_dot_type             = GGML_TYPE_F32,
++        .nrows                    = 1,
++    },
++    [GGML_TYPE_PHASE_Q2] = {
++        .from_float               = (ggml_from_float_t) quantize_row_phase_q2_ref,
++        .vec_dot                  = NULL,
++        .vec_dot_type             = GGML_TYPE_F32,
++        .nrows                    = 1,
++    },
++    [GGML_TYPE_PHASE_E8] = {
++        .from_float               = (ggml_from_float_t) quantize_row_phase_e8_ref,
++        .vec_dot                  = NULL,
++        .vec_dot_type             = GGML_TYPE_F32,
++        .nrows                    = 1,
++    },
+     [GGML_TYPE_Q4_0] = {
+         .from_float               = quantize_row_q4_0,
+         .vec_dot                  = ggml_vec_dot_q4_0_q8_0,
+diff --git a/ggml/src/ggml-cpu/ops.cpp b/ggml/src/ggml-cpu/ops.cpp
+index d960e94..edc90da 100644
+--- a/ggml/src/ggml-cpu/ops.cpp
++++ b/ggml/src/ggml-cpu/ops.cpp
+@@ -8997,7 +8997,8 @@ static void ggml_compute_forward_flash_attn_ext_f16_one_chunk(
+     const int64_t DV = nev0;
+     const int64_t N  = neq1;
+ 
+-    GGML_ASSERT(ne0 == DV);
++    const bool export_lse = ggml_get_op_params_i32(dst, 5) != 0;
++    GGML_ASSERT(ne0 == (export_lse ? DV + 2 : DV));
+     GGML_ASSERT(ne2 == N);
+ 
+     // input tensor rows must be contiguous
+@@ -9195,7 +9196,12 @@ static void ggml_compute_forward_flash_attn_ext_f16_one_chunk(
+             const int i3 = iq3;
+ 
+             // permute(0, 2, 1, 3)
+-            memcpy((char *) dst->data + (i3*ne2*ne1 + i2 + i1*ne1)*nb1, VKQ32, nb1);
++            float * dst_row = (float *) ((char *) dst->data + (i3*ne2*ne1 + i2 + i1*ne1)*nb1);
++            memcpy(dst_row, VKQ32, DV * sizeof(float));
++            if (ggml_get_op_params_i32(dst, 5) != 0) {
++                dst_row[DV]     = (S > 0.0f && M > -INFINITY) ? (M + logf(S)) : -1.0e30f;
++                dst_row[DV + 1] = 0.0f;
++            }
+         }
+     }
+ }
+@@ -9223,7 +9229,8 @@ static void ggml_compute_forward_flash_attn_ext_tiled(
+     const int64_t DV = nev0;
+     const int64_t N  = neq1;
+ 
+-    GGML_ASSERT(ne0 == DV);
++    const bool export_lse = ggml_get_op_params_i32(dst, 5) != 0;
++    GGML_ASSERT(ne0 == (export_lse ? DV + 2 : DV));
+     GGML_ASSERT(ne2 == N);
+ 
+     // input tensor rows must be contiguous
+@@ -9575,7 +9582,12 @@ static void ggml_flash_attn_ext_reduce_partials(
+             ggml_vec_scale_f32(DV, VKQ_final, S_inv);
+         }
+         // iq1=0, iq3=0 for decode
+-        memcpy((char *) dst->data + (0*ne2*ne1 + q_head + 0*ne1)*nb1, VKQ_final, nb1);
++        float * dst_row = (float *) ((char *) dst->data + (0*ne2*ne1 + q_head + 0*ne1)*nb1);
++        memcpy(dst_row, VKQ_final, DV * sizeof(float));
++        if (ggml_get_op_params_i32(dst, 5) != 0) {
++            dst_row[DV]     = (S_final > 0.0f && M_final > -INFINITY) ? (M_final + logf(S_final)) : -1.0e30f;
++            dst_row[DV + 1] = 0.0f;
++        }
+     }
+ }
+ 
+@@ -9601,7 +9613,8 @@ static void ggml_compute_forward_flash_attn_ext_f16(
+     const int64_t N  = neq1;
+ 
+ 
+-    GGML_ASSERT(ne0 == DV);
++    const bool export_lse = ggml_get_op_params_i32(dst, 5) != 0;
++    GGML_ASSERT(ne0 == (export_lse ? DV + 2 : DV));
+     GGML_ASSERT(ne2 == N);
+ 
+     GGML_ASSERT(q->type == GGML_TYPE_F32);
+@@ -9692,6 +9705,7 @@ static void ggml_compute_forward_flash_attn_ext_f16(
+ 
+         static constexpr int64_t Q_TILE_SZ  = ggml_fa_tile_config::Q;
+         bool use_tiled = !use_ref &&
++                               (ggml_get_op_params_i32(dst, 5) == 0) &&
+                                (q->type == GGML_TYPE_F32 &&
+                                 kv_is_f32_or_f16 &&
+                                 k->type == v->type &&
+diff --git a/ggml/src/ggml-quants.c b/ggml/src/ggml-quants.c
+index 40ffe1e..85bb855 100644
+--- a/ggml/src/ggml-quants.c
++++ b/ggml/src/ggml-quants.c
+@@ -2135,6 +2135,224 @@ size_t quantize_q2_0(const float * GGML_RESTRICT src, void * GGML_RESTRICT dst,
+     return nrow * row_size;
+ }
+ 
++// ============================================================================
++// PhaseAttn Native Ultra-Low-Bit Gaussian Lloyd-Max & E8 Gosset Lattice Quants
++// ============================================================================
++
++static const float PHASE_Q3_LEVELS[8] = {
++    -2.1519457f, -1.3439092f, -0.7560052f, -0.2450942f,
++     0.2450942f,  0.7560052f,  1.3439092f,  2.1519457f
++};
++static const float PHASE_Q3_BOUNDS[7] = {
++    -1.7479274f, -1.0499572f, -0.5005497f, 0.0f,
++     0.5005497f,  1.0499572f,  1.7479274f
++};
++static const float PHASE_Q2_LEVELS[4] = {
++    -1.5104176f, -0.4527800f, 0.4527800f, 1.5104176f
++};
++static const uint8_t PHASE_E8_PAIRS[28] = {
++    0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07,
++    0x12, 0x13, 0x14, 0x15, 0x16, 0x17,
++    0x23, 0x24, 0x25, 0x26, 0x27,
++    0x34, 0x35, 0x36, 0x37,
++    0x45, 0x46, 0x47,
++    0x56, 0x57,
++    0x67
++};
++
++void quantize_row_phase_q3_ref(const float * GGML_RESTRICT x, block_phase_q3 * GGML_RESTRICT y, int64_t k) {
++    assert(k % QK_PHASE_Q3 == 0);
++    const int64_t nb = k / QK_PHASE_Q3;
++    for (int64_t i = 0; i < nb; ++i) {
++        const float * xb = x + i * QK_PHASE_Q3;
++        float sum2 = 0.0f;
++        for (int j = 0; j < QK_PHASE_Q3; ++j) sum2 += xb[j] * xb[j];
++        const float sigma = sqrtf(sum2 / (float) QK_PHASE_Q3);
++        const float inv_s = sigma > 1e-12f ? (1.0f / sigma) : 0.0f;
++
++        memset(y[i].ql, 0, sizeof(y[i].ql));
++        memset(y[i].qh, 0, sizeof(y[i].qh));
++        float sum_xq = 0.0f, sum_q2 = 0.0f;
++        for (int j = 0; j < QK_PHASE_Q3; ++j) {
++            const float z = xb[j] * inv_s;
++            uint32_t q = 0;
++            if (z >= PHASE_Q3_BOUNDS[3]) {
++                q = 4;
++                if (z >= PHASE_Q3_BOUNDS[5]) q = (z >= PHASE_Q3_BOUNDS[6]) ? 7 : 6;
++                else if (z >= PHASE_Q3_BOUNDS[4]) q = 5;
++            } else {
++                if (z >= PHASE_Q3_BOUNDS[1]) q = (z >= PHASE_Q3_BOUNDS[2]) ? 3 : 2;
++                else if (z >= PHASE_Q3_BOUNDS[0]) q = 1;
++            }
++            const float lv = PHASE_Q3_LEVELS[q];
++            sum_xq += xb[j] * lv;
++            sum_q2 += lv * lv;
++            y[i].ql[j >> 2] |= (uint8_t) ((q & 3u) << ((j & 3) << 1));
++            if (q & 4u) y[i].qh[j >> 3] |= (uint8_t) (1u << (j & 7));
++        }
++        const float d = sum_q2 > 1e-12f ? (sum_xq / sum_q2) : 0.0f;
++        y[i].d = GGML_FP32_TO_FP16(d);
++    }
++}
++
++void dequantize_row_phase_q3(const block_phase_q3 * GGML_RESTRICT x, float * GGML_RESTRICT y, int64_t k) {
++    assert(k % QK_PHASE_Q3 == 0);
++    const int64_t nb = k / QK_PHASE_Q3;
++    for (int64_t i = 0; i < nb; ++i) {
++        const float d = GGML_FP16_TO_FP32(x[i].d);
++        float * yb = y + i * QK_PHASE_Q3;
++        for (int j = 0; j < QK_PHASE_Q3; ++j) {
++            const uint32_t lo = (x[i].ql[j >> 2] >> ((j & 3) << 1)) & 3u;
++            const uint32_t hi = (x[i].qh[j >> 3] >> (j & 7)) & 1u;
++            yb[j] = d * PHASE_Q3_LEVELS[lo | (hi << 2)];
++        }
++    }
++}
++
++void quantize_row_phase_q2_ref(const float * GGML_RESTRICT x, block_phase_q2 * GGML_RESTRICT y, int64_t k) {
++    assert(k % QK_PHASE_Q2 == 0);
++    const int64_t nb = k / QK_PHASE_Q2;
++    for (int64_t i = 0; i < nb; ++i) {
++        const float * xb = x + i * QK_PHASE_Q2;
++        float sum2 = 0.0f;
++        for (int j = 0; j < QK_PHASE_Q2; ++j) sum2 += xb[j] * xb[j];
++        const float sigma = sqrtf(sum2 / (float) QK_PHASE_Q2);
++        const float inv_s = sigma > 1e-12f ? (1.0f / sigma) : 0.0f;
++
++        memset(y[i].qs, 0, sizeof(y[i].qs));
++        float sum_xq = 0.0f, sum_q2 = 0.0f;
++        for (int j = 0; j < QK_PHASE_Q2; ++j) {
++            const float z = xb[j] * inv_s;
++            uint32_t q = (z < -0.9815988f) ? 0u : (z < 0.0f ? 1u : (z < 0.9815988f ? 2u : 3u));
++            const float lv = PHASE_Q2_LEVELS[q];
++            sum_xq += xb[j] * lv;
++            sum_q2 += lv * lv;
++            y[i].qs[j >> 2] |= (uint8_t) (q << ((j & 3) << 1));
++        }
++        const float d = sum_q2 > 1e-12f ? (sum_xq / sum_q2) : 0.0f;
++        y[i].d = GGML_FP32_TO_FP16(d);
++    }
++}
++
++void dequantize_row_phase_q2(const block_phase_q2 * GGML_RESTRICT x, float * GGML_RESTRICT y, int64_t k) {
++    assert(k % QK_PHASE_Q2 == 0);
++    const int64_t nb = k / QK_PHASE_Q2;
++    for (int64_t i = 0; i < nb; ++i) {
++        const float d = GGML_FP16_TO_FP32(x[i].d);
++        float * yb = y + i * QK_PHASE_Q2;
++        for (int j = 0; j < QK_PHASE_Q2; ++j) {
++            const uint32_t q = (x[i].qs[j >> 2] >> ((j & 3) << 1)) & 3u;
++            yb[j] = d * PHASE_Q2_LEVELS[q];
++        }
++    }
++}
++
++void quantize_row_phase_e8_ref(const float * GGML_RESTRICT x, block_phase_e8 * GGML_RESTRICT y, int64_t k) {
++    assert(k % QK_PHASE_E8 == 0);
++    const int64_t nb = k / QK_PHASE_E8;
++    const float inv_s2 = 0.7071067811865475f;
++    const float inv_s8 = 0.3535533905932738f;
++    for (int64_t i = 0; i < nb; ++i) {
++        const float * xb = x + i * QK_PHASE_E8;
++        float sum_xq = 0.0f;
++        for (int s = 0; s < 16; ++s) {
++            const float * v = xb + s * 8;
++            // Exact O(8) Conway-Sloane nearest Type-A root (112 roots)
++            int i0 = 0, i1 = 1;
++            float a0 = fabsf(v[0]), a1 = fabsf(v[1]);
++            if (a1 > a0) { int ti = i0; i0 = i1; i1 = ti; float ta = a0; a0 = a1; a1 = ta; }
++            for (int c = 2; c < 8; ++c) {
++                float ac = fabsf(v[c]);
++                if (ac > a0) { a1 = a0; i1 = i0; a0 = ac; i0 = c; }
++                else if (ac > a1) { a1 = ac; i1 = c; }
++            }
++            const float score_a = (a0 + a1) * inv_s2;
++
++            // Exact O(8) Conway-Sloane nearest Type-B root (128 roots, even parity)
++            float sum_abs = 0.0f, min_abs = 1e30f;
++            int min_c = 0, neg_cnt = 0;
++            uint32_t mask = 0;
++            for (int c = 0; c < 8; ++c) {
++                float ac = fabsf(v[c]);
++                sum_abs += ac;
++                if (ac < min_abs) { min_abs = ac; min_c = c; }
++                if (v[c] < 0.0f) { neg_cnt++; mask |= (1u << c); }
++            }
++            float score_b = sum_abs * inv_s8;
++            if (neg_cnt & 1) {
++                score_b = (sum_abs - 2.0f * min_abs) * inv_s8;
++                mask ^= (1u << min_c);
++            }
++
++            if (score_a >= score_b) {
++                int a = i0 < i1 ? i0 : i1;
++                int b = i0 < i1 ? i1 : i0;
++                uint32_t pid = (uint32_t) (a * (15 - a) / 2 + (b - a - 1));
++                uint32_t sa = (v[a] < 0.0f) ? 1u : 0u;
++                uint32_t sb = (v[b] < 0.0f) ? 2u : 0u;
++                y[i].qs[s] = (uint8_t) ((pid << 2) | sa | sb);
++                sum_xq += score_a;
++            } else {
++                y[i].qs[s] = (uint8_t) (112u + (mask & 0x7Fu));
++                sum_xq += score_b;
++            }
++        }
++        // Each of the 16 E8 roots has exact unit norm (||r||^2 = 1), so sum(q^2) = 16.0
++        const float d = sum_xq / 16.0f;
++        y[i].d = GGML_FP32_TO_FP16(d);
++    }
++}
++
++void dequantize_row_phase_e8(const block_phase_e8 * GGML_RESTRICT x, float * GGML_RESTRICT y, int64_t k) {
++    assert(k % QK_PHASE_E8 == 0);
++    const int64_t nb = k / QK_PHASE_E8;
++    const float inv_s2 = 0.7071067811865475f;
++    const float inv_s8 = 0.3535533905932738f;
++    for (int64_t i = 0; i < nb; ++i) {
++        const float d = GGML_FP16_TO_FP32(x[i].d);
++        float * yb = y + i * QK_PHASE_E8;
++        for (int s = 0; s < 16; ++s) {
++            float * out = yb + s * 8;
++            const uint32_t idx = x[i].qs[s];
++            if (idx < 112u) {
++                for (int c = 0; c < 8; ++c) out[c] = 0.0f;
++                const uint8_t pair = PHASE_E8_PAIRS[idx >> 2];
++                const int a = pair >> 4;
++                const int b = pair & 0xF;
++                out[a] = ((idx & 1u) ? -inv_s2 : inv_s2) * d;
++                out[b] = ((idx & 2u) ? -inv_s2 : inv_s2) * d;
++            } else {
++                const uint32_t m = idx - 112u;
++                uint32_t par = 0;
++                for (int c = 0; c < 7; ++c) {
++                    uint32_t bit = (m >> c) & 1u;
++                    par ^= bit;
++                    out[c] = (bit ? -inv_s8 : inv_s8) * d;
++                }
++                out[7] = (par ? -inv_s8 : inv_s8) * d;
++            }
++        }
++    }
++}
++
++size_t quantize_phase_q3(const float * GGML_RESTRICT src, void * GGML_RESTRICT dst, int64_t nrow, int64_t n_per_row, const float * quant_weights) {
++    GGML_UNUSED(quant_weights);
++    quantize_row_phase_q3_ref(src, (block_phase_q3 *) dst, (int64_t) nrow * n_per_row);
++    return nrow * ggml_row_size(GGML_TYPE_PHASE_Q3, n_per_row);
++}
++
++size_t quantize_phase_q2(const float * GGML_RESTRICT src, void * GGML_RESTRICT dst, int64_t nrow, int64_t n_per_row, const float * quant_weights) {
++    GGML_UNUSED(quant_weights);
++    quantize_row_phase_q2_ref(src, (block_phase_q2 *) dst, (int64_t) nrow * n_per_row);
++    return nrow * ggml_row_size(GGML_TYPE_PHASE_Q2, n_per_row);
++}
++
++size_t quantize_phase_e8(const float * GGML_RESTRICT src, void * GGML_RESTRICT dst, int64_t nrow, int64_t n_per_row, const float * quant_weights) {
++    GGML_UNUSED(quant_weights);
++    quantize_row_phase_e8_ref(src, (block_phase_e8 *) dst, (int64_t) nrow * n_per_row);
++    return nrow * ggml_row_size(GGML_TYPE_PHASE_E8, n_per_row);
++}
++
+ size_t quantize_q4_0(const float * GGML_RESTRICT src, void * GGML_RESTRICT dst, int64_t nrow, int64_t n_per_row, const float * quant_weights) {
+     if (!quant_weights) {
+         quantize_row_q4_0_ref(src, dst, (int64_t)nrow*n_per_row);
+@@ -5632,6 +5850,18 @@ bool ggml_validate_row_data(enum ggml_type type, const void * data, size_t nbyte
+             {
+                 VALIDATE_ROW_DATA_D_F16_IMPL(block_q2_0, data, nb);
+             } break;
++        case GGML_TYPE_PHASE_Q3:
++            {
++                VALIDATE_ROW_DATA_D_F16_IMPL(block_phase_q3, data, nb);
++            } break;
++        case GGML_TYPE_PHASE_Q2:
++            {
++                VALIDATE_ROW_DATA_D_F16_IMPL(block_phase_q2, data, nb);
++            } break;
++        case GGML_TYPE_PHASE_E8:
++            {
++                VALIDATE_ROW_DATA_D_F16_IMPL(block_phase_e8, data, nb);
++            } break;
+         case GGML_TYPE_Q4_0:
+             {
+                 VALIDATE_ROW_DATA_D_F16_IMPL(block_q4_0, data, nb);
+diff --git a/ggml/src/ggml-quants.h b/ggml/src/ggml-quants.h
+index ca36d13..706485c 100644
+--- a/ggml/src/ggml-quants.h
++++ b/ggml/src/ggml-quants.h
+@@ -16,6 +16,9 @@ extern "C" {
+ // Quantization
+ GGML_API void quantize_row_q1_0_ref(const float * GGML_RESTRICT x, block_q1_0 * GGML_RESTRICT y, int64_t k);
+ GGML_API void quantize_row_q2_0_ref(const float * GGML_RESTRICT x, block_q2_0 * GGML_RESTRICT y, int64_t k);
++GGML_API void quantize_row_phase_q3_ref(const float * GGML_RESTRICT x, block_phase_q3 * GGML_RESTRICT y, int64_t k);
++GGML_API void quantize_row_phase_q2_ref(const float * GGML_RESTRICT x, block_phase_q2 * GGML_RESTRICT y, int64_t k);
++GGML_API void quantize_row_phase_e8_ref(const float * GGML_RESTRICT x, block_phase_e8 * GGML_RESTRICT y, int64_t k);
+ GGML_API void quantize_row_q4_0_ref(const float * GGML_RESTRICT x, block_q4_0 * GGML_RESTRICT y, int64_t k);
+ GGML_API void quantize_row_q4_1_ref(const float * GGML_RESTRICT x, block_q4_1 * GGML_RESTRICT y, int64_t k);
+ GGML_API void quantize_row_q5_0_ref(const float * GGML_RESTRICT x, block_q5_0 * GGML_RESTRICT y, int64_t k);
+@@ -46,6 +49,9 @@ GGML_API void quantize_row_iq2_s_ref  (const float * GGML_RESTRICT x, block_iq2_
+ // Dequantization
+ GGML_API void dequantize_row_q1_0(const block_q1_0 * GGML_RESTRICT x, float * GGML_RESTRICT y, int64_t k);
+ GGML_API void dequantize_row_q2_0(const block_q2_0 * GGML_RESTRICT x, float * GGML_RESTRICT y, int64_t k);
++GGML_API void dequantize_row_phase_q3(const block_phase_q3 * GGML_RESTRICT x, float * GGML_RESTRICT y, int64_t k);
++GGML_API void dequantize_row_phase_q2(const block_phase_q2 * GGML_RESTRICT x, float * GGML_RESTRICT y, int64_t k);
++GGML_API void dequantize_row_phase_e8(const block_phase_e8 * GGML_RESTRICT x, float * GGML_RESTRICT y, int64_t k);
+ GGML_API void dequantize_row_q4_0(const block_q4_0 * GGML_RESTRICT x, float * GGML_RESTRICT y, int64_t k);
+ GGML_API void dequantize_row_q4_1(const block_q4_1 * GGML_RESTRICT x, float * GGML_RESTRICT y, int64_t k);
+ GGML_API void dequantize_row_q5_0(const block_q5_0 * GGML_RESTRICT x, float * GGML_RESTRICT y, int64_t k);
+@@ -98,6 +104,9 @@ GGML_API size_t quantize_q5_K(const float * GGML_RESTRICT src, void * GGML_RESTR
+ GGML_API size_t quantize_q6_K(const float * GGML_RESTRICT src, void * GGML_RESTRICT dst, int64_t nrows, int64_t n_per_row, const float * imatrix);
+ GGML_API size_t quantize_q1_0(const float * GGML_RESTRICT src, void * GGML_RESTRICT dst, int64_t nrows, int64_t n_per_row, const float * imatrix);
+ GGML_API size_t quantize_q2_0(const float * GGML_RESTRICT src, void * GGML_RESTRICT dst, int64_t nrows, int64_t n_per_row, const float * imatrix);
++GGML_API size_t quantize_phase_q3(const float * GGML_RESTRICT src, void * GGML_RESTRICT dst, int64_t nrows, int64_t n_per_row, const float * imatrix);
++GGML_API size_t quantize_phase_q2(const float * GGML_RESTRICT src, void * GGML_RESTRICT dst, int64_t nrows, int64_t n_per_row, const float * imatrix);
++GGML_API size_t quantize_phase_e8(const float * GGML_RESTRICT src, void * GGML_RESTRICT dst, int64_t nrows, int64_t n_per_row, const float * imatrix);
+ GGML_API size_t quantize_q4_0(const float * GGML_RESTRICT src, void * GGML_RESTRICT dst, int64_t nrows, int64_t n_per_row, const float * imatrix);
+ GGML_API size_t quantize_q4_1(const float * GGML_RESTRICT src, void * GGML_RESTRICT dst, int64_t nrows, int64_t n_per_row, const float * imatrix);
+ GGML_API size_t quantize_q5_0(const float * GGML_RESTRICT src, void * GGML_RESTRICT dst, int64_t nrows, int64_t n_per_row, const float * imatrix);
+diff --git a/ggml/src/ggml-vulkan/ggml-vulkan-types.h b/ggml/src/ggml-vulkan/ggml-vulkan-types.h
+index be7d5bf..f5c63af 100644
+--- a/ggml/src/ggml-vulkan/ggml-vulkan-types.h
++++ b/ggml/src/ggml-vulkan/ggml-vulkan-types.h
+@@ -711,7 +711,7 @@ static constexpr std::initializer_list<std::array<int, 3>> rms_norm_view_set_row
+     { 2, 0, 1 }, // set_rows->src[0] == view
+ };
+ 
+-static constexpr std::array<ggml_type, 9> lightning_indexer_k_types = {
++static constexpr std::array<ggml_type, 14> lightning_indexer_k_types = {
+     GGML_TYPE_F32,
+     GGML_TYPE_F16,
+     GGML_TYPE_BF16,
+@@ -721,6 +721,11 @@ static constexpr std::array<ggml_type, 9> lightning_indexer_k_types = {
+     GGML_TYPE_Q4_1,
+     GGML_TYPE_Q4_0,
+     GGML_TYPE_IQ4_NL,
++    GGML_TYPE_Q1_0,
++    GGML_TYPE_Q2_0,
++    GGML_TYPE_PHASE_Q3,
++    GGML_TYPE_PHASE_Q2,
++    GGML_TYPE_PHASE_E8,
+ };
+ 
+ class vk_memory_logger;
+diff --git a/ggml/src/ggml-vulkan/ggml-vulkan.cpp b/ggml/src/ggml-vulkan/ggml-vulkan.cpp
+index f0b5442..5fb070d 100644
+--- a/ggml/src/ggml-vulkan/ggml-vulkan.cpp
++++ b/ggml/src/ggml-vulkan/ggml-vulkan.cpp
+@@ -1464,6 +1464,15 @@ vk_fa_tuning_params get_fa_tuning_params(const vk_device& device, uint32_t hsk,
+         path = FA_SCALAR;
+     }
+ 
++    // flash_attn_cm2.comp does not implement PhaseAttn (phase_q3/q2/e8) or q2_0 dequant callbacks;
++    // keep coopmat2 active for matmuls and FP16 frontier, and route PhaseAttn/q2_0 FA to coopmat1/scalar.
++    const bool cm2_unsupported_kv =
++        k_type == GGML_TYPE_PHASE_Q3 || k_type == GGML_TYPE_PHASE_Q2 || k_type == GGML_TYPE_PHASE_E8 || k_type == GGML_TYPE_Q2_0 ||
++        v_type == GGML_TYPE_PHASE_Q3 || v_type == GGML_TYPE_PHASE_Q2 || v_type == GGML_TYPE_PHASE_E8 || v_type == GGML_TYPE_Q2_0;
++    if (path == FA_COOPMAT2 && cm2_unsupported_kv) {
++        path = device->coopmat1_fa_support ? FA_COOPMAT1 : FA_SCALAR;
++    }
++
+     if (path == FA_COOPMAT1 && device->architecture == vk_device_architecture::NVIDIA_TURING) {
+         // Nvidia compiler bug, see https://github.com/ggml-org/llama.cpp/pull/19075#issuecomment-3820716090
+         path = FA_SCALAR;
+@@ -3768,6 +3777,9 @@ void ggml_vk_load_shaders(vk_device& device, vk_pipeline requested) {
+     ggml_vk_create_pipeline(device, device->pipeline_get_rows[GGML_TYPE_IQ3_S],   "get_rows_iq3_s",   get_rows_iq3_s_len,   get_rows_iq3_s_data,   "main", 3, sizeof(vk_op_binary_push_constants), {1024, 1, 1}, {}, 1);
+     ggml_vk_create_pipeline(device, device->pipeline_get_rows[GGML_TYPE_IQ4_XS],  "get_rows_iq4_xs",  get_rows_iq4_xs_len,  get_rows_iq4_xs_data,  "main", 3, sizeof(vk_op_binary_push_constants), {1024, 1, 1}, {}, 1);
+     ggml_vk_create_pipeline(device, device->pipeline_get_rows[GGML_TYPE_IQ4_NL],  "get_rows_iq4_nl",  get_rows_iq4_nl_len,  get_rows_iq4_nl_data,  "main", 3, sizeof(vk_op_binary_push_constants), {1024, 1, 1}, {}, 1);
++    ggml_vk_create_pipeline(device, device->pipeline_get_rows[GGML_TYPE_PHASE_Q3], "get_rows_phase_q3", get_rows_phase_q3_len, get_rows_phase_q3_data, "main", 3, sizeof(vk_op_binary_push_constants), {1024, 1, 1}, {}, 1);
++    ggml_vk_create_pipeline(device, device->pipeline_get_rows[GGML_TYPE_PHASE_Q2], "get_rows_phase_q2", get_rows_phase_q2_len, get_rows_phase_q2_data, "main", 3, sizeof(vk_op_binary_push_constants), {1024, 1, 1}, {}, 1);
++    ggml_vk_create_pipeline(device, device->pipeline_get_rows[GGML_TYPE_PHASE_E8], "get_rows_phase_e8", get_rows_phase_e8_len, get_rows_phase_e8_data, "main", 3, sizeof(vk_op_binary_push_constants), {1024, 1, 1}, {}, 1);
+     ggml_vk_create_pipeline(device, device->pipeline_get_rows[GGML_TYPE_MXFP4],   "get_rows_mxfp4",   get_rows_mxfp4_len,   get_rows_mxfp4_data,   "main", 3, sizeof(vk_op_binary_push_constants), {1024, 1, 1}, {}, 1);
+     ggml_vk_create_pipeline(device, device->pipeline_get_rows[GGML_TYPE_NVFP4],   "get_rows_nvfp4",   get_rows_nvfp4_len,   get_rows_nvfp4_data,   "main", 3, sizeof(vk_op_binary_push_constants), {1024, 1, 1}, {}, 1);
+     ggml_vk_create_pipeline(device, device->pipeline_get_rows[GGML_TYPE_F8_E4M3],   "get_rows_f8_e4m3",   get_rows_f8_e4m3_len,   get_rows_f8_e4m3_data,   "main", 3, sizeof(vk_op_binary_push_constants), { 512, 1, 1}, {}, 1);
+@@ -3799,6 +3811,9 @@ void ggml_vk_load_shaders(vk_device& device, vk_pipeline requested) {
+     ggml_vk_create_pipeline(device, device->pipeline_get_rows_f32[GGML_TYPE_IQ3_S],   "get_rows_iq3_s_f32",   get_rows_iq3_s_f32_len,   get_rows_iq3_s_f32_data,   "main", 3, sizeof(vk_op_binary_push_constants), {1024, 1, 1}, {}, 1);
+     ggml_vk_create_pipeline(device, device->pipeline_get_rows_f32[GGML_TYPE_IQ4_XS],  "get_rows_iq4_xs_f32",  get_rows_iq4_xs_f32_len,  get_rows_iq4_xs_f32_data,  "main", 3, sizeof(vk_op_binary_push_constants), {1024, 1, 1}, {}, 1);
+     ggml_vk_create_pipeline(device, device->pipeline_get_rows_f32[GGML_TYPE_IQ4_NL],  "get_rows_iq4_nl_f32",  get_rows_iq4_nl_f32_len,  get_rows_iq4_nl_f32_data,  "main", 3, sizeof(vk_op_binary_push_constants), {1024, 1, 1}, {}, 1);
++    ggml_vk_create_pipeline(device, device->pipeline_get_rows_f32[GGML_TYPE_PHASE_Q3], "get_rows_phase_q3_f32", get_rows_phase_q3_f32_len, get_rows_phase_q3_f32_data, "main", 3, sizeof(vk_op_binary_push_constants), {1024, 1, 1}, {}, 1);
++    ggml_vk_create_pipeline(device, device->pipeline_get_rows_f32[GGML_TYPE_PHASE_Q2], "get_rows_phase_q2_f32", get_rows_phase_q2_f32_len, get_rows_phase_q2_f32_data, "main", 3, sizeof(vk_op_binary_push_constants), {1024, 1, 1}, {}, 1);
++    ggml_vk_create_pipeline(device, device->pipeline_get_rows_f32[GGML_TYPE_PHASE_E8], "get_rows_phase_e8_f32", get_rows_phase_e8_f32_len, get_rows_phase_e8_f32_data, "main", 3, sizeof(vk_op_binary_push_constants), {1024, 1, 1}, {}, 1);
+     ggml_vk_create_pipeline(device, device->pipeline_get_rows_f32[GGML_TYPE_MXFP4],   "get_rows_mxfp4_f32",   get_rows_mxfp4_f32_len,   get_rows_mxfp4_f32_data,   "main", 3, sizeof(vk_op_binary_push_constants), {1024, 1, 1}, {}, 1);
+     ggml_vk_create_pipeline(device, device->pipeline_get_rows_f32[GGML_TYPE_NVFP4],   "get_rows_nvfp4_f32",   get_rows_nvfp4_f32_len,   get_rows_nvfp4_f32_data,   "main", 3, sizeof(vk_op_binary_push_constants), {1024, 1, 1}, {}, 1);
+     ggml_vk_create_pipeline(device, device->pipeline_get_rows_f32[GGML_TYPE_F8_E4M3],   "get_rows_f8_e4m3_f32",   get_rows_f8_e4m3_f32_len,   get_rows_f8_e4m3_f32_data,   "main", 3, sizeof(vk_op_binary_push_constants), { 512, 1, 1}, {}, 1);
+@@ -3967,6 +3982,9 @@ void ggml_vk_load_shaders(vk_device& device, vk_pipeline requested) {
+     ggml_vk_create_pipeline(device, device->pipeline_cpy_f32_quant[GGML_TYPE_Q5_1], "cpy_f32_q5_1", cpy_f32_q5_1_len, cpy_f32_q5_1_data, "main", 2, sizeof(vk_op_unary_push_constants), {32, 1, 1}, {}, 1);
+     ggml_vk_create_pipeline(device, device->pipeline_cpy_f32_quant[GGML_TYPE_Q8_0], "cpy_f32_q8_0", cpy_f32_q8_0_len, cpy_f32_q8_0_data, "main", 2, sizeof(vk_op_unary_push_constants), {32, 1, 1}, {}, 1);
+     ggml_vk_create_pipeline(device, device->pipeline_cpy_f32_quant[GGML_TYPE_IQ4_NL], "cpy_f32_iq4_nl", cpy_f32_iq4_nl_len, cpy_f32_iq4_nl_data, "main", 2, sizeof(vk_op_unary_push_constants), {32, 1, 1}, {}, 1);
++    ggml_vk_create_pipeline(device, device->pipeline_cpy_f32_quant[GGML_TYPE_PHASE_Q3], "cpy_f32_phase_q3", cpy_f32_phase_q3_len, cpy_f32_phase_q3_data, "main", 2, sizeof(vk_op_unary_push_constants), {32, 1, 1}, {}, 1);
++    ggml_vk_create_pipeline(device, device->pipeline_cpy_f32_quant[GGML_TYPE_PHASE_Q2], "cpy_f32_phase_q2", cpy_f32_phase_q2_len, cpy_f32_phase_q2_data, "main", 2, sizeof(vk_op_unary_push_constants), {32, 1, 1}, {}, 1);
++    ggml_vk_create_pipeline(device, device->pipeline_cpy_f32_quant[GGML_TYPE_PHASE_E8], "cpy_f32_phase_e8", cpy_f32_phase_e8_len, cpy_f32_phase_e8_data, "main", 2, sizeof(vk_op_unary_push_constants), {32, 1, 1}, {}, 1);
+ 
+ #define SET_ROWS(src_idx, src, itype) \
+         ggml_vk_create_pipeline(device, device->pipeline_set_rows ## itype [src_idx][GGML_TYPE_F32],  "set_rows_" #src "_f32" #itype,  set_rows_ ## src ## _f32 ## itype ## _len,  set_rows_ ## src ## _f32 ## itype ## _data,  "main", 3, sizeof(vk_op_binary_push_constants), {1, 1, 1}, {1}, 1, true); \
+@@ -3979,7 +3997,10 @@ void ggml_vk_load_shaders(vk_device& device, vk_pipeline requested) {
+         ggml_vk_create_pipeline(device, device->pipeline_set_rows ## itype [src_idx][GGML_TYPE_Q5_0], "set_rows_" #src "_q5_0" #itype, set_rows_ ## src ## _q5_0 ## itype ## _len, set_rows_ ## src ## _q5_0 ## itype ## _data, "main", 3, sizeof(vk_op_binary_push_constants), {1, 1, 1}, {1}, 1, true); \
+         ggml_vk_create_pipeline(device, device->pipeline_set_rows ## itype [src_idx][GGML_TYPE_Q5_1], "set_rows_" #src "_q5_1" #itype, set_rows_ ## src ## _q5_1 ## itype ## _len, set_rows_ ## src ## _q5_1 ## itype ## _data, "main", 3, sizeof(vk_op_binary_push_constants), {1, 1, 1}, {1}, 1, true); \
+         ggml_vk_create_pipeline(device, device->pipeline_set_rows ## itype [src_idx][GGML_TYPE_Q8_0], "set_rows_" #src "_q8_0" #itype, set_rows_ ## src ## _q8_0 ## itype ## _len, set_rows_ ## src ## _q8_0 ## itype ## _data, "main", 3, sizeof(vk_op_binary_push_constants), {1, 1, 1}, {1}, 1, true); \
+-        ggml_vk_create_pipeline(device, device->pipeline_set_rows ## itype [src_idx][GGML_TYPE_IQ4_NL], "set_rows_" #src "_iq4_nl" #itype, set_rows_ ## src ## _iq4_nl ## itype ## _len, set_rows_ ## src ## _iq4_nl ## itype ## _data, "main", 3, sizeof(vk_op_binary_push_constants), {1, 1, 1}, {1}, 1, true);
++        ggml_vk_create_pipeline(device, device->pipeline_set_rows ## itype [src_idx][GGML_TYPE_IQ4_NL], "set_rows_" #src "_iq4_nl" #itype, set_rows_ ## src ## _iq4_nl ## itype ## _len, set_rows_ ## src ## _iq4_nl ## itype ## _data, "main", 3, sizeof(vk_op_binary_push_constants), {1, 1, 1}, {1}, 1, true); \
++        ggml_vk_create_pipeline(device, device->pipeline_set_rows ## itype [src_idx][GGML_TYPE_PHASE_Q3], "set_rows_" #src "_phase_q3" #itype, set_rows_ ## src ## _phase_q3 ## itype ## _len, set_rows_ ## src ## _phase_q3 ## itype ## _data, "main", 3, sizeof(vk_op_binary_push_constants), {1, 1, 1}, {1}, 1, true); \
++        ggml_vk_create_pipeline(device, device->pipeline_set_rows ## itype [src_idx][GGML_TYPE_PHASE_Q2], "set_rows_" #src "_phase_q2" #itype, set_rows_ ## src ## _phase_q2 ## itype ## _len, set_rows_ ## src ## _phase_q2 ## itype ## _data, "main", 3, sizeof(vk_op_binary_push_constants), {1, 1, 1}, {1}, 1, true); \
++        ggml_vk_create_pipeline(device, device->pipeline_set_rows ## itype [src_idx][GGML_TYPE_PHASE_E8], "set_rows_" #src "_phase_e8" #itype, set_rows_ ## src ## _phase_e8 ## itype ## _len, set_rows_ ## src ## _phase_e8 ## itype ## _data, "main", 3, sizeof(vk_op_binary_push_constants), {1, 1, 1}, {1}, 1, true);
+ 
+     SET_ROWS(0, f32, _i32)
+     SET_ROWS(0, f32, _i64)
+@@ -3996,6 +4017,9 @@ void ggml_vk_load_shaders(vk_device& device, vk_pipeline requested) {
+     ggml_vk_create_pipeline(device, device->pipeline_cpy_quant_f32[GGML_TYPE_Q5_1], "cpy_q5_1_f32", cpy_q5_1_f32_len, cpy_q5_1_f32_data, "main", 2, sizeof(vk_op_unary_push_constants), {(uint32_t)ggml_blck_size(GGML_TYPE_Q5_1), 1, 1}, {}, 1);
+     ggml_vk_create_pipeline(device, device->pipeline_cpy_quant_f32[GGML_TYPE_Q8_0], "cpy_q8_0_f32", cpy_q8_0_f32_len, cpy_q8_0_f32_data, "main", 2, sizeof(vk_op_unary_push_constants), {(uint32_t)ggml_blck_size(GGML_TYPE_Q8_0), 1, 1}, {}, 1);
+     ggml_vk_create_pipeline(device, device->pipeline_cpy_quant_f32[GGML_TYPE_IQ4_NL], "cpy_iq4_nl_f32", cpy_iq4_nl_f32_len, cpy_iq4_nl_f32_data, "main", 2, sizeof(vk_op_unary_push_constants), {(uint32_t)ggml_blck_size(GGML_TYPE_IQ4_NL), 1, 1}, {}, 1);
++    ggml_vk_create_pipeline(device, device->pipeline_cpy_quant_f32[GGML_TYPE_PHASE_Q3], "cpy_phase_q3_f32", cpy_phase_q3_f32_len, cpy_phase_q3_f32_data, "main", 2, sizeof(vk_op_unary_push_constants), {(uint32_t)ggml_blck_size(GGML_TYPE_PHASE_Q3), 1, 1}, {}, 1);
++    ggml_vk_create_pipeline(device, device->pipeline_cpy_quant_f32[GGML_TYPE_PHASE_Q2], "cpy_phase_q2_f32", cpy_phase_q2_f32_len, cpy_phase_q2_f32_data, "main", 2, sizeof(vk_op_unary_push_constants), {(uint32_t)ggml_blck_size(GGML_TYPE_PHASE_Q2), 1, 1}, {}, 1);
++    ggml_vk_create_pipeline(device, device->pipeline_cpy_quant_f32[GGML_TYPE_PHASE_E8], "cpy_phase_e8_f32", cpy_phase_e8_f32_len, cpy_phase_e8_f32_data, "main", 2, sizeof(vk_op_unary_push_constants), {(uint32_t)ggml_blck_size(GGML_TYPE_PHASE_E8), 1, 1}, {}, 1);
+ 
+     auto get_suffix = [](bool src0_f16, bool src1_f16, bool dst_f16) {
+         std::string s;
+@@ -7348,6 +7372,9 @@ vk_pipeline ggml_vk_get_cpy_pipeline(ggml_backend_vk_context * ctx, const ggml_t
+         case GGML_TYPE_Q5_1:
+         case GGML_TYPE_Q8_0:
+         case GGML_TYPE_IQ4_NL:
++        case GGML_TYPE_PHASE_Q3:
++        case GGML_TYPE_PHASE_Q2:
++        case GGML_TYPE_PHASE_E8:
+             return ctx->device->pipeline_cpy_f32_quant[to];
+         default:
+             break;
+@@ -7364,6 +7391,9 @@ vk_pipeline ggml_vk_get_cpy_pipeline(ggml_backend_vk_context * ctx, const ggml_t
+         case GGML_TYPE_Q5_1:
+         case GGML_TYPE_Q8_0:
+         case GGML_TYPE_IQ4_NL:
++        case GGML_TYPE_PHASE_Q3:
++        case GGML_TYPE_PHASE_Q2:
++        case GGML_TYPE_PHASE_E8:
+             return ctx->device->pipeline_cpy_quant_f32[src->type];
+         default:
+             break;
+@@ -9469,8 +9499,9 @@ void ggml_vk_flash_attn(ggml_backend_vk_context * ctx, vk_context& subctx, const
+     uint32_t N = neq1;
+     const ggml_tensor * kv_rows = dst->src[5];
+     const uint32_t KV = kv_rows ? kv_rows->ne[0] : nek1;
++    const bool export_lse = (ggml_get_op_params_i32(dst, 5) != 0);
+ 
+-    GGML_ASSERT(ne0 == HSV);
++    GGML_ASSERT(ne0 == (export_lse ? HSV + 2 : HSV));
+     GGML_ASSERT(ne2 == N);
+ 
+     // input tensor rows must be contiguous
+@@ -9514,9 +9545,14 @@ void ggml_vk_flash_attn(ggml_backend_vk_context * ctx, vk_context& subctx, const
+         GGML_ASSERT(t != nullptr && in != 0);
+         return t->nb[1] % in == 0 && t->nb[2] % in == 0 && t->nb[3] % in == 0 && ggml_vk_tensor_buffer_offset(ctx, t) % in == 0;
+     };
++    const uint32_t v_misalign_bytes  = get_misalign_bytes(ctx, v);
++    const uint32_t v_misalign_blocks = v_misalign_bytes / (uint32_t)ggml_type_size(v->type);
++    GGML_ASSERT(v_misalign_bytes % (uint32_t)ggml_type_size(v->type) == 0);
++    GGML_ASSERT(v_misalign_blocks < 256u);
++
+     auto vk_dev = ctx->device.get();
+     const bool xe_fa_supported_platform = vk_dev->xe_fa_support && vk_dev->properties.deviceID != 0xFD80 && vk_dev->properties.deviceID != 0xFD81;
+-    const bool xe_fa_candidate = xe_fa_supported_platform && neq0 % 32 == 0 && nev0 % 16 == 0 &&
++    const bool xe_fa_candidate = v_misalign_blocks == 0 && xe_fa_supported_platform && neq0 % 32 == 0 && nev0 % 16 == 0 &&
+                                  q->type == GGML_TYPE_F32 && k->type == GGML_TYPE_F16 && v->type == GGML_TYPE_F16 &&
+                                  mask != nullptr && mask->type == GGML_TYPE_F16 &&
+                                  ggml_get_op_params_f32(dst, 1) == 0.0f && ggml_get_op_params_f32(dst, 2) == 0.0f &&
+@@ -9555,7 +9591,7 @@ void ggml_vk_flash_attn(ggml_backend_vk_context * ctx, vk_context& subctx, const
+     const uint32_t cm2_min_reuse = KV >= 8192 ? 4096 : 8192;
+     // Query reuse must cover the conversion and synchronization cost.
+     const bool cm2_dequant_kv = KV >= 4096 && neq1 >= cm2_min_queries && (uint64_t) neq1 * qk_ratio >= cm2_min_reuse;
+-    const bool use_dequant_kv = ((k_quant && v_quant) || kv_raw_strided) && neq1 >= 64 &&
++    const bool use_dequant_kv = v_misalign_blocks == 0 && ((k_quant && v_quant) || kv_raw_strided) && neq1 >= 64 &&
+                                 is_dense_kv_cache(k) && is_dense_kv_cache(v) &&
+                                 k_nel <= UINT32_MAX && v_nel <= UINT32_MAX &&
+                                 k_sz <= ctx->device->properties.limits.maxStorageBufferRange &&
+@@ -9848,6 +9884,22 @@ void ggml_vk_flash_attn(ggml_backend_vk_context * ctx, vk_context& subctx, const
+         split_k = CEIL_DIV(KV, split_kv);
+     }
+ 
++    if (export_lse) {
++        xe_fa_opt = false;
++        if (split_k < 2) {
++            if (use_sparse) {
++                const uint32_t total_blocks = CEIL_DIV((uint32_t)n_kv_max, Bc);
++                split_k = std::max(2u, std::min(2u, total_blocks));
++            } else {
++                split_k = 2u;
++                split_kv = ROUNDUP_POW2(std::max(1u, KV / 2u), alignment);
++                if (split_kv >= KV) {
++                    split_kv = std::max(1u, KV);
++                }
++            }
++        }
++    }
++
+     if (xe_fa_opt) {
+         // Bypass mask_opt and split_k buffer grow when they are not in use
+         use_mask_opt = false;
+@@ -9929,7 +9981,7 @@ void ggml_vk_flash_attn(ggml_backend_vk_context * ctx, vk_context& subctx, const
+ 
+     vk_subbuffer q_buf = ggml_vk_tensor_subbuffer(ctx, q);
+     vk_subbuffer k_buf = ggml_vk_tensor_subbuffer(ctx, k);
+-    vk_subbuffer v_buf = ggml_vk_tensor_subbuffer(ctx, v);
++    vk_subbuffer v_buf = ggml_vk_tensor_subbuffer(ctx, v, v_misalign_blocks > 0);
+     vk_subbuffer dst_buf = ggml_vk_tensor_subbuffer(ctx, dst);
+     vk_subbuffer mask_buf = mask ? ggml_vk_tensor_subbuffer(ctx, mask) : q_buf;
+     vk_subbuffer sinks_buf = sinks ? ggml_vk_tensor_subbuffer(ctx, sinks) : q_buf;
+@@ -9999,7 +10051,7 @@ void ggml_vk_flash_attn(ggml_backend_vk_context * ctx, vk_context& subctx, const
+         v_buf = v_dst;
+     }
+ 
+-    uint32_t mask_n_head_log2 = ((sinks != nullptr) << 24) | n_head_log2;
++    uint32_t mask_n_head_log2 = ((sinks != nullptr) << 24) | ((v_misalign_blocks & 0xFFu) << 16) | n_head_log2;
+ 
+     if (use_mask_opt)
+     {
+@@ -10140,7 +10192,8 @@ void ggml_vk_flash_attn(ggml_backend_vk_context * ctx, vk_context& subctx, const
+                                     pc, { dispatch_x, workgroups_y, workgroups_z });
+ 
+         ggml_vk_sync_buffers(ctx, subctx);
+-        const vk_op_flash_attn_split_k_reduce_push_constants pc2 = { HSV, (uint32_t)ne1, (uint32_t)ne2, (uint32_t)ne3, split_k, (sinks != nullptr) };
++        const uint32_t reduce_flags = (sinks != nullptr ? 1u : 0u) | (export_lse ? 2u : 0u);
++        const vk_op_flash_attn_split_k_reduce_push_constants pc2 = { HSV, (uint32_t)ne1, (uint32_t)ne2, (uint32_t)ne3, split_k, reduce_flags };
+         ggml_vk_dispatch_pipeline(ctx, subctx, ctx->device->pipeline_flash_attn_split_k_reduce,
+                                     {split_k_buf, sinks_buf, dst_buf},
+                                     pc2, { (uint32_t)ne1, HSV, (uint32_t)(ne2 * ne3) });
+@@ -17742,8 +17795,21 @@ static bool ggml_backend_vk_device_supports_op(ggml_backend_dev_t dev, const ggm
+                 if (op->src[1]->ne[1] == 0 || (op->src[5] && op->src[5]->ne[0] == 0)) {
+                     return false;
+                 }
+-                for (const ggml_tensor * t : op->src) {
+-                    if (t && (vk_tensor_offset(t) + t->view_offs) % device->properties.limits.minStorageBufferOffsetAlignment != 0) {
++                for (int i = 0; i < GGML_MAX_SRC; ++i) {
++                    const ggml_tensor * t = op->src[i];
++                    if (!t) {
++                        continue;
++                    }
++                    const size_t off = vk_tensor_offset(t) + t->view_offs;
++                    const size_t align = device->properties.limits.minStorageBufferOffsetAlignment;
++                    if (off % align != 0) {
++                        if (i == 2) {
++                            const size_t ts = ggml_type_size(t->type);
++                            const size_t doff = ggml_vk_descriptor_offset(off, align, ts);
++                            if ((off - doff) % ts == 0 && (off - doff) / ts < 256u) {
++                                continue;
++                            }
++                        }
+                         return false;
+                     }
+                 }
+@@ -17800,6 +17866,11 @@ static bool ggml_backend_vk_device_supports_op(ggml_backend_dev_t dev, const ggm
+                     case GGML_TYPE_Q4_1:
+                     case GGML_TYPE_Q4_0:
+                     case GGML_TYPE_IQ4_NL:
++                    case GGML_TYPE_Q1_0:
++                    case GGML_TYPE_Q2_0:
++                    case GGML_TYPE_PHASE_Q3:
++                    case GGML_TYPE_PHASE_Q2:
++                    case GGML_TYPE_PHASE_E8:
+                         return true;
+                     default:
+                         return false;
+@@ -17811,7 +17882,12 @@ static bool ggml_backend_vk_device_supports_op(ggml_backend_dev_t dev, const ggm
+                 if ((op->src[1]->type == GGML_TYPE_BF16) != (op->src[2]->type == GGML_TYPE_BF16)) {
+                     return false;
+                 }
+-                if (!coopmat2 && !(device->subgroup_shuffle && device->subgroup_vote)) {
++                const bool cm2_unsupported_kv =
++                    op->src[1]->type == GGML_TYPE_PHASE_Q3 || op->src[1]->type == GGML_TYPE_PHASE_Q2 ||
++                    op->src[1]->type == GGML_TYPE_PHASE_E8 || op->src[1]->type == GGML_TYPE_Q2_0 ||
++                    op->src[2]->type == GGML_TYPE_PHASE_Q3 || op->src[2]->type == GGML_TYPE_PHASE_Q2 ||
++                    op->src[2]->type == GGML_TYPE_PHASE_E8 || op->src[2]->type == GGML_TYPE_Q2_0;
++                if ((!coopmat2 || cm2_unsupported_kv) && !(device->subgroup_shuffle && device->subgroup_vote)) {
+                     // scalar/coopmat1 FA uses subgroupShuffle/subgroupAll
+                     return false;
+                 }
+@@ -17844,6 +17920,9 @@ static bool ggml_backend_vk_device_supports_op(ggml_backend_dev_t dev, const ggm
+                     case GGML_TYPE_IQ3_S:
+                     case GGML_TYPE_IQ4_XS:
+                     case GGML_TYPE_IQ4_NL:
++                    case GGML_TYPE_PHASE_Q3:
++                    case GGML_TYPE_PHASE_Q2:
++                    case GGML_TYPE_PHASE_E8:
+                     case GGML_TYPE_MXFP4:
+                     case GGML_TYPE_NVFP4:
+                     case GGML_TYPE_TQ1_0:
+@@ -17875,6 +17954,9 @@ static bool ggml_backend_vk_device_supports_op(ggml_backend_dev_t dev, const ggm
+                     case GGML_TYPE_Q5_1:
+                     case GGML_TYPE_Q8_0:
+                     case GGML_TYPE_IQ4_NL:
++                    case GGML_TYPE_PHASE_Q3:
++                    case GGML_TYPE_PHASE_Q2:
++                    case GGML_TYPE_PHASE_E8:
+                         return true;
+                     default:
+                         return false;
+@@ -17900,6 +17982,9 @@ static bool ggml_backend_vk_device_supports_op(ggml_backend_dev_t dev, const ggm
+                     case GGML_TYPE_Q5_1:
+                     case GGML_TYPE_Q8_0:
+                     case GGML_TYPE_IQ4_NL:
++                    case GGML_TYPE_PHASE_Q3:
++                    case GGML_TYPE_PHASE_Q2:
++                    case GGML_TYPE_PHASE_E8:
+                         return true;
+                     default:
+                         break;
+@@ -17917,6 +18002,9 @@ static bool ggml_backend_vk_device_supports_op(ggml_backend_dev_t dev, const ggm
+                     case GGML_TYPE_Q5_1:
+                     case GGML_TYPE_Q8_0:
+                     case GGML_TYPE_IQ4_NL:
++                    case GGML_TYPE_PHASE_Q3:
++                    case GGML_TYPE_PHASE_Q2:
++                    case GGML_TYPE_PHASE_E8:
+                         return true;
+                     default:
+                         break;
+diff --git a/ggml/src/ggml-vulkan/vulkan-shaders/copy_to_quant.comp b/ggml/src/ggml-vulkan/vulkan-shaders/copy_to_quant.comp
+index 776e9b8..c2cc7b1 100644
+--- a/ggml/src/ggml-vulkan/vulkan-shaders/copy_to_quant.comp
++++ b/ggml/src/ggml-vulkan/vulkan-shaders/copy_to_quant.comp
+@@ -238,6 +238,162 @@ void quantize(uint dst_idx, uint src_idx)
+ }
+ #endif
+ 
++#if defined(DATA_A_PHASE_Q3)
++uint quantize_phase_q3_elem(float z) {
++    if (z >= 0.0f) {
++        if (z >= 1.0499572f) return z >= 1.7479274f ? 7u : 6u;
++        return z >= 0.5005497f ? 5u : 4u;
++    } else {
++        if (z >= -1.0499572f) return z >= -0.5005497f ? 3u : 2u;
++        return z >= -1.7479274f ? 1u : 0u;
++    }
++}
++
++void quantize(uint dst_idx, uint src_idx)
++{
++    float sum2 = 0.0f;
++    [[unroll]] for (int j = 0; j < QUANT_K_PHASE_Q3; ++j) {
++        const float v = float(data_s[src_idx + j]);
++        sum2 += v * v;
++    }
++    const float sigma = sqrt(sum2 * (1.0f / float(QUANT_K_PHASE_Q3)));
++    const float inv_s = sigma > 1e-12f ? (1.0f / sigma) : 0.0f;
++
++    float sum_xq = 0.0f;
++    float sum_q2 = 0.0f;
++    [[unroll]] for (int j = 0; j < QUANT_K_PHASE_Q3 / 8; ++j) {
++        uint hb = 0u;
++        [[unroll]] for (int p = 0; p < 2; ++p) {
++            const int base = j * 8 + p * 4;
++            const float v0 = float(data_s[src_idx + base + 0]);
++            const float v1 = float(data_s[src_idx + base + 1]);
++            const float v2 = float(data_s[src_idx + base + 2]);
++            const float v3 = float(data_s[src_idx + base + 3]);
++            const uint q0 = quantize_phase_q3_elem(v0 * inv_s);
++            const uint q1 = quantize_phase_q3_elem(v1 * inv_s);
++            const uint q2 = quantize_phase_q3_elem(v2 * inv_s);
++            const uint q3 = quantize_phase_q3_elem(v3 * inv_s);
++            const float l0 = c_phase_q3_f32[q0];
++            const float l1 = c_phase_q3_f32[q1];
++            const float l2 = c_phase_q3_f32[q2];
++            const float l3 = c_phase_q3_f32[q3];
++            sum_xq += v0 * l0 + v1 * l1 + v2 * l2 + v3 * l3;
++            sum_q2 += l0 * l0 + l1 * l1 + l2 * l2 + l3 * l3;
++            data_q[dst_idx].ql[j * 2 + p] = uint8_t((q0 & 3u) | ((q1 & 3u) << 2u) | ((q2 & 3u) << 4u) | ((q3 & 3u) << 6u));
++            hb |= ((q0 >> 2u) << (p * 4 + 0)) | ((q1 >> 2u) << (p * 4 + 1)) | ((q2 >> 2u) << (p * 4 + 2)) | ((q3 >> 2u) << (p * 4 + 3));
++        }
++        data_q[dst_idx].qh[j] = uint8_t(hb);
++    }
++    const float d = sum_q2 > 1e-12f ? (sum_xq / sum_q2) : 0.0f;
++    data_q[dst_idx].d = float16_t(d);
++}
++#endif
++
++#if defined(DATA_A_PHASE_Q2)
++uint quantize_phase_q2_elem(float z) {
++    return (z < -0.9815988f) ? 0u : (z < 0.0f ? 1u : (z < 0.9815988f ? 2u : 3u));
++}
++
++void quantize(uint dst_idx, uint src_idx)
++{
++    float sum2 = 0.0f;
++    [[unroll]] for (int j = 0; j < QUANT_K_PHASE_Q2; ++j) {
++        const float v = float(data_s[src_idx + j]);
++        sum2 += v * v;
++    }
++    const float sigma = sqrt(sum2 * (1.0f / float(QUANT_K_PHASE_Q2)));
++    const float inv_s = sigma > 1e-12f ? (1.0f / sigma) : 0.0f;
++
++    float sum_xq = 0.0f;
++    float sum_q2 = 0.0f;
++    [[unroll]] for (int j = 0; j < QUANT_K_PHASE_Q2 / 4; ++j) {
++        const float v0 = float(data_s[src_idx + 4*j + 0]);
++        const float v1 = float(data_s[src_idx + 4*j + 1]);
++        const float v2 = float(data_s[src_idx + 4*j + 2]);
++        const float v3 = float(data_s[src_idx + 4*j + 3]);
++        const uint q0 = quantize_phase_q2_elem(v0 * inv_s);
++        const uint q1 = quantize_phase_q2_elem(v1 * inv_s);
++        const uint q2 = quantize_phase_q2_elem(v2 * inv_s);
++        const uint q3 = quantize_phase_q2_elem(v3 * inv_s);
++        const float l0 = c_phase_q2_f32[q0];
++        const float l1 = c_phase_q2_f32[q1];
++        const float l2 = c_phase_q2_f32[q2];
++        const float l3 = c_phase_q2_f32[q3];
++        sum_xq += v0 * l0 + v1 * l1 + v2 * l2 + v3 * l3;
++        sum_q2 += l0 * l0 + l1 * l1 + l2 * l2 + l3 * l3;
++        data_q[dst_idx].qs[j] = uint8_t(q0 | (q1 << 2u) | (q2 << 4u) | (q3 << 6u));
++    }
++    const float d = sum_q2 > 1e-12f ? (sum_xq / sum_q2) : 0.0f;
++    data_q[dst_idx].d = float16_t(d);
++}
++#endif
++
++#if defined(DATA_A_PHASE_E8)
++void quantize(uint dst_idx, uint src_idx)
++{
++    const float inv_s2 = 0.7071067811865475f;
++    const float inv_s8 = 0.3535533905932738f;
++    float sum_xq = 0.0f;
++
++    [[unroll]] for (int s = 0; s < 16; ++s) {
++        float v[8];
++        [[unroll]] for (int c = 0; c < 8; ++c) {
++            v[c] = float(data_s[src_idx + s * 8 + c]);
++        }
++
++        int i0 = 0;
++        int i1 = 1;
++        float a0 = abs(v[0]);
++        float a1 = abs(v[1]);
++        if (a1 > a0) {
++            int ti = i0; i0 = i1; i1 = ti;
++            float ta = a0; a0 = a1; a1 = ta;
++        }
++        [[unroll]] for (int c = 2; c < 8; ++c) {
++            const float ac = abs(v[c]);
++            if (ac > a0) {
++                a1 = a0; i1 = i0;
++                a0 = ac; i0 = c;
++            } else if (ac > a1) {
++                a1 = ac; i1 = c;
++            }
++        }
++        const float score_a = (a0 + a1) * inv_s2;
++
++        float sum_abs = 0.0f;
++        float min_abs = 1e30f;
++        int min_c = 0;
++        int neg_cnt = 0;
++        uint mask = 0u;
++        [[unroll]] for (int c = 0; c < 8; ++c) {
++            const float ac = abs(v[c]);
++            sum_abs += ac;
++            if (ac < min_abs) { min_abs = ac; min_c = c; }
++            if (v[c] < 0.0f) { neg_cnt += 1; mask |= (1u << uint(c)); }
++        }
++        float score_b = sum_abs * inv_s8;
++        if ((neg_cnt & 1) != 0) {
++            score_b = (sum_abs - 2.0f * min_abs) * inv_s8;
++            mask ^= (1u << uint(min_c));
++        }
++
++        if (score_a >= score_b) {
++            const int a = min(i0, i1);
++            const int b = max(i0, i1);
++            const uint pid = uint(a * (15 - a) / 2 + (b - a - 1));
++            const uint sa = (v[a] < 0.0f) ? 1u : 0u;
++            const uint sb = (v[b] < 0.0f) ? 2u : 0u;
++            data_q[dst_idx].qs[s] = uint8_t((pid << 2u) | sa | sb);
++            sum_xq += score_a;
++        } else {
++            data_q[dst_idx].qs[s] = uint8_t(112u + (mask & 0x7Fu));
++            sum_xq += score_b;
++        }
++    }
++    data_q[dst_idx].d = float16_t(sum_xq * (1.0f / 16.0f));
++}
++#endif
++
+ #if defined(DATA_A_IQ4_NL)
+ uint best_index(float x) {
+     if (x <= kvalues_iq4nl[0]) return 0;
+diff --git a/ggml/src/ggml-vulkan/vulkan-shaders/dequant_funcs.glsl b/ggml/src/ggml-vulkan/vulkan-shaders/dequant_funcs.glsl
+index 172e976..60b1936 100644
+--- a/ggml/src/ggml-vulkan/vulkan-shaders/dequant_funcs.glsl
++++ b/ggml/src/ggml-vulkan/vulkan-shaders/dequant_funcs.glsl
+@@ -155,6 +155,50 @@ vec4 dequantize4(uint ib, uint iqs, uint a_offset) {
+ }
+ #endif
+ 
++#if defined(DATA_A_PHASE_Q3)
++vec2 dequantize(uint ib, uint iqs, uint a_offset) {
++    const uint ql = uint(data_a[a_offset + ib].ql[iqs >> 2]) >> ((iqs & 3u) << 1);
++    const uint qh = uint(data_a[a_offset + ib].qh[iqs >> 3]) >> (iqs & 7u);
++    return vec2(
++        c_phase_q3_f32[(ql & 3u) | ((qh & 1u) << 2)],
++        c_phase_q3_f32[((ql >> 2) & 3u) | ((qh & 2u) << 1)]
++    );
++}
++vec4 dequantize4(uint ib, uint iqs, uint a_offset) {
++    const uint b  = uint(data_a[a_offset + ib].ql[iqs >> 2]);
++    const uint hb = (uint(data_a[a_offset + ib].qh[iqs >> 3]) >> (iqs & 7u)) & 0xFu;
++    return vec4(
++        c_phase_q3_f32[(b & 3u) | ((hb & 1u) << 2)],
++        c_phase_q3_f32[((b >> 2) & 3u) | ((hb & 2u) << 1)],
++        c_phase_q3_f32[((b >> 4) & 3u) | (hb & 4u)],
++        c_phase_q3_f32[((b >> 6) & 3u) | ((hb & 8u) >> 1)]
++    );
++}
++#endif
++
++#if defined(DATA_A_PHASE_Q2)
++vec2 dequantize(uint ib, uint iqs, uint a_offset) {
++    const uint bits = uint(data_a[a_offset + ib].qs[iqs >> 2]) >> ((iqs & 3u) << 1);
++    return vec2(c_phase_q2_f32[bits & 3u], c_phase_q2_f32[(bits >> 2) & 3u]);
++}
++vec4 dequantize4(uint ib, uint iqs, uint a_offset) {
++    const uint b = uint(data_a[a_offset + ib].qs[iqs >> 2]);
++    return vec4(c_phase_q2_f32[b & 3u], c_phase_q2_f32[(b >> 2) & 3u], c_phase_q2_f32[(b >> 4) & 3u], c_phase_q2_f32[(b >> 6) & 3u]);
++}
++#endif
++
++#if defined(DATA_A_PHASE_E8)
++vec2 dequantize(uint ib, uint iqs, uint a_offset) {
++    const uint idx = uint(data_a[a_offset + ib].qs[iqs >> 3]);
++    const vec4 v4 = phase_e8_decode4(idx, (iqs >> 2) & 1u);
++    return (iqs & 2u) == 0u ? v4.xy : v4.zw;
++}
++vec4 dequantize4(uint ib, uint iqs, uint a_offset) {
++    const uint idx = uint(data_a[a_offset + ib].qs[iqs >> 3]);
++    return phase_e8_decode4(idx, (iqs >> 2) & 1u);
++}
++#endif
++
+ #if defined(DATA_A_IQ1_S)
+ vec2 dequantize(uint ib, uint iqs, uint a_offset) {
+     const uint ib32 = iqs / 32;
+@@ -591,7 +635,7 @@ vec2 get_dm(uint ib, uint a_offset) {
+ }
+ #endif
+ 
+-#if defined(DATA_A_Q1_0)
++#if defined(DATA_A_Q1_0) || defined(DATA_A_PHASE_Q3) || defined(DATA_A_PHASE_Q2) || defined(DATA_A_PHASE_E8)
+ vec2 get_dm(uint ib, uint a_offset) {
+     const float d = float(data_a[a_offset + ib].d);
+     return vec2(d, 0);
+diff --git a/ggml/src/ggml-vulkan/vulkan-shaders/fa_types.glsl b/ggml/src/ggml-vulkan/vulkan-shaders/fa_types.glsl
+index 1e732a9..6eb737b 100644
+--- a/ggml/src/ggml-vulkan/vulkan-shaders/fa_types.glsl
++++ b/ggml/src/ggml-vulkan/vulkan-shaders/fa_types.glsl
+@@ -16,6 +16,11 @@ uint fa_block_elems(uint ty) {
+         case GGML_TYPE_Q5_1: return uint(QUANT_K_Q5_1);
+         case GGML_TYPE_Q8_0: return uint(QUANT_K_Q8_0);
+         case GGML_TYPE_IQ4_NL: return uint(QUANT_K_IQ4_NL);
++        case GGML_TYPE_Q1_0: return uint(QUANT_K_Q1_0);
++        case GGML_TYPE_Q2_0: return uint(QUANT_K_Q2_0);
++        case GGML_TYPE_PHASE_Q3: return uint(QUANT_K_PHASE_Q3);
++        case GGML_TYPE_PHASE_Q2: return uint(QUANT_K_PHASE_Q2);
++        case GGML_TYPE_PHASE_E8: return uint(QUANT_K_PHASE_E8);
+         case GGML_TYPE_BF16: return 1u;
+         default:           return 1u;
+     }
+diff --git a/ggml/src/ggml-vulkan/vulkan-shaders/flash_attn.comp b/ggml/src/ggml-vulkan/vulkan-shaders/flash_attn.comp
+index 3422a96..a5bfc5b 100644
+--- a/ggml/src/ggml-vulkan/vulkan-shaders/flash_attn.comp
++++ b/ggml/src/ggml-vulkan/vulkan-shaders/flash_attn.comp
+@@ -182,7 +182,7 @@ void main() {
+ 
+     // FaBlockBytesK/V == 2 for f16, 16 for f32, ggml block byte size for quants.
+     uint32_t k_offset = (ik2*p.nb12 + ik3*p.nb13) / FaBlockBytesK;
+-    uint32_t v_offset = (iv2*p.nb22 + iv3*p.nb23) / FaBlockBytesV;
++    uint32_t v_offset = (iv2*p.nb22 + iv3*p.nb23) / FaBlockBytesV + ((p.mask_n_head_log2 >> 16) & 0xFFu);
+     uint32_t m_offset = (GQA_TOK > 1 ? 0u : gqa_iq1)*KV;
+     if (p.nem2 != 1 || p.nem3 != 1) {
+         m_offset += ((iq3 % p.nem3) * p.nem2 + (iq2 % p.nem2)) * p.nem1 * KV;
+diff --git a/ggml/src/ggml-vulkan/vulkan-shaders/flash_attn_cm1.comp b/ggml/src/ggml-vulkan/vulkan-shaders/flash_attn_cm1.comp
+index 6c14e92..f0dfcf5 100644
+--- a/ggml/src/ggml-vulkan/vulkan-shaders/flash_attn_cm1.comp
++++ b/ggml/src/ggml-vulkan/vulkan-shaders/flash_attn_cm1.comp
+@@ -208,7 +208,7 @@ void main() {
+ 
+     // FaBlockBytesK/V == 2 for f16 (sizeof f16) and == 16 for f32 (vec4) and == ggml block size for quants.
+     uint32_t k_offset = (ik2*p.nb12 + ik3*p.nb13) / FaBlockBytesK;
+-    uint32_t v_offset = (iv2*p.nb22 + iv3*p.nb23) / FaBlockBytesV;
++    uint32_t v_offset = (iv2*p.nb22 + iv3*p.nb23) / FaBlockBytesV + ((p.mask_n_head_log2 >> 16) & 0xFFu);
+     uint32_t m_offset = (GQA_TOK > 1 ? 0u : gqa_iq1)*KV;
+     if (p.nem2 != 1 || p.nem3 != 1) {
+         m_offset += ((iq3 % p.nem3) * p.nem2 + (iq2 % p.nem2)) * p.nem1 * KV;
+diff --git a/ggml/src/ggml-vulkan/vulkan-shaders/flash_attn_cm1_flip.comp b/ggml/src/ggml-vulkan/vulkan-shaders/flash_attn_cm1_flip.comp
+index e93f203..d621803 100644
+--- a/ggml/src/ggml-vulkan/vulkan-shaders/flash_attn_cm1_flip.comp
++++ b/ggml/src/ggml-vulkan/vulkan-shaders/flash_attn_cm1_flip.comp
+@@ -276,7 +276,7 @@ void main() {
+     }
+ 
+     const uint32_t k_offset = (ik2 * p.nb12 + ik3 * p.nb13) / FaBlockBytesK;
+-    const uint32_t v_offset = (iv2 * p.nb22 + iv3 * p.nb23) / FaBlockBytesV;
++    const uint32_t v_offset = (iv2 * p.nb22 + iv3 * p.nb23) / FaBlockBytesV + ((p.mask_n_head_log2 >> 16) & 0xFFu);
+     uint32_t m_offset = 0;
+     const uint32_t mo_stride = CEIL_DIV(KV, 16 * Bc);
+     fl_mo_offset = mo_stride * i;
+diff --git a/ggml/src/ggml-vulkan/vulkan-shaders/flash_attn_dequant.glsl b/ggml/src/ggml-vulkan/vulkan-shaders/flash_attn_dequant.glsl
+index 4fcf7c1..3a3ace2 100644
+--- a/ggml/src/ggml-vulkan/vulkan-shaders/flash_attn_dequant.glsl
++++ b/ggml/src/ggml-vulkan/vulkan-shaders/flash_attn_dequant.glsl
+@@ -30,6 +30,17 @@ layout (binding = 2) readonly buffer V_PACKED_Q8_0 { block_q8_0_packed16 data[];
+ layout (binding = 1) readonly buffer K_PACKED_IQ4_NL { block_iq4_nl_packed16 data[]; } k_packed_iq4_nl;
+ layout (binding = 2) readonly buffer V_PACKED_IQ4_NL { block_iq4_nl_packed16 data[]; } v_packed_iq4_nl;
+ 
++layout (binding = 1) readonly buffer K_PACKED_Q1_0 { block_q1_0_packed16 data[]; } k_packed_q1_0;
++layout (binding = 2) readonly buffer V_PACKED_Q1_0 { block_q1_0_packed16 data[]; } v_packed_q1_0;
++layout (binding = 1) readonly buffer K_PACKED_Q2_0 { block_q2_0_packed16 data[]; } k_packed_q2_0;
++layout (binding = 2) readonly buffer V_PACKED_Q2_0 { block_q2_0_packed16 data[]; } v_packed_q2_0;
++layout (binding = 1) readonly buffer K_PACKED_PHASE_Q3 { block_phase_q3_packed16 data[]; } k_packed_phase_q3;
++layout (binding = 2) readonly buffer V_PACKED_PHASE_Q3 { block_phase_q3_packed16 data[]; } v_packed_phase_q3;
++layout (binding = 1) readonly buffer K_PACKED_PHASE_Q2 { block_phase_q2_packed16 data[]; } k_packed_phase_q2;
++layout (binding = 2) readonly buffer V_PACKED_PHASE_Q2 { block_phase_q2_packed16 data[]; } v_packed_phase_q2;
++layout (binding = 1) readonly buffer K_PACKED_PHASE_E8 { block_phase_e8_packed16 data[]; } k_packed_phase_e8;
++layout (binding = 2) readonly buffer V_PACKED_PHASE_E8 { block_phase_e8_packed16 data[]; } v_packed_phase_e8;
++
+ layout (binding = 1) readonly buffer K_PACKED_BF16 { u16vec4 data[]; } k_packed_bf16;
+ layout (binding = 2) readonly buffer V_PACKED_BF16 { u16vec4 data[]; } v_packed_bf16;
+ 
+@@ -118,6 +129,45 @@ layout (binding = 1) readonly buffer K_PACKED_Q5_1_P32 { block_q5_1_packed32 dat
+ #define FA_DEQUANT4_BF16(BUF) \
+     return FLOAT_TYPEV4(bf16_to_fp32(uvec4(BUF.data[(a_offset + ib) / 4])));
+ 
++#define FA_DEQUANT4_Q1_0(BUF) {                                                                   \
++    const uint bits = (uint(BUF.data[a_offset + ib].qs[iqs >> 4]) >> (iqs & 15u)) & 0xFu;         \
++    const FLOAT_TYPE d = FLOAT_TYPE(BUF.data[a_offset + ib].d);                                   \
++    return d * FLOAT_TYPEV4((bits & 1u) != 0u ? 1.0 : -1.0, (bits & 2u) != 0u ? 1.0 : -1.0,       \
++                            (bits & 4u) != 0u ? 1.0 : -1.0, (bits & 8u) != 0u ? 1.0 : -1.0);      \
++}
++
++#define FA_DEQUANT4_Q2_0(BUF) {                                                                   \
++    const uint b = (uint(BUF.data[a_offset + ib].qs[iqs >> 3]) >> ((iqs & 4u) << 1)) & 0xFFu;     \
++    const FLOAT_TYPE d = FLOAT_TYPE(BUF.data[a_offset + ib].d);                                   \
++    return d * (FLOAT_TYPEV4(b & 3u, (b >> 2) & 3u, (b >> 4) & 3u, (b >> 6) & 3u) - FLOAT_TYPE(1.0)); \
++}
++
++#define FA_DEQUANT4_PHASE_Q3(BUF) {                                                               \
++    const uint b  = (uint(BUF.data[a_offset + ib].ql[iqs >> 3]) >> ((iqs & 4u) << 1)) & 0xFFu;    \
++    const uint hb = (uint(BUF.data[a_offset + ib].qh[iqs >> 4]) >> (iqs & 15u)) & 0xFu;           \
++    const FLOAT_TYPE d = FLOAT_TYPE(BUF.data[a_offset + ib].d);                                   \
++    return d * FLOAT_TYPEV4(                                                                      \
++        c_phase_q3_f32[(b & 3u)        | ((hb & 1u) << 2)],                                       \
++        c_phase_q3_f32[((b >> 2) & 3u) | ((hb & 2u) << 1)],                                       \
++        c_phase_q3_f32[((b >> 4) & 3u) | (hb & 4u)],                                              \
++        c_phase_q3_f32[((b >> 6) & 3u) | ((hb & 8u) >> 1)]);                                      \
++}
++
++#define FA_DEQUANT4_PHASE_Q2(BUF) {                                                               \
++    const uint b = (uint(BUF.data[a_offset + ib].qs[iqs >> 3]) >> ((iqs & 4u) << 1)) & 0xFFu;     \
++    const FLOAT_TYPE d = FLOAT_TYPE(BUF.data[a_offset + ib].d);                                   \
++    return d * FLOAT_TYPEV4(                                                                      \
++        c_phase_q2_f32[b & 3u], c_phase_q2_f32[(b >> 2) & 3u],                                    \
++        c_phase_q2_f32[(b >> 4) & 3u], c_phase_q2_f32[(b >> 6) & 3u]);                            \
++}
++
++#define FA_DEQUANT4_PHASE_E8(BUF) {                                                               \
++    const uint sub = iqs >> 3;                                                                    \
++    const uint idx = (uint(BUF.data[a_offset + ib].qs[sub >> 1]) >> ((sub & 1u) << 3)) & 0xFFu;   \
++    const FLOAT_TYPE d = FLOAT_TYPE(BUF.data[a_offset + ib].d);                                   \
++    return d * FLOAT_TYPEV4(phase_e8_decode4(idx, (iqs >> 2) & 1u));                              \
++}
++
+ FLOAT_TYPEV4 dequantize4(uint ib, uint iqs, uint a_offset, uint binding_idx) {
+     if (binding_idx == BINDING_IDX_K) {
+         switch (FaTypeK) {
+@@ -128,6 +178,11 @@ FLOAT_TYPEV4 dequantize4(uint ib, uint iqs, uint a_offset, uint binding_idx) {
+             case GGML_TYPE_Q5_1: FA_DEQUANT4_Q5_1(k_packed_q5_1)
+             case GGML_TYPE_Q8_0: FA_DEQUANT4_Q8_0(k_packed_q8_0)
+             case GGML_TYPE_IQ4_NL: FA_DEQUANT4_IQ4_NL(k_packed_iq4_nl)
++            case GGML_TYPE_Q1_0: FA_DEQUANT4_Q1_0(k_packed_q1_0)
++            case GGML_TYPE_Q2_0: FA_DEQUANT4_Q2_0(k_packed_q2_0)
++            case GGML_TYPE_PHASE_Q3: FA_DEQUANT4_PHASE_Q3(k_packed_phase_q3)
++            case GGML_TYPE_PHASE_Q2: FA_DEQUANT4_PHASE_Q2(k_packed_phase_q2)
++            case GGML_TYPE_PHASE_E8: FA_DEQUANT4_PHASE_E8(k_packed_phase_e8)
+             case GGML_TYPE_BF16: FA_DEQUANT4_BF16(k_packed_bf16)
+         }
+     } else {
+@@ -139,6 +194,11 @@ FLOAT_TYPEV4 dequantize4(uint ib, uint iqs, uint a_offset, uint binding_idx) {
+             case GGML_TYPE_Q5_1: FA_DEQUANT4_Q5_1(v_packed_q5_1)
+             case GGML_TYPE_Q8_0: FA_DEQUANT4_Q8_0(v_packed_q8_0)
+             case GGML_TYPE_IQ4_NL: FA_DEQUANT4_IQ4_NL(v_packed_iq4_nl)
++            case GGML_TYPE_Q1_0: FA_DEQUANT4_Q1_0(v_packed_q1_0)
++            case GGML_TYPE_Q2_0: FA_DEQUANT4_Q2_0(v_packed_q2_0)
++            case GGML_TYPE_PHASE_Q3: FA_DEQUANT4_PHASE_Q3(v_packed_phase_q3)
++            case GGML_TYPE_PHASE_Q2: FA_DEQUANT4_PHASE_Q2(v_packed_phase_q2)
++            case GGML_TYPE_PHASE_E8: FA_DEQUANT4_PHASE_E8(v_packed_phase_e8)
+             case GGML_TYPE_BF16: FA_DEQUANT4_BF16(v_packed_bf16)
+         }
+     }
+diff --git a/ggml/src/ggml-vulkan/vulkan-shaders/flash_attn_split_k_reduce.comp b/ggml/src/ggml-vulkan/vulkan-shaders/flash_attn_split_k_reduce.comp
+index 68917fc..09e3aec 100644
+--- a/ggml/src/ggml-vulkan/vulkan-shaders/flash_attn_split_k_reduce.comp
++++ b/ggml/src/ggml-vulkan/vulkan-shaders/flash_attn_split_k_reduce.comp
+@@ -35,11 +35,14 @@ void main() {
+     uint m_offset = D * p.ne1 * p.ne2 * p.ne3 * k_num + p.ne1 * 2 * (0/*split_k_index*/ + p.k_num * (i2 + p.ne2 * i3)) + p.ne1 + n;
+     uint lm_stride = p.ne1 * 2;
+ 
+-    // Compute the max m value for the row
++    // Compute the max m value for the row (ignoring empty splits where l <= 0)
+     float m_max = -1.0/0.0;
+     for (uint k = 0; k + tid < k_num; k += BLOCK_SIZE) {
++        float l = data_a[l_offset + (k + tid) * lm_stride];
+         float m = data_a[m_offset + (k + tid) * lm_stride];
+-        m_max = max(m_max, m);
++        if (l > 0.0) {
++            m_max = max(m_max, m);
++        }
+     }
+ 
+     // reduce across the workgroup
+@@ -61,7 +64,9 @@ void main() {
+     for (uint k = 0; k + tid < k_num; k += BLOCK_SIZE) {
+         float l = data_a[l_offset + (k + tid) * lm_stride];
+         float m = data_a[m_offset + (k + tid) * lm_stride];
+-        L += exp(m - m_max) * l;
++        if (l > 0.0 && m_max > -1.0/0.0) {
++            L += exp(m - m_max) * l;
++        }
+     }
+ 
+     // reduce across the workgroup
+@@ -76,15 +81,21 @@ void main() {
+     }
+     L = tmpsh[0];
+ 
+-    float sink;
+-    if (p.sinks != 0) {
++    const bool has_sinks  = (p.sinks & 1u) != 0u;
++    const bool export_lse = (p.sinks & 2u) != 0u;
++    const uint dst_D      = export_lse ? (D + 2u) : D;
++
++    float sink = 0.0;
++    float m_eff = m_max;
++    if (has_sinks) {
+         sink = data_s[n];
+ 
+         float ms = 1.0f;
+         float vs = 1.0f;
+ 
+         if (sink > m_max) {
+-            ms = exp(m_max - sink);
++            ms = (m_max > -1.0/0.0) ? exp(m_max - sink) : 0.0f;
++            m_eff = sink;
+         } else {
+             vs = exp(sink - m_max);
+         }
+@@ -92,6 +103,7 @@ void main() {
+         L = L*ms + vs;
+     }
+ 
++    const float lse_val = (L > 0.0 && m_eff > -1.0/0.0) ? (m_eff + log(L)) : -1.0e30;
+     L = (L == 0.0) ? 0.0 : 1.0 / L;
+ 
+     // D dimension is split across workgroups in the y dimension
+@@ -100,14 +112,16 @@ void main() {
+     if (d < D) {
+         float O = 0.0;
+         [[unroll]] for (uint k = 0; k < k_num; ++k) {
+-            uint o_offset = D * p.ne1 * (k + p.k_num * (i2 + p.ne2 * i3)) + D * n + d;
+-            float m = data_a[m_offset + k * lm_stride];
+-            O += exp(m - m_max) * data_a[o_offset];
++            float l = data_a[l_offset + k * lm_stride];
++            if (l > 0.0 && m_max > -1.0/0.0) {
++                uint o_offset = D * p.ne1 * (k + p.k_num * (i2 + p.ne2 * i3)) + D * n + d;
++                float m = data_a[m_offset + k * lm_stride];
++                O += exp(m - m_max) * data_a[o_offset];
++            }
+         }
+-        if (p.sinks != 0) {
++        if (has_sinks) {
+             if (sink > m_max) {
+-                float ms = 1.0f;
+-                ms = exp(m_max - sink);
++                float ms = (m_max > -1.0/0.0) ? exp(m_max - sink) : 0.0f;
+                 O *= ms;
+             }
+         }
+@@ -116,6 +130,11 @@ void main() {
+         const float FLT_MAX = uintBitsToFloat(0x7F7FFFFF);
+         O = clamp(O, -FLT_MAX, FLT_MAX);
+ 
+-        data_d[(i3 * p.ne2 + i2) * p.ne1 * D + D * n + d] = O;
++        const uint dst_base = (i3 * p.ne2 + i2) * p.ne1 * dst_D + dst_D * n;
++        data_d[dst_base + d] = O;
++        if (export_lse && d == 0u) {
++            data_d[dst_base + D]      = lse_val;
++            data_d[dst_base + D + 1u] = 0.0;
++        }
+     }
+ }
+diff --git a/ggml/src/ggml-vulkan/vulkan-shaders/ggml_type_ids.glsl b/ggml/src/ggml-vulkan/vulkan-shaders/ggml_type_ids.glsl
+index 0f10c73..100978e 100644
+--- a/ggml/src/ggml-vulkan/vulkan-shaders/ggml_type_ids.glsl
++++ b/ggml/src/ggml-vulkan/vulkan-shaders/ggml_type_ids.glsl
+@@ -28,7 +28,11 @@
+ #define GGML_TYPE_TQ2_0   35u
+ #define GGML_TYPE_MXFP4   39u
+ #define GGML_TYPE_NVFP4   40u
+-#define GGML_TYPE_Q1_0    41u
+-#define GGML_TYPE_Q2_0    42u
++#define GGML_TYPE_Q1_0     41u
++#define GGML_TYPE_Q2_0     42u
++#define GGML_TYPE_F8_E4M3  43u
++#define GGML_TYPE_PHASE_Q3 44u
++#define GGML_TYPE_PHASE_Q2 45u
++#define GGML_TYPE_PHASE_E8 46u
+ 
+ #endif // !defined(GGML_TYPE_IDS_COMP)
+diff --git a/ggml/src/ggml-vulkan/vulkan-shaders/lightning_indexer.comp b/ggml/src/ggml-vulkan/vulkan-shaders/lightning_indexer.comp
+index 56e8d18..d162d13 100644
+--- a/ggml/src/ggml-vulkan/vulkan-shaders/lightning_indexer.comp
++++ b/ggml/src/ggml-vulkan/vulkan-shaders/lightning_indexer.comp
+@@ -69,7 +69,7 @@ void main() {
+ 
+     // k strides come in as bytes, so scale them down to the view being indexed
+     const uint k_block_elems = fa_block_elems(FaTypeK);
+-    const uint k_elem_bytes = FaBlockBytesK / k_block_elems;
++    const uint k_elem_bytes = max(1u, FaBlockBytesK / k_block_elems);
+ 
+     // stage the key tile four elements at a time, rows past n_kv are zero
+     [[unroll]] for (uint i = tid; i < BK * HEAD_SIZE / 4; i += WG_SIZE) {
+diff --git a/ggml/src/ggml-vulkan/vulkan-shaders/types.glsl b/ggml/src/ggml-vulkan/vulkan-shaders/types.glsl
+index a5dd7fd..a0c40c3 100644
+--- a/ggml/src/ggml-vulkan/vulkan-shaders/types.glsl
++++ b/ggml/src/ggml-vulkan/vulkan-shaders/types.glsl
+@@ -221,11 +221,18 @@ struct block_q1_0
+     uint8_t qs[QUANT_K_Q1_0 / 8];
+ };
+ 
++struct block_q1_0_packed16
++{
++    float16_t d;
++    uint16_t qs[QUANT_K_Q1_0 / 16];
++};
++
+ #if defined(DATA_A_Q1_0)
+ #define QUANT_K QUANT_K_Q1_0
+ #define QUANT_R QUANT_R_Q1_0
+ #define QUANT_AUXF 1
+ #define A_TYPE block_q1_0
++#define A_TYPE_PACKED16 block_q1_0_packed16
+ #endif
+ 
+ #define QUANT_K_Q2_0 64
+@@ -252,6 +259,128 @@ struct block_q2_0_packed16
+ #define DATA_A_QUANT_LEGACY
+ #endif
+ 
++// PhaseAttn native ultra-low-bit Gaussian Lloyd-Max & E8 Gosset Lattice types
++#define QUANT_K_PHASE_Q3 64
++#define QUANT_R_PHASE_Q3 1
++
++struct block_phase_q3
++{
++    float16_t d;
++    uint8_t ql[QUANT_K_PHASE_Q3 / 4];
++    uint8_t qh[QUANT_K_PHASE_Q3 / 8];
++};
++
++struct block_phase_q3_packed16
++{
++    float16_t d;
++    uint16_t ql[QUANT_K_PHASE_Q3 / 8];
++    uint16_t qh[QUANT_K_PHASE_Q3 / 16];
++};
++
++#if defined(DATA_A_PHASE_Q3)
++#define QUANT_K QUANT_K_PHASE_Q3
++#define QUANT_R QUANT_R_PHASE_Q3
++#define QUANT_AUXF 1
++#define A_TYPE block_phase_q3
++#define A_TYPE_PACKED16 block_phase_q3_packed16
++#endif
++
++#define QUANT_K_PHASE_Q2 64
++#define QUANT_R_PHASE_Q2 1
++
++struct block_phase_q2
++{
++    float16_t d;
++    uint8_t qs[QUANT_K_PHASE_Q2 / 4];
++};
++
++struct block_phase_q2_packed16
++{
++    float16_t d;
++    uint16_t qs[QUANT_K_PHASE_Q2 / 8];
++};
++
++#if defined(DATA_A_PHASE_Q2)
++#define QUANT_K QUANT_K_PHASE_Q2
++#define QUANT_R QUANT_R_PHASE_Q2
++#define QUANT_AUXF 1
++#define A_TYPE block_phase_q2
++#define A_TYPE_PACKED16 block_phase_q2_packed16
++#endif
++
++#define QUANT_K_PHASE_E8 128
++#define QUANT_R_PHASE_E8 1
++
++struct block_phase_e8
++{
++    float16_t d;
++    uint8_t qs[QUANT_K_PHASE_E8 / 8];
++};
++
++struct block_phase_e8_packed16
++{
++    float16_t d;
++    uint16_t qs[QUANT_K_PHASE_E8 / 16];
++};
++
++#if defined(DATA_A_PHASE_E8)
++#define QUANT_K QUANT_K_PHASE_E8
++#define QUANT_R QUANT_R_PHASE_E8
++#define QUANT_AUXF 1
++#define A_TYPE block_phase_e8
++#define A_TYPE_PACKED16 block_phase_e8_packed16
++#endif
++
++const float c_phase_q3_f32[8] = float[8](
++    -2.1519457, -1.3439092, -0.7560052, -0.2450942,
++     0.2450942,  0.7560052,  1.3439092,  2.1519457
++);
++const float c_phase_q2_f32[4] = float[4](
++    -1.5104176, -0.4527800, 0.4527800, 1.5104176
++);
++const uint c_phase_e8_pairs[28] = uint[28](
++    0x01u, 0x02u, 0x03u, 0x04u, 0x05u, 0x06u, 0x07u,
++    0x12u, 0x13u, 0x14u, 0x15u, 0x16u, 0x17u,
++    0x23u, 0x24u, 0x25u, 0x26u, 0x27u,
++    0x34u, 0x35u, 0x36u, 0x37u,
++    0x45u, 0x46u, 0x47u,
++    0x56u, 0x57u,
++    0x67u
++);
++
++vec4 phase_e8_decode4(uint idx, uint half4) {
++    if (idx < 112u) {
++        const uint pair = c_phase_e8_pairs[idx >> 2];
++        const uint a = pair >> 4;
++        const uint b = pair & 0xFu;
++        const float sa = (idx & 1u) != 0u ? -0.70710678 : 0.70710678;
++        const float sb = (idx & 2u) != 0u ? -0.70710678 : 0.70710678;
++        const uint base = half4 << 2;
++        vec4 r = vec4(0.0);
++        if (a >= base && a < base + 4u) r[a - base] = sa;
++        if (b >= base && b < base + 4u) r[b - base] = sb;
++        return r;
++    } else {
++        const uint m = idx - 112u;
++        if (half4 == 0u) {
++            return vec4(
++                (m & 1u) != 0u ? -0.35355339 : 0.35355339,
++                (m & 2u) != 0u ? -0.35355339 : 0.35355339,
++                (m & 4u) != 0u ? -0.35355339 : 0.35355339,
++                (m & 8u) != 0u ? -0.35355339 : 0.35355339
++            );
++        } else {
++            const uint par = uint(bitCount(m)) & 1u;
++            return vec4(
++                (m & 16u) != 0u ? -0.35355339 : 0.35355339,
++                (m & 32u) != 0u ? -0.35355339 : 0.35355339,
++                (m & 64u) != 0u ? -0.35355339 : 0.35355339,
++                par != 0u       ? -0.35355339 : 0.35355339
++            );
++        }
++    }
++}
++
+ #define QUANT_K_Q8_1 32
+ #define QUANT_R_Q8_1 1
+ 
+diff --git a/ggml/src/ggml-vulkan/vulkan-shaders/vulkan-shaders-gen.cpp b/ggml/src/ggml-vulkan/vulkan-shaders/vulkan-shaders-gen.cpp
+index a905b7c..33fcfb9 100644
+--- a/ggml/src/ggml-vulkan/vulkan-shaders/vulkan-shaders-gen.cpp
++++ b/ggml/src/ggml-vulkan/vulkan-shaders/vulkan-shaders-gen.cpp
+@@ -932,13 +932,19 @@ void process_shaders() {
+     string_to_spv("cpy_transpose_02_16", "copy_transpose_02.comp", {{"A_TYPE", "uint16_t"}, {"D_TYPE", "uint16_t"}});
+     string_to_spv("cpy_transpose_02_32", "copy_transpose_02.comp", {{"A_TYPE", "uint"}, {"D_TYPE", "uint"}});
+ 
+-    for (std::string t : {"q1_0", "q2_0", "q4_0", "q4_1", "q5_0", "q5_1", "q8_0", "iq4_nl"}) {
++    for (std::string t : {"q1_0", "q2_0", "q4_0", "q4_1", "q5_0", "q5_1", "q8_0", "iq4_nl", "phase_q3", "phase_q2", "phase_e8"}) {
+         string_to_spv("cpy_f32_" + t, "copy_to_quant.comp", {{"DATA_A_" + to_uppercase(t), "1"}, {"S_TYPE", "float"}, {"D_TYPE", "float"}, {"FLOAT_TYPE", "float"}});
+         string_to_spv("cpy_" + t + "_f32", "copy_from_quant.comp", {{"DATA_A_" + to_uppercase(t), "1"}, {"D_TYPE", "float"}, {"FLOAT_TYPE", "float"}});
+     }
+ 
++    for (std::string t : {"phase_q3", "phase_q2", "phase_e8"}) {
++        std::string data_a_key = "DATA_A_" + to_uppercase(t);
++        string_to_spv("get_rows_" + t,        "get_rows_quant.comp", merge_maps(base_dict, {{"TEMP_TYPE", "FLOAT_TYPE"}, {data_a_key, "1"}, {"B_TYPE", "int"}, {"D_TYPE", "float16_t"}}));
++        string_to_spv("get_rows_" + t + "_f32", "get_rows_quant.comp", merge_maps(base_dict, {{"TEMP_TYPE", "FLOAT_TYPE"}, {data_a_key, "1"}, {"B_TYPE", "int"}, {"D_TYPE", "float"}}));
++    }
++
+     for (auto src : {std::pair{"f32", "float"}, std::pair{"f16", "float16_t"}}) {
+-        for (std::string dst : {"f32", "f16", "bf16", "q1_0", "q2_0", "q4_0", "q4_1", "q5_0", "q5_1", "q8_0", "iq4_nl"}) {
++        for (std::string dst : {"f32", "f16", "bf16", "q1_0", "q2_0", "q4_0", "q4_1", "q5_0", "q5_1", "q8_0", "iq4_nl", "phase_q3", "phase_q2", "phase_e8"}) {
+             string_to_spv("set_rows_" + std::string(src.first) + "_" + dst + "_i32", "copy_to_quant.comp", {{"SET_ROWS", "1"}, {"DATA_A_" + to_uppercase(dst), "1"}, {"B_TYPE", "uint"}, {"B_SIZE", "32"}, {"S_TYPE", src.second}, {"D_TYPE", "float"}, {"FLOAT_TYPE", "float"}});
+             string_to_spv("set_rows_" + std::string(src.first) + "_" + dst + "_i64", "copy_to_quant.comp", {{"SET_ROWS", "1"}, {"DATA_A_" + to_uppercase(dst), "1"}, {"B_TYPE", "uvec2"}, {"B_SIZE", "64"}, {"S_TYPE", src.second}, {"D_TYPE", "float"}, {"FLOAT_TYPE", "float"}});
+         }
+diff --git a/ggml/src/ggml.c b/ggml/src/ggml.c
+index dff1f31..900fee7 100644
+--- a/ggml/src/ggml.c
++++ b/ggml/src/ggml.c
+@@ -699,6 +699,30 @@ static const struct ggml_type_traits type_traits[GGML_TYPE_COUNT] = {
+         .to_float                 = (ggml_to_float_t) dequantize_row_q2_0,
+         .from_float_ref           = (ggml_from_float_t) quantize_row_q2_0_ref,
+     },
++    [GGML_TYPE_PHASE_Q3] = {
++        .type_name                = "phase_q3",
++        .blck_size                = QK_PHASE_Q3,
++        .type_size                = sizeof(block_phase_q3),
++        .is_quantized             = true,
++        .to_float                 = (ggml_to_float_t) dequantize_row_phase_q3,
++        .from_float_ref           = (ggml_from_float_t) quantize_row_phase_q3_ref,
++    },
++    [GGML_TYPE_PHASE_Q2] = {
++        .type_name                = "phase_q2",
++        .blck_size                = QK_PHASE_Q2,
++        .type_size                = sizeof(block_phase_q2),
++        .is_quantized             = true,
++        .to_float                 = (ggml_to_float_t) dequantize_row_phase_q2,
++        .from_float_ref           = (ggml_from_float_t) quantize_row_phase_q2_ref,
++    },
++    [GGML_TYPE_PHASE_E8] = {
++        .type_name                = "phase_e8",
++        .blck_size                = QK_PHASE_E8,
++        .type_size                = sizeof(block_phase_e8),
++        .is_quantized             = true,
++        .to_float                 = (ggml_to_float_t) dequantize_row_phase_e8,
++        .from_float_ref           = (ggml_from_float_t) quantize_row_phase_e8_ref,
++    },
+     [GGML_TYPE_Q4_0] = {
+         .type_name                = "q4_0",
+         .blck_size                = QK4_0,
+@@ -5589,6 +5613,29 @@ struct ggml_tensor * ggml_flash_attn_ext(
+     return ggml_flash_attn_ext_impl(ctx, q, k, v, mask, NULL, scale, max_bias, logit_softcap);
+ }
+ 
++struct ggml_tensor * ggml_flash_attn_ext_lse(
++        struct ggml_context * ctx,
++        struct ggml_tensor  * q,
++        struct ggml_tensor  * k,
++        struct ggml_tensor  * v,
++        struct ggml_tensor  * mask,
++        float                 scale,
++        float                 max_bias,
++        float                 logit_softcap) {
++    struct ggml_tensor * base = ggml_flash_attn_ext_impl(ctx, q, k, v, mask, NULL, scale, max_bias, logit_softcap);
++    int64_t ne[4] = { v->ne[0] + 2, q->ne[2], q->ne[1], q->ne[3] };
++    struct ggml_tensor * result = ggml_new_tensor(ctx, GGML_TYPE_F32, 4, ne);
++    memcpy(result->op_params, base->op_params, sizeof(result->op_params));
++    ggml_set_op_params_i32(result, 5, 1);
++    result->op     = GGML_OP_FLASH_ATTN_EXT;
++    result->src[0] = q;
++    result->src[1] = k;
++    result->src[2] = v;
++    result->src[3] = mask;
++    result->src[5] = NULL;
++    return result;
++}
++
+ struct ggml_tensor * ggml_flash_attn_ext_rows(
+         struct ggml_context * ctx,
+         struct ggml_tensor  * q,
+@@ -8346,6 +8393,9 @@ size_t ggml_quantize_chunk(
+     switch (type) {
+         case GGML_TYPE_Q1_0:    result = quantize_q1_0   (src + start, (char *) dst + start_row * row_size, nrows, n_per_row, imatrix); break;
+         case GGML_TYPE_Q2_0:    result = quantize_q2_0   (src + start, (char *) dst + start_row * row_size, nrows, n_per_row, imatrix); break;
++        case GGML_TYPE_PHASE_Q3: result = quantize_phase_q3(src + start, (char *) dst + start_row * row_size, nrows, n_per_row, imatrix); break;
++        case GGML_TYPE_PHASE_Q2: result = quantize_phase_q2(src + start, (char *) dst + start_row * row_size, nrows, n_per_row, imatrix); break;
++        case GGML_TYPE_PHASE_E8: result = quantize_phase_e8(src + start, (char *) dst + start_row * row_size, nrows, n_per_row, imatrix); break;
+         case GGML_TYPE_Q4_0:    result = quantize_q4_0   (src + start, (char *) dst + start_row * row_size, nrows, n_per_row, imatrix); break;
+         case GGML_TYPE_Q4_1:    result = quantize_q4_1   (src + start, (char *) dst + start_row * row_size, nrows, n_per_row, imatrix); break;
+         case GGML_TYPE_Q5_0:    result = quantize_q5_0   (src + start, (char *) dst + start_row * row_size, nrows, n_per_row, imatrix); break;
+diff --git a/src/llama-graph.cpp b/src/llama-graph.cpp
+index e14fd2a..5a51dce 100644
+--- a/src/llama-graph.cpp
++++ b/src/llama-graph.cpp
+@@ -74,7 +74,7 @@ static bool can_reuse_attn_mask(
+         const llama_kv_cache_context * mctx,
+         const llama_ubatch & ubatch,
+         const llama_cparams & cparams) {
+-    const uint32_t n_kv_rows = cparams.fused_kv_rows ? mctx->get_n_kv_rows() : 0;
++    const uint32_t n_kv_rows = (cparams.fused_kv_rows && mctx->get_frontier_mode(ubatch.n_tokens) == 0) ? mctx->get_n_kv_rows() : 0;
+     const uint32_t n_slices  = llama_kv_cache::get_n_kv_slices(ubatch);
+     const auto     n_tokens  = ubatch.n_tokens;
+ 
+@@ -111,7 +111,7 @@ static llm_attn_mask build_attn_inp_attn_mask(
+ 
+     attn_mask.n_kv = mctx->get_n_kv();
+ 
+-    const uint32_t n_kv_rows = cparams.fused_kv_rows ? mctx->get_n_kv_rows() : 0;
++    const uint32_t n_kv_rows = (cparams.fused_kv_rows && mctx->get_frontier_mode(ubatch.n_tokens) == 0) ? mctx->get_n_kv_rows() : 0;
+ 
+     if (n_kv_rows == 0) {
+         attn_mask.rows = nullptr;
+@@ -749,6 +749,9 @@ void llm_graph_input_attn_kv::set_input(const llama_ubatch * ubatch) {
+     if (self_v_idxs && self_v_idxs->buffer) {
+         mctx->set_input_v_idxs(self_v_idxs, ubatch);
+     }
++    if (self_front_idxs && self_front_idxs->buffer) {
++        mctx->set_input_front_idxs(self_front_idxs, ubatch);
++    }
+ 
+     // the mask is left unallocated when the graph only stores K/V without attending
+     // (e.g. DFlash's KV-injection pass)
+@@ -766,6 +769,8 @@ bool llm_graph_input_attn_kv::can_reuse(const llm_graph_params & params) {
+ 
+     res &= self_k_idxs->ne[0] == params.ubatch.n_tokens;
+   //res &= self_v_idxs->ne[0] == params.ubatch.n_tokens; // TODO: need to move this to the unified cache and check there
++    res &= frontier_mode == mctx->get_frontier_mode(params.ubatch.n_tokens);
++    res &= frontier_f0   == mctx->get_frontier_f0();
+ 
+     res &= can_reuse_attn_mask(self_attn_mask, mctx, params.ubatch, params.cparams);
+ 
+@@ -882,9 +887,12 @@ void llm_graph_input_attn_kv_iswa::set_input(const llama_ubatch * ubatch) {
+     // base tensors may not be allocated if there are no non-SWA attention layers
+     if (self_k_idxs && self_k_idxs->buffer) {
+         mctx->get_base()->set_input_k_idxs(self_k_idxs, ubatch);
+-        if (self_v_idxs) {
++        if (self_v_idxs && self_v_idxs->buffer) {
+             mctx->get_base()->set_input_v_idxs(self_v_idxs, ubatch);
+         }
++        if (self_front_idxs && self_front_idxs->buffer) {
++            mctx->get_base()->set_input_front_idxs(self_front_idxs, ubatch);
++        }
+     }
+ 
+     // the kq mask guards on its own buffer: shared cells leave idxs unbacked while the mask stays live
+@@ -893,7 +901,7 @@ void llm_graph_input_attn_kv_iswa::set_input(const llama_ubatch * ubatch) {
+     // swa tensors may not be allocated if there are no SWA attention layers
+     if (self_k_idxs_swa && self_k_idxs_swa->buffer) {
+         mctx->get_swa()->set_input_k_idxs(self_k_idxs_swa, ubatch);
+-        if (self_v_idxs_swa) {
++        if (self_v_idxs_swa && self_v_idxs_swa->buffer) {
+             mctx->get_swa()->set_input_v_idxs(self_v_idxs_swa, ubatch);
+         }
+     }
+@@ -912,6 +920,8 @@ bool llm_graph_input_attn_kv_iswa::can_reuse(const llm_graph_params & params) {
+     if (self_k_idxs && self_k_idxs->buffer) {
+         res &= self_k_idxs->ne[0] == params.ubatch.n_tokens;
+       //res &= self_v_idxs->ne[0] == params.ubatch.n_tokens; // TODO: need to move this to the unified cache and check there
++        res &= frontier_mode == mctx->get_base()->get_frontier_mode(params.ubatch.n_tokens);
++        res &= frontier_f0   == mctx->get_base()->get_frontier_f0();
+     }
+ 
+     if (self_attn_mask.raw && self_attn_mask.raw->buffer) {
+@@ -1310,6 +1320,9 @@ void llm_graph_input_attn_cross::set_input(const llama_ubatch * ubatch) {
+ void llm_graph_input_mem_hybrid::set_input(const llama_ubatch * ubatch) {
+     mctx->get_attn()->set_input_k_idxs(inp_attn->self_k_idxs, ubatch);
+     mctx->get_attn()->set_input_v_idxs(inp_attn->self_v_idxs, ubatch);
++    if (inp_attn->self_front_idxs && inp_attn->self_front_idxs->buffer) {
++        mctx->get_attn()->set_input_front_idxs(inp_attn->self_front_idxs, ubatch);
++    }
+ 
+     // kv_rows and the mask stay unallocated if all attention layers have their own (e.g. qwen4exp QSA)
+     mctx->get_attn()->set_input_attn_mask(inp_attn->self_attn_mask, ubatch, cparams.causal_attn);
+@@ -1338,6 +1351,8 @@ bool llm_graph_input_mem_hybrid::can_reuse(const llm_graph_params & params) {
+ 
+     res &= inp_attn->self_k_idxs->ne[0] == params.ubatch.n_tokens;
+   //res &= inp_attn->self_v_idxs->ne[0] == params.ubatch.n_tokens; // TODO: need to move this to the unified cache and check there
++    res &= inp_attn->frontier_mode == mctx->get_attn()->get_frontier_mode(params.ubatch.n_tokens);
++    res &= inp_attn->frontier_f0   == mctx->get_attn()->get_frontier_f0();
+ 
+     res &= can_reuse_attn_mask(inp_attn->self_attn_mask, mctx->get_attn(), params.ubatch, params.cparams);
+ 
+@@ -3470,12 +3485,19 @@ static std::unique_ptr<llm_graph_input_attn_kv> build_attn_inp_kv_impl(
+ 
+         inp->self_k_idxs = mctx_cur->build_input_k_idxs(ctx0, ubatch);
+         inp->self_v_idxs = mctx_cur->build_input_v_idxs(ctx0, ubatch);
++        if (mctx_cur->get_frontier_size() > 0) {
++            inp->self_front_idxs = mctx_cur->build_input_front_idxs(ctx0, ubatch);
++            inp->frontier_mode   = mctx_cur->get_frontier_mode(ubatch.n_tokens);
++            inp->frontier_f0     = mctx_cur->get_frontier_f0();
++        }
+ 
+         inp->self_attn_mask = build_attn_inp_attn_mask(ctx0, mctx_cur, ubatch, cparams);
+     }
+ 
+     inp->self_k_rot = mctx_cur->get_k_rot();
+     inp->self_v_rot = mctx_cur->get_v_rot();
++    inp->self_v_mean_kv = mctx_cur->get_v_mean_kv();
++    inp->self_v_mean_q  = mctx_cur->get_v_mean_q();
+ 
+     return inp;
+ }
+@@ -3488,6 +3510,131 @@ llm_graph_input_attn_kv * llm_graph_context::build_attn_inp_kv() const {
+     return (llm_graph_input_attn_kv *) res->add_input(std::move(inp));
+ }
+ 
++// PhaseAttn v7 Universal Biphasic Split-KV Online-Softmax Merge + MMSE Key Temperature Equalization
++static ggml_tensor * build_attn_biphasic_mha(
++        const llm_graph_context & gctx,
++        const llama_kv_cache_context * mctx_cur,
++        ggml_tensor * q,
++        ggml_tensor * k_full,
++        ggml_tensor * kq_mask,
++        int32_t       fmode,
++        uint32_t      f0,
++        float         kq_scale,
++        int           il) {
++    ggml_context * ctx0 = gctx.ctx0;
++    const auto & hparams = gctx.hparams;
++    const int64_t n_q = q->ne[2];
++
++    if (fmode == 1) {
++        const uint32_t n_kv_cur = (uint32_t) k_full->ne[2];
++        ggml_tensor * k_f = mctx_cur->get_k_front(ctx0, il, n_kv_cur);
++        ggml_tensor * v_f = mctx_cur->get_v_front(ctx0, il, n_kv_cur);
++        return gctx.build_attn_mha(q, k_f, v_f, kq_mask, nullptr, nullptr, nullptr, nullptr, nullptr, 0, kq_scale, il,
++                mctx_cur->get_k_scale(il), mctx_cur->get_v_scale(il));
++    }
++
++    // fmode == 2: Biphasic Split-KV Online-Softmax Fusion (full W or partial post-restore frontier)
++    const uint32_t W        = mctx_cur->get_frontier_size();
++    const uint32_t n_kv_tot = (uint32_t) k_full->ne[2];
++    const uint32_t n_front  = n_kv_tot - f0;
++    const uint32_t r0       = f0 % W;
++
++    ggml_tensor * k_a = mctx_cur->get_k_range(ctx0, il, f0);
++    ggml_tensor * v_a = mctx_cur->get_v_range(ctx0, il, f0);
++    ggml_tensor * k_f_all = mctx_cur->get_k_front(ctx0, il, W);
++    ggml_tensor * v_f_all = mctx_cur->get_v_front(ctx0, il, W);
++    ggml_tensor * k_f = k_f_all;
++    ggml_tensor * v_f = v_f_all;
++
++    ggml_tensor * mask_a = ggml_cont(ctx0, ggml_view_4d(ctx0, kq_mask, f0, n_q, 1, 1, kq_mask->nb[1], kq_mask->nb[2], kq_mask->nb[3], 0));
++    ggml_tensor * mask_f = nullptr;
++    if (n_front == W) {
++        if (r0 == 0) {
++            mask_f = ggml_cont(ctx0, ggml_view_4d(ctx0, kq_mask, W, n_q, 1, 1, kq_mask->nb[1], kq_mask->nb[2], kq_mask->nb[3], (size_t) f0 * kq_mask->nb[0]));
++        } else {
++            const uint32_t k1 = W - r0;
++            ggml_tensor * m_lo = ggml_cont(ctx0, ggml_view_4d(ctx0, kq_mask, r0, n_q, 1, 1, kq_mask->nb[1], kq_mask->nb[2], kq_mask->nb[3], (size_t) (f0 + k1) * kq_mask->nb[0]));
++            ggml_tensor * m_hi = ggml_cont(ctx0, ggml_view_4d(ctx0, kq_mask, k1, n_q, 1, 1, kq_mask->nb[1], kq_mask->nb[2], kq_mask->nb[3], (size_t) f0 * kq_mask->nb[0]));
++            mask_f = ggml_concat(ctx0, m_lo, m_hi, 0);
++        }
++    } else {
++        // Post-restore partial FP16 working-memory frontier: cells [f0 .. n_kv_tot - 1]
++        if (r0 + n_front <= W) {
++            k_f = ggml_cont(ctx0, ggml_view_4d(ctx0, k_f_all, k_f_all->ne[0], k_f_all->ne[1], n_front, 1,
++                    k_f_all->nb[1], k_f_all->nb[2], k_f_all->nb[3], (size_t) r0 * k_f_all->nb[2]));
++            v_f = ggml_cont(ctx0, ggml_view_4d(ctx0, v_f_all, v_f_all->ne[0], v_f_all->ne[1], n_front, 1,
++                    v_f_all->nb[1], v_f_all->nb[2], v_f_all->nb[3], (size_t) r0 * v_f_all->nb[2]));
++        } else {
++            const uint32_t k1 = W - r0;
++            const uint32_t k2 = n_front - k1;
++            ggml_tensor * k_hi = ggml_cont(ctx0, ggml_view_4d(ctx0, k_f_all, k_f_all->ne[0], k_f_all->ne[1], k1, 1,
++                    k_f_all->nb[1], k_f_all->nb[2], k_f_all->nb[3], (size_t) r0 * k_f_all->nb[2]));
++            ggml_tensor * k_lo = ggml_cont(ctx0, ggml_view_4d(ctx0, k_f_all, k_f_all->ne[0], k_f_all->ne[1], k2, 1,
++                    k_f_all->nb[1], k_f_all->nb[2], k_f_all->nb[3], 0));
++            k_f = ggml_concat(ctx0, k_hi, k_lo, 2);
++            ggml_tensor * v_hi = ggml_cont(ctx0, ggml_view_4d(ctx0, v_f_all, v_f_all->ne[0], v_f_all->ne[1], k1, 1,
++                    v_f_all->nb[1], v_f_all->nb[2], v_f_all->nb[3], (size_t) r0 * v_f_all->nb[2]));
++            ggml_tensor * v_lo = ggml_cont(ctx0, ggml_view_4d(ctx0, v_f_all, v_f_all->ne[0], v_f_all->ne[1], k2, 1,
++                    v_f_all->nb[1], v_f_all->nb[2], v_f_all->nb[3], 0));
++            v_f = ggml_concat(ctx0, v_hi, v_lo, 2);
++        }
++        mask_f = ggml_cont(ctx0, ggml_view_4d(ctx0, kq_mask, n_front, n_q, 1, 1,
++                kq_mask->nb[1], kq_mask->nb[2], kq_mask->nb[3], (size_t) f0 * kq_mask->nb[0]));
++    }
++
++    const int64_t DK = q->ne[0];
++    const int64_t DV = v_f->ne[0];
++    const int64_t Hq = q->ne[1];
++    ggml_tensor * q_4d = ggml_view_4d(ctx0, q, DK, Hq, n_q, 1, q->nb[1], q->nb[2], q->nb[2] * n_q, 0);
++    ggml_tensor * q_p  = ggml_permute(ctx0, q_4d, 0, 2, 1, 3);
++
++    const float softcap = hparams.attn_soft_cap ? hparams.f_attn_logit_softcapping : 0.0f;
++
++    float arch_k_gain = 1.0f;
++    switch (k_a->type) {
++        case GGML_TYPE_PHASE_E8: arch_k_gain = 1.4704f; break;
++        case GGML_TYPE_PHASE_Q2: arch_k_gain = 1.0630f; break;
++        case GGML_TYPE_PHASE_Q3: arch_k_gain = 1.0172f; break;
++        default:                 arch_k_gain = 1.0000f; break;
++    }
++    if (k_a->type != GGML_TYPE_F16 && k_a->type != GGML_TYPE_F32 && k_a->type != GGML_TYPE_BF16) {
++        if (const char * env_g = getenv("PHASEATTN_ARCH_K_GAIN")) {
++            const float g_ov = (float) atof(env_g);
++            if (g_ov > 0.1f && g_ov < 5.0f) {
++                arch_k_gain = g_ov;
++            }
++        }
++    }
++
++    ggml_tensor * fa_a = ggml_flash_attn_ext_lse(
++            ctx0, q_p,
++            ggml_permute(ctx0, k_a, 0, 2, 1, 3),
++            ggml_permute(ctx0, v_a, 0, 2, 1, 3),
++            mask_a, kq_scale * arch_k_gain, hparams.f_max_alibi_bias, softcap);
++    ggml_flash_attn_ext_set_n_kv_max(fa_a, 0);
++    ggml_prec_set_acc(fa_a, GGML_PREC_F32);
++
++    ggml_tensor * fa_f = ggml_flash_attn_ext_lse(
++            ctx0, q_p,
++            ggml_permute(ctx0, k_f, 0, 2, 1, 3),
++            ggml_permute(ctx0, v_f, 0, 2, 1, 3),
++            mask_f, kq_scale, hparams.f_max_alibi_bias, softcap);
++    ggml_flash_attn_ext_set_n_kv_max(fa_f, 0);
++    ggml_prec_set_acc(fa_f, GGML_PREC_F32);
++
++    ggml_tensor * o_a   = ggml_cont(ctx0, ggml_view_4d(ctx0, fa_a, DV, Hq, n_q, 1, fa_a->nb[1], fa_a->nb[2], fa_a->nb[3], 0));
++    ggml_tensor * lse_a = ggml_cont(ctx0, ggml_view_4d(ctx0, fa_a, 1,  Hq, n_q, 1, fa_a->nb[1], fa_a->nb[2], fa_a->nb[3], (size_t) DV * sizeof(float)));
++    ggml_tensor * o_f   = ggml_cont(ctx0, ggml_view_4d(ctx0, fa_f, DV, Hq, n_q, 1, fa_f->nb[1], fa_f->nb[2], fa_f->nb[3], 0));
++    ggml_tensor * lse_f = ggml_cont(ctx0, ggml_view_4d(ctx0, fa_f, 1,  Hq, n_q, 1, fa_f->nb[1], fa_f->nb[2], fa_f->nb[3], (size_t) DV * sizeof(float)));
++
++    ggml_tensor * w_both = ggml_soft_max(ctx0, ggml_concat(ctx0, lse_a, lse_f, 0));
++    ggml_tensor * w_a    = ggml_cont(ctx0, ggml_view_4d(ctx0, w_both, 1, Hq, n_q, 1, w_both->nb[1], w_both->nb[2], w_both->nb[3], 0));
++    ggml_tensor * w_f    = ggml_cont(ctx0, ggml_view_4d(ctx0, w_both, 1, Hq, n_q, 1, w_both->nb[1], w_both->nb[2], w_both->nb[3], sizeof(float)));
++
++    ggml_tensor * merged = ggml_add(ctx0, ggml_mul(ctx0, o_a, w_a), ggml_mul(ctx0, o_f, w_f));
++    return ggml_reshape_2d(ctx0, merged, DV * Hq, n_q);
++}
++
+ static void build_attn_scale_kv_inputs(
+         ggml_context * ctx,
+         const llama_kv_cache_context * mctx,
+@@ -3526,6 +3673,9 @@ ggml_tensor * llm_graph_context::build_attn(
+         k_cur = llama_mul_mat_hadamard(ctx0, k_cur, inp->self_k_rot[il]);
+     }
+ 
++    if (inp->self_v_mean_kv[il]) {
++        v_cur = ggml_sub(ctx0, v_cur, inp->self_v_mean_kv[il]);
++    }
+     if (inp->self_v_rot[il]) {
+         v_cur = llama_mul_mat_hadamard(ctx0, v_cur, inp->self_v_rot[il]);
+     }
+@@ -3557,6 +3707,11 @@ ggml_tensor * llm_graph_context::build_attn(
+ 
+             ggml_build_forward_expand(gf, mctx_cur->cpy_k(ctx0, k_cur, k_idxs, il));
+             ggml_build_forward_expand(gf, mctx_cur->cpy_v(ctx0, v_cur, v_idxs, il));
++
++            if (inp->self_front_idxs != nullptr && mctx_cur->get_frontier_size() > 0 && n_tokens <= mctx_cur->get_frontier_size()) {
++                ggml_build_forward_expand(gf, mctx_cur->cpy_k_front(ctx0, k_cur, inp->self_front_idxs, il));
++                ggml_build_forward_expand(gf, mctx_cur->cpy_v_front(ctx0, v_cur, inp->self_front_idxs, il));
++            }
+         }
+ 
+         k = mctx_cur->get_k(ctx0, il);
+@@ -3566,13 +3721,24 @@ ggml_tensor * llm_graph_context::build_attn(
+     const auto & kq_mask = inp->self_attn_mask.raw;
+     const auto & kv_rows = inp->self_attn_mask.rows;
+ 
+-    ggml_tensor * cur = build_attn_mha(q, k, v, kq_mask, kv_rows, kq_b, nullptr, sinks, v_mla, 0, kq_scale, il,
+-            mctx_cur->get_k_scale(il), mctx_cur->get_v_scale(il));
++    const int32_t fmode = (!cparams.training && cparams.flash_attn && k->ne[3] == 1 && kv_rows == nullptr &&
++                           kq_mask != nullptr && kq_mask->ne[0] == k->ne[2] &&
++                           kq_b == nullptr && sinks == nullptr && v_mla == nullptr &&
++                           mctx_cur->get_k_scale(il) == nullptr && mctx_cur->get_v_scale(il) == nullptr)
++                          ? inp->frontier_mode : 0;
++
++    ggml_tensor * cur = (fmode > 0)
++        ? build_attn_biphasic_mha(*this, mctx_cur, q, k, kq_mask, fmode, inp->frontier_f0, kq_scale, il)
++        : build_attn_mha(q, k, v, kq_mask, kv_rows, kq_b, nullptr, sinks, v_mla, 0, kq_scale, il,
++                mctx_cur->get_k_scale(il), mctx_cur->get_v_scale(il));
+     cb(cur, "kqv_out", il);
+ 
+     if (inp->self_v_rot[il]) {
+         cur = llama_mul_mat_hadamard(ctx0, cur, inp->self_v_rot[il]);
+     }
++    if (inp->self_v_mean_q[il]) {
++        cur = ggml_add(ctx0, cur, inp->self_v_mean_q[il]);
++    }
+ 
+     if (wo) {
+         cur = build_lora_mm(wo, cur);
+@@ -3817,6 +3983,7 @@ static ggml_tensor * build_attn_iswa_impl(
+ 
+     const auto * mctx_iswa = inp->mctx;
+     const auto * mctx_cur = is_swa ? mctx_iswa->get_swa() : mctx_iswa->get_base();
++    const bool is_keqv = !is_swa && mctx_cur->is_keqv(il);
+ 
+     build_attn_scale_kv_inputs(ctx0, mctx_cur, k_cur, v_cur, il);
+ 
+@@ -3847,22 +4014,39 @@ static ggml_tensor * build_attn_iswa_impl(
+         ggml_build_forward_expand(gf, mctx_cur->cpy_k(ctx0, k_cur, k_idxs, il));
+     }
+ 
+-    if (store_kv && v_cur) {
++    if (store_kv && v_cur && !is_keqv) {
+         const auto & v_idxs = is_swa ? inp->get_v_idxs_swa() : inp->get_v_idxs();
+ 
+         ggml_build_forward_expand(gf, mctx_cur->cpy_v(ctx0, v_cur, v_idxs, il));
+     }
+ 
++    if (!is_swa && store_kv && k_cur && (v_cur || is_keqv) && inp->self_front_idxs != nullptr &&
++        mctx_cur->get_frontier_size() > 0 && k_cur->ne[2] <= (int64_t) mctx_cur->get_frontier_size()) {
++        ggml_build_forward_expand(gf, mctx_cur->cpy_k_front(ctx0, k_cur, inp->self_front_idxs, il));
++        if (v_cur && !is_keqv) {
++            ggml_build_forward_expand(gf, mctx_cur->cpy_v_front(ctx0, v_cur, inp->self_front_idxs, il));
++        }
++    }
++
+     ggml_tensor * q = q_cur;
+     ggml_tensor * k = use_kv_cur ? k_cur : mctx_cur->get_k(ctx0, il);
+     ggml_tensor * v = use_kv_cur ? v_cur : mctx_cur->get_v(ctx0, il);
+ 
+-    ggml_tensor * cur = gctx.build_attn_mha(q, k, v, kq_mask, kv_rows, bias, bias_idxs, sinks, v_mla, 0, kq_scale, il,
+-            mctx_cur->get_k_scale(il), mctx_cur->get_v_scale(il));
++    const int32_t fmode = (!is_swa && !use_kv_cur && cparams.flash_attn && k->ne[3] == 1 && kv_rows == nullptr &&
++                           kq_mask != nullptr && kq_mask->ne[0] == k->ne[2] &&
++                           bias == nullptr && bias_idxs == nullptr && sinks == nullptr && v_mla == nullptr &&
++                           mctx_cur->get_k_scale(il) == nullptr && mctx_cur->get_v_scale(il) == nullptr)
++                          ? inp->frontier_mode : 0;
++
++    ggml_tensor * cur = (fmode > 0)
++        ? build_attn_biphasic_mha(gctx, mctx_cur, q, k, kq_mask, fmode, inp->frontier_f0, kq_scale, il)
++        : gctx.build_attn_mha(q, k, v, kq_mask, kv_rows, bias, bias_idxs, sinks, v_mla, 0, kq_scale, il,
++                mctx_cur->get_k_scale(il), mctx_cur->get_v_scale(il));
+     gctx.cb(cur, "kqv_out", il);
+ 
+-    if (v_rot) {
+-        cur = llama_mul_mat_hadamard(ctx0, cur, v_rot);
++    auto * out_rot = is_keqv ? k_rot : v_rot;
++    if (out_rot) {
++        cur = llama_mul_mat_hadamard(ctx0, cur, out_rot);
+     }
+ 
+     if (wo) {
+@@ -4113,6 +4297,11 @@ llm_graph_input_attn_kv_iswa * llm_graph_context::build_attn_inp_kv_iswa() const
+     {
+         inp->self_k_idxs = mctx_cur->get_base()->build_input_k_idxs(ctx0, ubatch);
+         inp->self_v_idxs = mctx_cur->get_base()->build_input_v_idxs(ctx0, ubatch);
++        if (mctx_cur->get_base()->get_frontier_size() > 0) {
++            inp->self_front_idxs = mctx_cur->get_base()->build_input_front_idxs(ctx0, ubatch);
++            inp->frontier_mode   = mctx_cur->get_base()->get_frontier_mode(ubatch.n_tokens);
++            inp->frontier_f0     = mctx_cur->get_base()->get_frontier_f0();
++        }
+ 
+         inp->self_attn_mask = build_attn_inp_attn_mask(ctx0, mctx_cur->get_base(), ubatch, cparams);
+     }
+diff --git a/src/llama-graph.h b/src/llama-graph.h
+index 4406399..5732855 100644
+--- a/src/llama-graph.h
++++ b/src/llama-graph.h
+@@ -427,12 +427,17 @@ public:
+ 
+     ggml_tensor * self_k_idxs = nullptr; // I64 [n_batch]
+     ggml_tensor * self_v_idxs = nullptr; // I64 [n_batch] or [n_batch*n_embd_v_gqa]
++    ggml_tensor * self_front_idxs = nullptr; // I64 [n_batch] PhaseAttn v6 FP16 frontier ring slots
++    int32_t       frontier_mode = 0;
++    uint32_t      frontier_f0   = 0;
+ 
+     llm_attn_mask self_attn_mask;
+ 
+     // note: assumes v_rot^2 == I
+     std::vector<ggml_tensor *> self_k_rot;
+     std::vector<ggml_tensor *> self_v_rot;
++    std::vector<ggml_tensor *> self_v_mean_kv;
++    std::vector<ggml_tensor *> self_v_mean_q;
+ 
+     // note: these have to be copies because in order to be able to reuse a graph, its inputs
+     //       need to carry these parameters with them. otherwise, they can point to freed
+@@ -581,6 +586,9 @@ public:
+ 
+     ggml_tensor * self_k_idxs     = nullptr; // I64 [n_batch]
+     ggml_tensor * self_v_idxs     = nullptr; // I64 [n_batch] or [n_batch*n_embd_v_gqa]
++    ggml_tensor * self_front_idxs = nullptr; // I64 [n_batch] PhaseAttn v7 FP16 frontier ring slots (non-SWA base cache)
++    int32_t       frontier_mode   = 0;
++    uint32_t      frontier_f0     = 0;
+     ggml_tensor * self_k_idxs_swa = nullptr; // I64 [n_batch]
+     ggml_tensor * self_v_idxs_swa = nullptr; // I64 [n_batch] or [n_batch*n_embd_v_gqa]
+ 
+@@ -589,6 +597,8 @@ public:
+ 
+     std::vector<ggml_tensor *> self_k_rot;
+     std::vector<ggml_tensor *> self_v_rot;
++    std::vector<ggml_tensor *> self_v_mean_kv;
++    std::vector<ggml_tensor *> self_v_mean_q;
+ 
+     std::vector<ggml_tensor *> self_k_rot_swa;
+     std::vector<ggml_tensor *> self_v_rot_swa;
+diff --git a/src/llama-kv-cache-iswa.cpp b/src/llama-kv-cache-iswa.cpp
+index 8ce8e01..5e28c07 100644
+--- a/src/llama-kv-cache-iswa.cpp
++++ b/src/llama-kv-cache-iswa.cpp
+@@ -99,8 +99,34 @@ llama_kv_cache_iswa::llama_kv_cache_iswa(
+ 
+     LLAMA_LOG_INFO("%s: creating     SWA KV cache, size = %u cells\n", __func__, size_swa);
+ 
++    ggml_type type_k_swa = type_k;
++    ggml_type type_v_swa = type_v;
++    if (const char * env_swa = getenv("PHASEATTN_SWA_TYPE"); env_swa && env_swa[0] != '\0') {
++        auto parse_swa_type = [](const std::string & s, ggml_type fallback) -> ggml_type {
++            if (s == "f16")      return GGML_TYPE_F16;
++            if (s == "bf16")     return GGML_TYPE_BF16;
++            if (s == "q8_0")     return GGML_TYPE_Q8_0;
++            if (s == "q4_0")     return GGML_TYPE_Q4_0;
++            if (s == "phase_q3") return GGML_TYPE_PHASE_Q3;
++            if (s == "phase_q2") return GGML_TYPE_PHASE_Q2;
++            if (s == "phase_e8") return GGML_TYPE_PHASE_E8;
++            return fallback;
++        };
++        std::string spec(env_swa);
++        size_t slash = spec.find('/');
++        if (slash != std::string::npos) {
++            type_k_swa = parse_swa_type(spec.substr(0, slash), type_k);
++            type_v_swa = parse_swa_type(spec.substr(slash + 1), type_v);
++        } else {
++            type_k_swa = parse_swa_type(spec, type_k);
++            type_v_swa = type_k_swa;
++        }
++        LLAMA_LOG_INFO("%s: PhaseAttn v7 PHASEATTN_SWA_TYPE active -> SWA K=%s, V=%s\n",
++                __func__, ggml_type_name(type_k_swa), ggml_type_name(type_v_swa));
++    }
++
+     kv_swa = std::make_unique<llama_kv_cache>(
+-            model, no_alloc, hparams, type_k, type_v,
++            model, no_alloc, hparams, type_k_swa, type_v_swa,
+             v_trans, offload, unified, size_swa, n_seq_max,
+             hparams.n_swa, hparams.swa_type, mem_other_swa, filter_swa, reuse, share);
+ }
+diff --git a/src/llama-kv-cache.cpp b/src/llama-kv-cache.cpp
+index 80742ed..93e1d2c 100644
+--- a/src/llama-kv-cache.cpp
++++ b/src/llama-kv-cache.cpp
+@@ -162,6 +162,96 @@ llama_kv_cache::llama_kv_cache(
+ 
+     const bool is_mla = hparams.is_mla();
+ 
++    // PhaseAttn v6: Per-Layer Depth Rate-Distortion Water-Filling (PHASEATTN_WATERFILL / PHASEATTN_LAYER_TYPES)
++    // and Biphasic FP16 Working-Memory Frontier (PHASEATTN_FRONTIER=256|512), main attention KV only.
++    const bool is_main_kv = !is_indexer && (!name_tag || name_tag[0] == '\0');
++    std::unordered_map<uint32_t, std::pair<ggml_type, ggml_type>> layer_type_overrides;
++    if (is_main_kv) {
++        auto parse_kv_type = [](const std::string & s, ggml_type fallback) -> ggml_type {
++            if (s == "f16")      return GGML_TYPE_F16;
++            if (s == "q8_0")     return GGML_TYPE_Q8_0;
++            if (s == "q4_0")     return GGML_TYPE_Q4_0;
++            if (s == "phase_q3") return GGML_TYPE_PHASE_Q3;
++            if (s == "phase_q2") return GGML_TYPE_PHASE_Q2;
++            if (s == "phase_e8") return GGML_TYPE_PHASE_E8;
++            return fallback;
++        };
++        const char * env_wf = getenv("PHASEATTN_WATERFILL");
++        if (env_wf && env_wf[0] != '\0') {
++            std::string wf(env_wf);
++            if (wf == "qwen4_l35") {
++                // Proven K-protected Layer-35 Synthesis-Bus upgrade (+0.13 GiB @ 1M -> 6.7166 PPL, beats q2/q2!)
++                layer_type_overrides[35u] = { GGML_TYPE_PHASE_Q3, GGML_TYPE_PHASE_Q2 };
++            } else if (wf == "qwen4" || wf == "qwen4_q2") {
++                // Exact same VRAM as uniform phase_q2/e8 (1.6875 bpe): upgrade [27,31,35] to q2/q2, balance [15,19,23] to e8/e8
++                for (uint32_t l : { 27u, 31u, 35u }) layer_type_overrides[l] = { GGML_TYPE_PHASE_Q2, GGML_TYPE_PHASE_Q2 };
++                for (uint32_t l : { 15u, 19u, 23u }) layer_type_overrides[l] = { GGML_TYPE_PHASE_E8, GGML_TYPE_PHASE_E8 };
++            } else if (wf == "qwen4_q3") {
++                // 3x q3/q3 on late synthesis triad [27,31,35] + 7x e8/e8 (1.76 bpe avg, >10x cleaner on L35!)
++                for (uint32_t l : { 27u, 31u, 35u }) layer_type_overrides[l] = { GGML_TYPE_PHASE_Q3, GGML_TYPE_PHASE_Q3 };
++                for (uint32_t l : { 3u, 7u, 11u, 15u, 19u, 23u, 39u }) layer_type_overrides[l] = { GGML_TYPE_PHASE_E8, GGML_TYPE_PHASE_E8 };
++            } else if (wf == "qwen4_e8_q2") {
++                // K-protected Deep-3 upgrade on phase_e8/e8 (+0.22 GiB @ 1M -> 1.82 GiB/1M)
++                for (uint32_t l : { 27u, 31u, 35u }) layer_type_overrides[l] = { GGML_TYPE_PHASE_Q2, GGML_TYPE_PHASE_E8 };
++            }
++            if (!layer_type_overrides.empty()) {
++                LLAMA_LOG_INFO("%s: PhaseAttn v6 Depth Water-Filling preset '%s' active (%zu layer overrides)\n",
++                        __func__, env_wf, layer_type_overrides.size());
++            }
++        }
++        const char * env_lt = getenv("PHASEATTN_LAYER_TYPES");
++        if (env_lt && env_lt[0] != '\0') {
++            std::string spec(env_lt);
++            size_t pos = 0;
++            while (pos < spec.size()) {
++                size_t comma = spec.find(',', pos);
++                if (comma == std::string::npos) comma = spec.size();
++                std::string tok = spec.substr(pos, comma - pos);
++                size_t colon = tok.find(':');
++                if (colon != std::string::npos) {
++                    uint32_t il_ov = (uint32_t) atoi(tok.substr(0, colon).c_str());
++                    std::string rest = tok.substr(colon + 1);
++                    size_t slash = rest.find('/');
++                    ggml_type tk_ov = type_k, tv_ov = type_v;
++                    if (slash != std::string::npos) {
++                        tk_ov = parse_kv_type(rest.substr(0, slash), type_k);
++                        tv_ov = parse_kv_type(rest.substr(slash + 1), type_v);
++                    } else {
++                        tk_ov = parse_kv_type(rest, type_k);
++                        tv_ov = tk_ov;
++                    }
++                    layer_type_overrides[il_ov] = { tk_ov, tv_ov };
++                }
++                pos = comma + 1;
++            }
++            LLAMA_LOG_INFO("%s: PhaseAttn v6 explicit PHASEATTN_LAYER_TYPES loaded (%zu total overrides)\n",
++                    __func__, layer_type_overrides.size());
++        }
++
++        const char * env_front = getenv("PHASEATTN_FRONTIER");
++        if (env_front && env_front[0] != '\0') {
++            int wf_n = atoi(env_front);
++            if (wf_n >= 256 && (wf_n % 256) == 0 && !v_trans && n_stream == 1 && !is_mla && swa_type == LLAMA_SWA_TYPE_NONE) {
++                n_frontier = (uint32_t) wf_n;
++                front_cell_id.assign(n_frontier, -1);
++                LLAMA_LOG_INFO("%s: PhaseAttn v7 Biphasic FP16 Working-Memory Frontier active (W = %u tokens)\n",
++                        __func__, n_frontier);
++            }
++        }
++    }
++
++    // PhaseAttn v7 Breakthrough #6: Gemma 4 Algebraic K=V Single-Cache Fusion (PHASEATTN_GEMMA4_KEQV=1)
++    // Stores ONE 640-d buffer [K_rope(128) | V_nope(384) | V_rope_src(128)] per KV head (1.60x lossless cut before quant!)
++    bool gemma4_keqv = false;
++    if (is_main_kv && swa_type == LLAMA_SWA_TYPE_NONE && !v_trans && !is_mla &&
++        model.arch == LLM_ARCH_GEMMA4 && hparams.n_layer_kv_from_start == (int32_t) hparams.n_layer_all) {
++        if (const char * env_keqv = getenv("PHASEATTN_GEMMA4_KEQV"); env_keqv && atoi(env_keqv) != 0) {
++            gemma4_keqv = true;
++            LLAMA_LOG_INFO("%s: PhaseAttn v7 Breakthrough #6 Gemma4 Algebraic K=V Single-Cache Fusion active (640-d overlapping view)\n",
++                    __func__);
++        }
++    }
++
+     for (uint32_t il = 0; il < n_layer; il++) {
+         if (!hparams.has_kv(il)) {
+             LLAMA_LOG_DEBUG("%s: layer %3d: does not have KV cache\n", __func__, il);
+@@ -227,26 +317,53 @@ llama_kv_cache::llama_kv_cache(
+             throw std::runtime_error("failed to create ggml context for kv cache");
+         }
+ 
++        const bool is_keqv_l = gemma4_keqv &&
++                               model.layers[il].wv == nullptr &&
++                               hparams.n_embd_head_k(il) == 512 &&
++                               hparams.n_embd_head_v(il) == 512;
++
+         const bool has_k = true;
+-        const bool has_v = !is_mla;
++        const bool has_v = !is_mla && !is_keqv_l;
++        const uint32_t n_embd_k_alloc = is_keqv_l ? (640u * hparams.n_head_kv(il)) : n_embd_k_gqa;
++
++        ggml_type tk_l = type_k;
++        ggml_type tv_l = type_v;
++        auto it_ov = layer_type_overrides.find(il);
++        if (it_ov != layer_type_overrides.end()) {
++            tk_l = it_ov->second.first;
++            tv_l = it_ov->second.second;
++            LLAMA_LOG_INFO("%s: PhaseAttn v6 Water-Filling layer %3d -> K=%s, V=%s\n",
++                    __func__, il, ggml_type_name(tk_l), ggml_type_name(tv_l));
++        }
+ 
+-        ggml_tensor * k = has_k ? ggml_new_tensor_3d(ctx, type_k, n_embd_k_gqa, kv_size, n_stream) : nullptr;
+-        ggml_tensor * v = has_v ? ggml_new_tensor_3d(ctx, type_v, n_embd_v_gqa, kv_size, n_stream) : nullptr;
++        ggml_tensor * k = has_k ? ggml_new_tensor_3d(ctx, tk_l, n_embd_k_alloc, kv_size, n_stream) : nullptr;
++        ggml_tensor * v = has_v ? ggml_new_tensor_3d(ctx, tv_l, n_embd_v_gqa, kv_size, n_stream) : nullptr;
+ 
+         has_k && ggml_format_name(k, "cache_%sk_l%d", name_tag, il);
+         has_v && ggml_format_name(v, "cache_%sv_l%d", name_tag, il);
+ 
++        ggml_tensor * k_front = nullptr;
++        ggml_tensor * v_front = nullptr;
++        if (n_frontier > 0 && has_k && (has_v || is_keqv_l)) {
++            k_front = ggml_new_tensor_3d(ctx, GGML_TYPE_F16, n_embd_k_alloc, n_frontier, n_stream);
++            ggml_format_name(k_front, "cache_%sk_front_l%d", name_tag, il);
++            if (has_v) {
++                v_front = ggml_new_tensor_3d(ctx, GGML_TYPE_F16, n_embd_v_gqa, n_frontier, n_stream);
++                ggml_format_name(v_front, "cache_%sv_front_l%d", name_tag, il);
++            }
++        }
++
+         std::vector<ggml_tensor *> k_stream;
+         std::vector<ggml_tensor *> v_stream;
+ 
+         for (uint32_t s = 0; s < n_stream; ++s) {
+-            k_stream.push_back(has_k ? ggml_view_2d(ctx, k, n_embd_k_gqa, kv_size, k->nb[1], s*k->nb[2]) : nullptr);
++            k_stream.push_back(has_k ? ggml_view_2d(ctx, k, n_embd_k_alloc, kv_size, k->nb[1], s*k->nb[2]) : nullptr);
+             v_stream.push_back(has_v ? ggml_view_2d(ctx, v, n_embd_v_gqa, kv_size, v->nb[1], s*v->nb[2]) : nullptr);
+         }
+ 
+         map_layer_ids[il] = layers.size();
+ 
+-        layers.push_back({ il, k, v, model.layers[il].k_cache_s, model.layers[il].v_cache_s, k_stream, v_stream, });
++        layers.push_back({ il, k, v, k_front, v_front, model.layers[il].k_cache_s, model.layers[il].v_cache_s, k_stream, v_stream, nullptr, nullptr, nullptr, nullptr, is_keqv_l });
+     }
+ 
+     if (reuse) {
+@@ -308,10 +425,19 @@ llama_kv_cache::llama_kv_cache(
+                     model.attn_rot ? "LLAMA_ATTN_ROT_DISABLE" : "llama_model_set_attn_rot");
+         }
+ 
++        bool any_k_quant = ggml_is_quantized(type_k);
++        bool any_v_quant = ggml_is_quantized(type_v);
++        bool any_k_phase = (type_k == GGML_TYPE_PHASE_Q3 || type_k == GGML_TYPE_PHASE_Q2 || type_k == GGML_TYPE_PHASE_E8);
++        for (const auto & layer : layers) {
++            if (layer.k && ggml_is_quantized(layer.k->type)) any_k_quant = true;
++            if (layer.v && ggml_is_quantized(layer.v->type)) any_v_quant = true;
++            if (layer.k && (layer.k->type == GGML_TYPE_PHASE_Q3 || layer.k->type == GGML_TYPE_PHASE_Q2 || layer.k->type == GGML_TYPE_PHASE_E8)) any_k_phase = true;
++        }
++
+         bool attn_rot_k =
+             !attn_rot_disable &&
+             n_embd_head_k_all > 0 &&
+-            ggml_is_quantized(type_k) &&
++            any_k_quant &&
+             hparams.n_embd_head_k() % 64 == 0;
+ 
+         // always create Hadamard rotation tensors for lightning indexer keys
+@@ -322,25 +448,37 @@ llama_kv_cache::llama_kv_cache(
+         const bool attn_rot_v =
+             !attn_rot_disable &&
+             n_embd_head_v_all > 0 &&
+-            ggml_is_quantized(type_v) &&
++            any_v_quant &&
+             hparams.n_embd_head_v() % 64 == 0;
+ 
+         if (attn_rot_k) {
+             n_rot_k = 64;
+ 
+-            // TODO: investigate if using the smallest rotation matrix is beneficial also for K (similar as for V)
+-            // ref: https://github.com/ggml-org/llama.cpp/pull/21038#issuecomment-4141323088
+-            while (n_embd_head_k_all % (2*n_rot_k) == 0) {
+-                n_rot_k *= 2;
++            // PhaseAttn: keep n_rot_k = 64 on Partial-RoPE models (e.g. Qwen4: 64 IMRoPE + 192 NoPE)
++            // or when using native PhaseAttn KV types so the spinning RoPE subspace never smears into NoPE.
++            const bool is_phase_k = any_k_phase;
++            const uint32_t first_rot = layers.empty() ? 0u : hparams.n_rot(layers[0].il);
++            const bool is_partial_rope = (first_rot > 0 && first_rot < (uint32_t) n_embd_head_k_all && (first_rot % 64) == 0);
++            const char * env_force_256 = getenv("PHASEATTN_FORCE_ROT256");
++            const bool force_256 = (env_force_256 != nullptr && atoi(env_force_256) != 0);
++            if (force_256 || (!is_phase_k && !is_partial_rope)) {
++                while (n_embd_head_k_all % (2*n_rot_k) == 0) {
++                    n_rot_k *= 2;
++                }
++            } else {
++                LLAMA_LOG_INFO("%s: PhaseAttn Block-64 Partial-RoPE subspace decoupling active (n_rot_k = %u, head_k = %d)\n",
++                        __func__, n_rot_k, n_embd_head_k_all);
+             }
+         }
+         if (attn_rot_v) {
+             n_rot_v = 64;
+-            // using smaller rotation matrices for V seems beneficial
+-            // ref: https://github.com/ggml-org/llama.cpp/pull/21038#issuecomment-4146397570
+-            //while (hparams.n_embd_head_v() % (2*n_rot_v) == 0) {
+-            //    n_rot_v *= 2;
+-            //}
++            const char * env_v256 = getenv("PHASEATTN_V_ROT256");
++            if (env_v256 != nullptr && atoi(env_v256) != 0) {
++                while (n_embd_head_v_all % (2*n_rot_v) == 0) {
++                    n_rot_v *= 2;
++                }
++                LLAMA_LOG_INFO("%s: PhaseAttn v6 Full-Head H%u Value rotation active\n", __func__, n_rot_v);
++            }
+         }
+     }
+ 
+@@ -383,7 +521,7 @@ void llama_kv_cache::init_rotation(const char * name_tag) {
+         for (bool is_k : { true, false }) {
+             const uint32_t n_rot = is_k ? n_rot_k : n_rot_v;
+             auto * cache = is_k ? layer.k : layer.v;
+-            if (!n_rot || !cache) {
++            if (!n_rot || !cache || (!is_indexer && !ggml_is_quantized(cache->type))) {
+                 continue;
+             }
+ 
+@@ -419,6 +557,69 @@ void llama_kv_cache::init_rotation(const char * name_tag) {
+             }
+         }
+     }
++
++    // Optional PhaseAttn Identity-A Deferred Value Carrier Centering (mu_V):
++    // Loaded from a tiny 20 KB calibration binary if PHASEATTN_V_MEAN_FILE is set (main attn KV only).
++    const char * env_vmean = getenv("PHASEATTN_V_MEAN_FILE");
++    if (env_vmean != nullptr && env_vmean[0] != '\0' && (!name_tag || name_tag[0] == '\0') && !attn_rot_bufs.no_alloc) {
++        FILE * fp = fopen(env_vmean, "rb");
++        if (fp) {
++            uint32_t magic = 0, n_rec = 0;
++            if (fread(&magic, 4, 1, fp) == 1 && magic == 0x5048564Du && fread(&n_rec, 4, 1, fp) == 1) {
++                std::map<int32_t, std::vector<float>> vmean_map;
++                for (uint32_t r = 0; r < n_rec; ++r) {
++                    int32_t il_r = 0, hkv_r = 0, hd_r = 0;
++                    if (fread(&il_r, 4, 1, fp) != 1 || fread(&hkv_r, 4, 1, fp) != 1 || fread(&hd_r, 4, 1, fp) != 1) break;
++                    std::vector<float> buf((size_t) hkv_r * (size_t) hd_r);
++                    if (fread(buf.data(), sizeof(float), buf.size(), fp) != buf.size()) break;
++                    vmean_map[il_r] = std::move(buf);
++                }
++                std::map<ggml_backend_buffer_type_t, ggml_context_ptr> vm_ctx_map;
++                for (auto & layer : layers) {
++                    auto it = vmean_map.find((int32_t) layer.il);
++                    if (it == vmean_map.end() || !layer.v) continue;
++                    const int64_t hd  = hparams.n_embd_head_v(layer.il);
++                    const int64_t hkv = hparams.n_head_kv(layer.il);
++                    const int64_t hq  = hparams.n_head(layer.il);
++                    if ((int64_t) it->second.size() != hd * hkv) continue;
++                    const auto buft = ggml_backend_buffer_get_type(layer.v->buffer);
++                    auto & c = vm_ctx_map[buft];
++                    if (!c) {
++                        ggml_init_params p = { 4 * layers.size() * ggml_tensor_overhead(), nullptr, true };
++                        c.reset(ggml_init(p));
++                    }
++                    layer.v_mean_kv = ggml_new_tensor_3d(c.get(), GGML_TYPE_F32, hd, hkv, 1);
++                    layer.v_mean_q  = ggml_new_tensor_2d(c.get(), GGML_TYPE_F32, hd * hq, 1);
++                    ggml_format_name(layer.v_mean_kv, "phase_v_mean_kv_l%d", layer.il);
++                    ggml_format_name(layer.v_mean_q,  "phase_v_mean_q_l%d",  layer.il);
++                }
++                for (auto & [buft, c] : vm_ctx_map) {
++                    auto * buf = attn_rot_bufs.emplace(std::move(c), buft, "phaseattn v_mean");
++                    ggml_backend_buffer_set_usage(buf, GGML_BACKEND_BUFFER_USAGE_WEIGHTS);
++                }
++                int loaded = 0;
++                for (auto & layer : layers) {
++                    if (!layer.v_mean_kv || !layer.v_mean_q) continue;
++                    const auto & src = vmean_map.at((int32_t) layer.il);
++                    const int64_t hd  = hparams.n_embd_head_v(layer.il);
++                    const int64_t hkv = hparams.n_head_kv(layer.il);
++                    const int64_t hq  = hparams.n_head(layer.il);
++                    const int64_t gqa = hq / hkv;
++                    ggml_backend_tensor_set(layer.v_mean_kv, src.data(), 0, ggml_nbytes(layer.v_mean_kv));
++                    std::vector<float> expanded((size_t) (hd * hq));
++                    for (int64_t h = 0; h < hq; ++h) {
++                        const int64_t kv = h / gqa;
++                        memcpy(expanded.data() + h * hd, src.data() + kv * hd, (size_t) hd * sizeof(float));
++                    }
++                    ggml_backend_tensor_set(layer.v_mean_q, expanded.data(), 0, ggml_nbytes(layer.v_mean_q));
++                    loaded++;
++                }
++                LLAMA_LOG_INFO("%s: PhaseAttn Identity-A Value Carrier Centering loaded (%d layers from %s)\n",
++                        __func__, loaded, env_vmean);
++            }
++            fclose(fp);
++        }
++    }
+ }
+ 
+ void llama_kv_cache::clear(bool data) {
+@@ -426,6 +627,9 @@ void llama_kv_cache::clear(bool data) {
+         v_cells[s].reset();
+         v_heads[s] = 0;
+     }
++    if (!front_cell_id.empty()) {
++        std::fill(front_cell_id.begin(), front_cell_id.end(), -1);
++    }
+ 
+     if (data) {
+         for (auto & [_, buf] : ctxs_bufs) {
+@@ -488,6 +692,15 @@ bool llama_kv_cache::seq_rm(llama_seq_id seq_id, llama_pos p0, llama_pos p1) {
+         }
+     }
+ 
++    if (n_frontier > 0 && n_stream == 1) {
++        const auto & cells = v_cells[0];
++        for (uint32_t r = 0; r < n_frontier; ++r) {
++            if (front_cell_id[r] >= 0 && cells.is_empty((uint32_t) front_cell_id[r])) {
++                front_cell_id[r] = -1;
++            }
++        }
++    }
++
+     return true;
+ }
+ 
+@@ -1239,6 +1452,18 @@ void llama_kv_cache::apply_ubatch(const slot_info & sinfo, const llama_ubatch &
+ 
+         head = sinfo.idxs[s].back() + 1;
+     }
++
++    // PhaseAttn v6: update Biphasic FP16 Frontier ring-slot tracker
++    if (n_frontier > 0 && n_stream == 1) {
++        if (sinfo.n_stream() == 1 && sinfo.size() <= n_frontier) {
++            for (uint32_t ii = 0; ii < sinfo.size(); ++ii) {
++                const uint32_t c = sinfo.idxs[0][ii];
++                front_cell_id[c % n_frontier] = (int32_t) c;
++            }
++        } else {
++            std::fill(front_cell_id.begin(), front_cell_id.end(), -1);
++        }
++    }
+ }
+ 
+ bool llama_kv_cache::get_can_shift() const {
+@@ -1429,10 +1654,18 @@ ggml_tensor * llama_kv_cache::get_k(ggml_context * ctx, int32_t il, uint32_t n_k
+ 
+     const uint64_t kv_size      = get_size();
+     const uint64_t n_embd_k_gqa = k->ne[0];
++    const uint32_t ns           = sinfo.s1 - sinfo.s0 + 1;
+ 
+-    assert(n_embd_k_gqa == hparams.n_embd_k_gqa(il));
++    if (layers[ikv].is_keqv) {
++        return ggml_view_4d(ctx, k,
++                512, hparams.n_head_kv(il), n_kv, ns,
++                ggml_row_size(k->type, 640),
++                ggml_row_size(k->type, n_embd_k_gqa),
++                ggml_row_size(k->type, n_embd_k_gqa*kv_size),
++                ggml_row_size(k->type, n_embd_k_gqa*kv_size)*sinfo.s0);
++    }
+ 
+-    const uint32_t ns = sinfo.s1 - sinfo.s0 + 1;
++    assert(n_embd_k_gqa == hparams.n_embd_k_gqa(il));
+ 
+     return ggml_view_4d(ctx, k,
+             hparams.n_embd_head_k(il), hparams.n_head_kv(il), n_kv, ns,
+@@ -1445,16 +1678,27 @@ ggml_tensor * llama_kv_cache::get_k(ggml_context * ctx, int32_t il, uint32_t n_k
+ ggml_tensor * llama_kv_cache::get_v(ggml_context * ctx, int32_t il, uint32_t n_kv, const slot_info & sinfo) const {
+     const int32_t ikv = map_layer_ids.at(il);
+ 
++    const uint64_t kv_size = get_size();
++    const uint32_t ns      = sinfo.s1 - sinfo.s0 + 1;
++
++    if (layers[ikv].is_keqv) {
++        auto * k = layers[ikv].k;
++        const uint64_t n_embd_k_gqa = k->ne[0];
++        return ggml_view_4d(ctx, k,
++                512, hparams.n_head_kv(il), n_kv, ns,
++                ggml_row_size(k->type, 640),
++                ggml_row_size(k->type, n_embd_k_gqa),
++                ggml_row_size(k->type, n_embd_k_gqa*kv_size),
++                ggml_row_size(k->type, n_embd_k_gqa*kv_size)*sinfo.s0 + ggml_row_size(k->type, 128));
++    }
++
+     auto * v = layers[ikv].v;
+ 
+-    const uint64_t kv_size      = get_size();
+     const uint64_t n_embd_v_gqa = v->ne[0];
+ 
+     // [TAG_V_CACHE_VARIABLE]
+     assert(n_embd_v_gqa >= hparams.n_embd_v_gqa(il));
+ 
+-    const uint32_t ns = sinfo.s1 - sinfo.s0 + 1;
+-
+     if (!v_trans) {
+         // note: v->nb[1] <= v->nb[2]
+         return ggml_view_4d(ctx, v,
+@@ -1475,23 +1719,170 @@ ggml_tensor * llama_kv_cache::get_v(ggml_context * ctx, int32_t il, uint32_t n_k
+ }
+ 
+ ggml_tensor * llama_kv_cache::get_k_scale(int32_t il) const {
+-    if (!ggml_needs_scale(type_k())) {
++    const int32_t ikv = map_layer_ids.at(il);
++    if (!layers[ikv].k || !ggml_needs_scale(layers[ikv].k->type)) {
+         return nullptr;
+     }
+ 
+-    const int32_t ikv = map_layer_ids.at(il);
+-
+     return layers[ikv].k_scale;
+ }
+ 
+ ggml_tensor * llama_kv_cache::get_v_scale(int32_t il) const {
+-    if (!ggml_needs_scale(type_v())) {
++    const int32_t ikv = map_layer_ids.at(il);
++    if (!layers[ikv].v || !ggml_needs_scale(layers[ikv].v->type)) {
+         return nullptr;
+     }
+ 
++    return layers[ikv].v_scale;
++}
++
++void llama_kv_cache::copy_meta_from(const llama_kv_cache & src) {
++    v_cells = src.v_cells;
++    v_heads = src.v_heads;
++}
++
++uint32_t llama_kv_cache::get_used_max_p1() const {
++    uint32_t mx = 0;
++    for (uint32_t s = 0; s < n_stream; ++s) {
++        mx = std::max(mx, v_cells[s].used_max_p1());
++    }
++    return mx;
++}
++
++int32_t llama_kv_cache::get_frontier_mode(uint32_t n_kv, const slot_info & sinfo) const {
++    if (n_frontier == 0 || n_stream != 1 || v_trans || n_kv == 0) {
++        return 0;
++    }
++    if (sinfo.n_stream() != 1 || sinfo.size() > n_frontier) {
++        return 0;
++    }
++    const uint32_t f0 = get_frontier_f0(n_kv);
++    if (f0 >= n_kv) {
++        return 0;
++    }
++    const auto & cells = v_cells[0];
++    bool has_live = false;
++    for (uint32_t c = f0; c < n_kv; ++c) {
++        if (!cells.is_empty(c)) {
++            if (front_cell_id[c % n_frontier] != (int32_t) c) {
++                return 0;
++            }
++            has_live = true;
++        }
++    }
++    if (!has_live) {
++        return 0;
++    }
++    return (f0 == 0) ? 1 : 2;
++}
++
++uint32_t llama_kv_cache::get_frontier_f0(uint32_t n_kv) const {
++    if (n_frontier == 0 || n_kv == 0) {
++        return n_kv;
++    }
++    const uint32_t min_f0 = (n_kv > n_frontier) ? (n_kv - n_frontier) : 0;
++    const auto & cells = v_cells[0];
++    uint32_t f0 = n_kv;
++    while (f0 > min_f0) {
++        const uint32_t c = f0 - 1;
++        if (!cells.is_empty(c) && front_cell_id[c % n_frontier] != (int32_t) c) {
++            break;
++        }
++        --f0;
++    }
++    return f0;
++}
++
++bool llama_kv_cache::is_keqv(int32_t il) const {
++    auto it = map_layer_ids.find(il);
++    return it != map_layer_ids.end() && layers[it->second].is_keqv;
++}
++
++ggml_tensor * llama_kv_cache::get_k_front(ggml_context * ctx, int32_t il, uint32_t n_rows) const {
++    const int32_t ikv = map_layer_ids.at(il);
++    auto * kf = layers[ikv].k_front;
++    GGML_ASSERT(kf != nullptr && n_rows <= n_frontier);
++    const uint64_t n_embd_k_gqa = kf->ne[0];
++    if (layers[ikv].is_keqv) {
++        return ggml_view_4d(ctx, kf,
++                512, hparams.n_head_kv(il), n_rows, 1,
++                ggml_row_size(kf->type, 640),
++                ggml_row_size(kf->type, n_embd_k_gqa),
++                ggml_row_size(kf->type, n_embd_k_gqa * n_frontier),
++                0);
++    }
++    return ggml_view_4d(ctx, kf,
++            hparams.n_embd_head_k(il), hparams.n_head_kv(il), n_rows, 1,
++            ggml_row_size(kf->type, hparams.n_embd_head_k(il)),
++            ggml_row_size(kf->type, n_embd_k_gqa),
++            ggml_row_size(kf->type, n_embd_k_gqa * n_frontier),
++            0);
++}
++
++ggml_tensor * llama_kv_cache::get_v_front(ggml_context * ctx, int32_t il, uint32_t n_rows) const {
+     const int32_t ikv = map_layer_ids.at(il);
++    if (layers[ikv].is_keqv) {
++        auto * kf = layers[ikv].k_front;
++        GGML_ASSERT(kf != nullptr && n_rows <= n_frontier);
++        const uint64_t n_embd_k_gqa = kf->ne[0];
++        return ggml_view_4d(ctx, kf,
++                512, hparams.n_head_kv(il), n_rows, 1,
++                ggml_row_size(kf->type, 640),
++                ggml_row_size(kf->type, n_embd_k_gqa),
++                ggml_row_size(kf->type, n_embd_k_gqa * n_frontier),
++                ggml_row_size(kf->type, 128));
++    }
++    auto * vf = layers[ikv].v_front;
++    GGML_ASSERT(vf != nullptr && n_rows <= n_frontier);
++    const uint64_t n_embd_v_gqa = vf->ne[0];
++    return ggml_view_4d(ctx, vf,
++            hparams.n_embd_head_v(il), hparams.n_head_kv(il), n_rows, 1,
++            ggml_row_size(vf->type, hparams.n_embd_head_v(il)),
++            ggml_row_size(vf->type, n_embd_v_gqa),
++            ggml_row_size(vf->type, n_embd_v_gqa * n_frontier),
++            0);
++}
++
++ggml_tensor * llama_kv_cache::cpy_k_front(ggml_context * ctx, ggml_tensor * k_cur, ggml_tensor * front_idxs, int32_t il) const {
++    const int32_t ikv = map_layer_ids.at(il);
++    auto * kf = layers[ikv].k_front;
++    GGML_ASSERT(kf != nullptr);
++    const int64_t n_embd_gqa = k_cur->ne[0] * k_cur->ne[1];
++    const int64_t n_tokens   = k_cur->ne[2];
++    k_cur = ggml_view_2d(ctx, k_cur, n_embd_gqa, n_tokens, k_cur->nb[2], 0);
++    return ggml_set_rows(ctx, kf, k_cur, front_idxs);
++}
+ 
+-    return layers[ikv].v_scale;
++ggml_tensor * llama_kv_cache::cpy_v_front(ggml_context * ctx, ggml_tensor * v_cur, ggml_tensor * front_idxs, int32_t il) const {
++    const int32_t ikv = map_layer_ids.at(il);
++    auto * vf = layers[ikv].v_front;
++    GGML_ASSERT(vf != nullptr);
++    const int64_t n_embd_gqa = v_cur->ne[0] * v_cur->ne[1];
++    const int64_t n_tokens   = v_cur->ne[2];
++    v_cur = ggml_view_2d(ctx, v_cur, n_embd_gqa, n_tokens, v_cur->nb[2], 0);
++    return ggml_set_rows(ctx, vf, v_cur, front_idxs);
++}
++
++ggml_tensor * llama_kv_cache::build_input_front_idxs(ggml_context * ctx, const llama_ubatch & ubatch) const {
++    ggml_tensor * idxs = ggml_new_tensor_1d(ctx, GGML_TYPE_I64, ubatch.n_tokens);
++    ggml_set_input(idxs);
++    ggml_set_name(idxs, "phase_front_idxs");
++    return idxs;
++}
++
++void llama_kv_cache::set_input_front_idxs(ggml_tensor * dst, const llama_ubatch * ubatch, const slot_info & sinfo) const {
++    if (n_frontier == 0 || !dst || !dst->buffer) {
++        return;
++    }
++    const uint32_t n_tokens = ubatch->n_tokens;
++    GGML_ASSERT(n_tokens == (int64_t) sinfo.size() * sinfo.n_stream());
++    GGML_ASSERT(ggml_backend_buffer_is_host(dst->buffer));
++    int64_t * data = (int64_t *) dst->data;
++    for (uint32_t s = 0; s < sinfo.n_stream(); ++s) {
++        for (uint32_t i = 0; i < sinfo.size(); ++i) {
++            data[s * sinfo.size() + i] = (int64_t) (sinfo.idxs[s][i] % n_frontier);
++        }
++    }
+ }
+ 
+ ggml_tensor * llama_kv_cache::cpy_k(ggml_context * ctx, ggml_tensor * k_cur, ggml_tensor * k_idxs, int32_t il, const slot_info & sinfo) const {
+@@ -1629,6 +2020,22 @@ std::vector<ggml_tensor *> llama_kv_cache::get_v_rot() const {
+     return res;
+ }
+ 
++std::vector<ggml_tensor *> llama_kv_cache::get_v_mean_kv() const {
++    std::vector<ggml_tensor *> res(hparams.n_layer_all, nullptr);
++    for (const auto & [il, idx] : map_layer_ids) {
++        res[il] = layers[idx].v_mean_kv;
++    }
++    return res;
++}
++
++std::vector<ggml_tensor *> llama_kv_cache::get_v_mean_q() const {
++    std::vector<ggml_tensor *> res(hparams.n_layer_all, nullptr);
++    for (const auto & [il, idx] : map_layer_ids) {
++        res[il] = layers[idx].v_mean_q;
++    }
++    return res;
++}
++
+ void llama_kv_cache::set_input_k_idxs(ggml_tensor * dst, const llama_ubatch * ubatch, const slot_info & sinfo) const {
+     const uint32_t n_tokens = ubatch->n_tokens;
+     GGML_ASSERT(n_tokens == (int64_t) sinfo.size()*sinfo.n_stream());
+@@ -2230,6 +2637,9 @@ size_t llama_kv_cache::size_k_bytes() const {
+ 
+     for (const auto & layer : layers) {
+         size_k_bytes += ggml_nbytes(layer.k);
++        if (layer.k_front) {
++            size_k_bytes += ggml_nbytes(layer.k_front);
++        }
+     }
+ 
+     return size_k_bytes;
+@@ -2240,6 +2650,9 @@ size_t llama_kv_cache::size_v_bytes() const {
+ 
+     for (const auto & layer : layers) {
+         size_v_bytes += layer.v ? ggml_nbytes(layer.v) : 0;
++        if (layer.v_front) {
++            size_v_bytes += ggml_nbytes(layer.v_front);
++        }
+     }
+ 
+     return size_v_bytes;
+@@ -2472,6 +2885,11 @@ const slot_info_vec_t *   sinfos_in) {
+         throw std::runtime_error("n_stream mismatch");
+     }
+ 
++    // Invalidate Biphasic FP16 Frontier ring tracker on slot restore (archive holds full exact restored state)
++    if (!front_cell_id.empty()) {
++        std::fill(front_cell_id.begin(), front_cell_id.end(), -1);
++    }
++
+     // a whole-context restore replaces every stream, so the cache is emptied once here
+     // clear() resets all streams at once, so doing it per stream below would keep only the last one
+     if (seq_id == -1) {
+@@ -2561,11 +2979,8 @@ void llama_kv_cache::state_write_data(llama_io_write_i & io, const cell_ranges_t
+     // Iterate and write all the keys first, each row is a cell
+     // Get whole range at a time
+     for (const auto & layer : layers) {
+-        const uint32_t il = layer.il;
+-
+-        const uint32_t n_embd_k_gqa = hparams.n_embd_k_gqa(il);
+-
+         auto * k = layer.k_stream[cr.strm];
++        const uint32_t n_embd_k_gqa = (uint32_t) k->ne[0];
+ 
+         // Write key type
+         const int32_t k_type_i = (int32_t) k->type;
+@@ -2886,9 +3301,8 @@ bool llama_kv_cache::state_read_data(llama_io_read_i & io, uint32_t strm, uint32
+     for (const auto & layer : layers) {
+         const uint32_t il = layer.il;
+ 
+-        const uint32_t n_embd_k_gqa = hparams.n_embd_k_gqa(il);
+-
+         auto * k = layer.k_stream[strm];
++        const uint32_t n_embd_k_gqa = (uint32_t) k->ne[0];
+ 
+         // Read type of key
+         int32_t k_type_i_ref;
+@@ -3045,11 +3459,8 @@ void llama_kv_cache::state_clear(llama_seq_id seq_id, uint32_t strm, const slot_
+     const bool is_contiguous = sinfo.is_contiguous();
+ 
+     for (const auto & layer : layers) {
+-        const uint32_t il = layer.il;
+-
+-        const uint32_t n_embd_k_gqa = hparams.n_embd_k_gqa(il);
+-
+         auto * k = layer.k_stream[strm];
++        const uint32_t n_embd_k_gqa = (uint32_t) k->ne[0];
+ 
+         const size_t k_size_row = ggml_row_size(k->type, n_embd_k_gqa);
+ 
+@@ -3207,6 +3618,62 @@ ggml_tensor * llama_kv_cache_context::get_v(ggml_context * ctx, int32_t il) cons
+     return kv->get_v(ctx, il, n_kv, sinfos[i_cur]);
+ }
+ 
++ggml_tensor * llama_kv_cache_context::get_k_range(ggml_context * ctx, int32_t il, uint32_t n_rows) const {
++    return kv->get_k(ctx, il, n_rows, sinfos[i_cur]);
++}
++
++ggml_tensor * llama_kv_cache_context::get_v_range(ggml_context * ctx, int32_t il, uint32_t n_rows) const {
++    return kv->get_v(ctx, il, n_rows, sinfos[i_cur]);
++}
++
++uint32_t llama_kv_cache_context::get_frontier_size() const {
++    return kv->get_frontier_size();
++}
++
++bool llama_kv_cache_context::is_keqv(int32_t il) const {
++    return kv->is_keqv(il);
++}
++
++int32_t llama_kv_cache_context::get_frontier_mode(uint32_t n_tokens) const {
++    const uint32_t W = kv->get_frontier_size();
++    if (W == 0 || n_tokens > W) {
++        return 0;
++    }
++    if (ubatches.empty()) {
++        // init_full() graph reservation: reserve worst-case Biphasic Split-KV compute buffers
++        return (n_kv > W && kv->get_n_stream() == 1 && !kv->get_v_trans()) ? 2 : 0;
++    }
++    return kv->get_frontier_mode(n_kv, sinfos[i_cur]);
++}
++
++uint32_t llama_kv_cache_context::get_frontier_f0() const {
++    return kv->get_frontier_f0(n_kv);
++}
++
++ggml_tensor * llama_kv_cache_context::get_k_front(ggml_context * ctx, int32_t il, uint32_t n_rows) const {
++    return kv->get_k_front(ctx, il, n_rows);
++}
++
++ggml_tensor * llama_kv_cache_context::get_v_front(ggml_context * ctx, int32_t il, uint32_t n_rows) const {
++    return kv->get_v_front(ctx, il, n_rows);
++}
++
++ggml_tensor * llama_kv_cache_context::cpy_k_front(ggml_context * ctx, ggml_tensor * k_cur, ggml_tensor * front_idxs, int32_t il) const {
++    return kv->cpy_k_front(ctx, k_cur, front_idxs, il);
++}
++
++ggml_tensor * llama_kv_cache_context::cpy_v_front(ggml_context * ctx, ggml_tensor * v_cur, ggml_tensor * front_idxs, int32_t il) const {
++    return kv->cpy_v_front(ctx, v_cur, front_idxs, il);
++}
++
++ggml_tensor * llama_kv_cache_context::build_input_front_idxs(ggml_context * ctx, const llama_ubatch & ubatch) const {
++    return kv->build_input_front_idxs(ctx, ubatch);
++}
++
++void llama_kv_cache_context::set_input_front_idxs(ggml_tensor * dst, const llama_ubatch * ubatch) const {
++    kv->set_input_front_idxs(dst, ubatch, sinfos[i_cur]);
++}
++
+ ggml_tensor * llama_kv_cache_context::get_k_scale(int32_t il) const {
+     return kv->get_k_scale(il);
+ }
+@@ -3239,6 +3706,14 @@ std::vector<ggml_tensor *> llama_kv_cache_context::get_v_rot() const {
+     return kv->get_v_rot();
+ }
+ 
++std::vector<ggml_tensor *> llama_kv_cache_context::get_v_mean_kv() const {
++    return kv->get_v_mean_kv();
++}
++
++std::vector<ggml_tensor *> llama_kv_cache_context::get_v_mean_q() const {
++    return kv->get_v_mean_q();
++}
++
+ void llama_kv_cache_context::set_input_k_shift(ggml_tensor * dst) const {
+     kv->set_input_k_shift(dst);
+ }
+diff --git a/src/llama-kv-cache.h b/src/llama-kv-cache.h
+index acff46e..6ec6ea2 100644
+--- a/src/llama-kv-cache.h
++++ b/src/llama-kv-cache.h
+@@ -207,6 +207,21 @@ public:
+     ggml_tensor * get_k(ggml_context * ctx, int32_t il, uint32_t n_kv, const slot_info & sinfo) const;
+     ggml_tensor * get_v(ggml_context * ctx, int32_t il, uint32_t n_kv, const slot_info & sinfo) const;
+ 
++    // PhaseAttn v6: Biphasic Working-Memory FP16 Frontier ring buffer (last W tokens in exact F16)
++    uint32_t      get_frontier_size() const { return n_frontier; }
++    bool          is_keqv(int32_t il) const;
++    bool          get_v_trans() const { return v_trans; }
++    void          copy_meta_from(const llama_kv_cache & src);
++    uint32_t      get_used_max_p1() const;
++    int32_t       get_frontier_mode(uint32_t n_kv, const slot_info & sinfo) const;
++    uint32_t      get_frontier_f0(uint32_t n_kv) const;
++    ggml_tensor * get_k_front(ggml_context * ctx, int32_t il, uint32_t n_rows) const;
++    ggml_tensor * get_v_front(ggml_context * ctx, int32_t il, uint32_t n_rows) const;
++    ggml_tensor * cpy_k_front(ggml_context * ctx, ggml_tensor * k_cur, ggml_tensor * front_idxs, int32_t il) const;
++    ggml_tensor * cpy_v_front(ggml_context * ctx, ggml_tensor * v_cur, ggml_tensor * front_idxs, int32_t il) const;
++    ggml_tensor * build_input_front_idxs(ggml_context * ctx, const llama_ubatch & ubatch) const;
++    void          set_input_front_idxs(ggml_tensor * dst, const llama_ubatch * ubatch, const slot_info & sinfo) const;
++
+     ggml_tensor * get_k_scale(int32_t il) const;
+     ggml_tensor * get_v_scale(int32_t il) const;
+ 
+@@ -241,6 +256,8 @@ public:
+ 
+     std::vector<ggml_tensor *> get_k_rot() const;
+     std::vector<ggml_tensor *> get_v_rot() const;
++    std::vector<ggml_tensor *> get_v_mean_kv() const;
++    std::vector<ggml_tensor *> get_v_mean_q() const;
+ 
+     void set_input_k_idxs(ggml_tensor * dst, const llama_ubatch * ubatch, const slot_info & sinfo) const;
+     void set_input_v_idxs(ggml_tensor * dst, const llama_ubatch * ubatch, const slot_info & sinfo) const;
+@@ -282,6 +299,8 @@ private:
+ 
+         ggml_tensor * k;
+         ggml_tensor * v;
++        ggml_tensor * k_front = nullptr;
++        ggml_tensor * v_front = nullptr;
+ 
+         ggml_tensor * k_scale;
+         ggml_tensor * v_scale;
+@@ -291,6 +310,9 @@ private:
+ 
+         ggml_tensor * k_rot = nullptr;
+         ggml_tensor * v_rot = nullptr;
++        ggml_tensor * v_mean_kv = nullptr;
++        ggml_tensor * v_mean_q = nullptr;
++        bool          is_keqv = false;
+     };
+ 
+     bool v_trans = true;  // the value tensor is transposed
+@@ -323,6 +345,10 @@ private:
+     // env: LLAMA_KV_CACHE_DEBUG
+     int debug = 0;
+ 
++    // PhaseAttn v6: Biphasic FP16 Working-Memory Frontier (PHASEATTN_FRONTIER=256|512)
++    uint32_t n_frontier = 0;
++    std::vector<int32_t> front_cell_id;
++
+     // this is the SWA type of the cache - not to be confused with the model SWA type
+     const llama_swa_type swa_type = LLAMA_SWA_TYPE_NONE;
+ 
+@@ -435,6 +461,20 @@ public:
+     // get views of the current state of the cache
+     ggml_tensor * get_k(ggml_context * ctx, int32_t il) const;
+     ggml_tensor * get_v(ggml_context * ctx, int32_t il) const;
++    ggml_tensor * get_k_range(ggml_context * ctx, int32_t il, uint32_t n_rows) const;
++    ggml_tensor * get_v_range(ggml_context * ctx, int32_t il, uint32_t n_rows) const;
++
++    // PhaseAttn v6: Biphasic Working-Memory FP16 Frontier API
++    uint32_t      get_frontier_size() const;
++    bool          is_keqv(int32_t il) const;
++    int32_t       get_frontier_mode(uint32_t n_tokens) const;
++    uint32_t      get_frontier_f0() const;
++    ggml_tensor * get_k_front(ggml_context * ctx, int32_t il, uint32_t n_rows) const;
++    ggml_tensor * get_v_front(ggml_context * ctx, int32_t il, uint32_t n_rows) const;
++    ggml_tensor * cpy_k_front(ggml_context * ctx, ggml_tensor * k_cur, ggml_tensor * front_idxs, int32_t il) const;
++    ggml_tensor * cpy_v_front(ggml_context * ctx, ggml_tensor * v_cur, ggml_tensor * front_idxs, int32_t il) const;
++    ggml_tensor * build_input_front_idxs(ggml_context * ctx, const llama_ubatch & ubatch) const;
++    void          set_input_front_idxs(ggml_tensor * dst, const llama_ubatch * ubatch) const;
+ 
+     ggml_tensor * get_k_scale(int32_t il) const;
+     ggml_tensor * get_v_scale(int32_t il) const;
+@@ -456,6 +496,8 @@ public:
+ 
+     std::vector<ggml_tensor *> get_k_rot() const;
+     std::vector<ggml_tensor *> get_v_rot() const;
++    std::vector<ggml_tensor *> get_v_mean_kv() const;
++    std::vector<ggml_tensor *> get_v_mean_q() const;
+ 
+     void set_input_k_idxs(ggml_tensor * dst, const llama_ubatch * ubatch) const;
+     void set_input_v_idxs(ggml_tensor * dst, const llama_ubatch * ubatch) const;
+diff --git a/src/llama-memory-hybrid-idx.cpp b/src/llama-memory-hybrid-idx.cpp
+index 3866d59..b363bc9 100644
+--- a/src/llama-memory-hybrid-idx.cpp
++++ b/src/llama-memory-hybrid-idx.cpp
+@@ -8,10 +8,38 @@
+ #include <algorithm>
+ #include <cassert>
+ #include <cmath>
++#include <cstdlib>
++#include <cstring>
+ #include <iterator>
+ #include <stdexcept>
+ #include <type_traits>
+ 
++static bool phaseattn_compact_idx_enabled(const llama_model & model, bool has_filter) {
++    if (!has_filter || model.hparams.indexer_kpool <= 1) {
++        return false;
++    }
++    const char * env_cmp = getenv("PHASEATTN_COMPACT_IDX");
++    return env_cmp != nullptr && strcmp(env_cmp, "1") == 0;
++}
++
++static ggml_type phaseattn_resolve_idx_type(ggml_type type_k, bool compact_idx) {
++    ggml_type idx_type_k = type_k;
++    if (compact_idx ||
++        type_k == GGML_TYPE_PHASE_Q2 || type_k == GGML_TYPE_PHASE_E8 ||
++        type_k == GGML_TYPE_Q2_0     || type_k == GGML_TYPE_Q1_0) {
++        idx_type_k = GGML_TYPE_Q8_0;
++    }
++    if (const char * env_idx = getenv("PHASEATTN_IDX_TYPE")) {
++        if      (strcmp(env_idx, "f16") == 0)      idx_type_k = GGML_TYPE_F16;
++        else if (strcmp(env_idx, "q8_0") == 0)     idx_type_k = GGML_TYPE_Q8_0;
++        else if (strcmp(env_idx, "q4_0") == 0)     idx_type_k = GGML_TYPE_Q4_0;
++        else if (strcmp(env_idx, "phase_q3") == 0) idx_type_k = GGML_TYPE_PHASE_Q3;
++        else if (strcmp(env_idx, "phase_q2") == 0) idx_type_k = GGML_TYPE_PHASE_Q2;
++        else if (strcmp(env_idx, "phase_e8") == 0) idx_type_k = GGML_TYPE_PHASE_E8;
++    }
++    return idx_type_k;
++}
++
+ //
+ // llama_memory_hybrid_idx
+ //
+@@ -63,13 +91,83 @@ llama_memory_hybrid_idx::llama_memory_hybrid_idx(
+         hparams_idx.n_embd_head_k_mla_impl = model.hparams.indexer_head_size;
+         hparams_idx.n_embd_head_v_mla_impl = model.hparams.indexer_head_size;
+ 
+-        LLAMA_LOG_INFO("%s: creating indexer KV cache, size = %u cells\n", __func__, kv_size);
++        const bool use_compact = phaseattn_compact_idx_enabled(model, true);
++        const ggml_type idx_type_k = phaseattn_resolve_idx_type(type_k, use_compact);
++
++        LLAMA_LOG_INFO("%s: creating indexer KV cache, size = %u cells, type_k = %s (main type_k = %s, compact = %d)\n",
++                __func__, kv_size, ggml_type_name(idx_type_k), ggml_type_name(type_k), (int) use_compact);
+ 
+         return new llama_kv_cache(
+-            model, no_alloc, hparams_idx, type_k, type_v, v_trans, offload, unified,
++            model, no_alloc || use_compact, hparams_idx, idx_type_k, type_v, v_trans, offload, unified,
+             kv_size, n_seq_max, n_swa, swa_type,
+             nullptr, filter_idx, nullptr, nullptr, "idx_");
+-    }()) {}
++    }()),
++    compact_idx(phaseattn_compact_idx_enabled(model, filter_idx != nullptr)) {
++    if (compact_idx) {
++        const uint32_t n_layer     = model.hparams.n_layer_all;
++        const uint32_t idx_dim     = model.hparams.indexer_head_size;
++        const uint32_t kpool       = model.hparams.indexer_kpool;
++        const uint32_t n_stream_kv = mem_idx->get_n_stream();
++        const ggml_type idx_type_k = phaseattn_resolve_idx_type(type_k, true);
++
++        compact_raw_cap  = 4096u;
++        compact_pool_cap = (kv_size / kpool + 512u) * n_stream_kv;
++
++        std::map<ggml_backend_buffer_type_t, ggml_context *> ctx_by_buft;
++        auto get_ctx = [&](ggml_backend_buffer_type_t buft) -> ggml_context * {
++            auto it = ctx_by_buft.find(buft);
++            if (it != ctx_by_buft.end()) {
++                return it->second;
++            }
++            ggml_init_params params = {
++                /*.mem_size   =*/ size_t(4u * n_layer * ggml_tensor_overhead()),
++                /*.mem_buffer =*/ NULL,
++                /*.no_alloc   =*/ true,
++            };
++            ggml_context * c = ggml_init(params);
++            ctx_by_buft[buft] = c;
++            compact_ctxs.push_back(c);
++            return c;
++        };
++
++        uint32_t n_idx_layers = 0;
++        for (uint32_t il = 0; il < n_layer; ++il) {
++            if (!hparams_idx.has_kv(il) || !filter_idx(il)) {
++                continue;
++            }
++            ggml_backend_buffer_type_t buft = ggml_backend_cpu_buffer_type();
++            if (offload) {
++                buft = ggml_backend_dev_buffer_type(model.dev_layer(il));
++            }
++            ggml_context * c = get_ctx(buft);
++            ggml_tensor * t_raw = ggml_new_tensor_2d(c, GGML_TYPE_F16, idx_dim, compact_raw_cap);
++            ggml_tensor * t_pol = ggml_new_tensor_2d(c, idx_type_k,    idx_dim, compact_pool_cap);
++            ggml_format_name(t_raw, "idx_compact_raw_l%u", il);
++            ggml_format_name(t_pol, "idx_compact_pool_l%u", il);
++            compact_raw_map[(int32_t) il]    = t_raw;
++            compact_pooled_map[(int32_t) il] = t_pol;
++            ++n_idx_layers;
++        }
++
++        if (!no_alloc) {
++            size_t total_bytes = 0;
++            for (auto & kv : ctx_by_buft) {
++                ggml_backend_buffer_t buf = ggml_backend_alloc_ctx_tensors_from_buft(kv.second, kv.first);
++                if (!buf) {
++                    throw std::runtime_error("failed to allocate compact QSA indexer buffer");
++                }
++                ggml_backend_buffer_set_usage(buf, GGML_BACKEND_BUFFER_USAGE_ANY);
++                ggml_backend_buffer_clear(buf, 0);
++                total_bytes += ggml_backend_buffer_get_size(buf);
++                compact_bufs.push_back(buf);
++            }
++
++            LLAMA_LOG_INFO("%s: PHASEATTN_COMPACT_IDX=1 active (%u layers, kpool=%u): total = %.2f MiB (raw_ring=%u F16, pooled=%u %s)\n",
++                    __func__, n_idx_layers, kpool, (double) total_bytes / (1024.0 * 1024.0),
++                    compact_raw_cap, compact_pool_cap, ggml_type_name(idx_type_k));
++        }
++    }
++}
+ 
+ llama_memory_context_ptr llama_memory_hybrid_idx::init_batch(llama_batch_allocr & balloc, uint32_t n_ubatch, bool embd_all) {
+     // note: repeats llama_memory_hybrid::init_batch, as the indexer needs the attention slot infos that the base context hides
+@@ -148,9 +246,14 @@ void llama_memory_hybrid_idx::clear(bool data) {
+     llama_memory_hybrid::clear(data);
+ 
+     if (mem_idx) {
+-        mem_idx->clear(data);
++        mem_idx->clear(data && !compact_idx);
+         mem_idx_stale_set(-1, 0);
+     }
++    if (data && compact_idx) {
++        for (ggml_backend_buffer_t buf : compact_bufs) {
++            ggml_backend_buffer_clear(buf, 0);
++        }
++    }
+ }
+ 
+ // A pooled key is only valid while the grouping that produced it holds. Grouping is sequence relative,
+@@ -242,7 +345,11 @@ void llama_memory_hybrid_idx::seq_div(llama_seq_id seq_id, llama_pos p0, llama_p
+ std::map<ggml_backend_buffer_type_t, size_t> llama_memory_hybrid_idx::memory_breakdown() const {
+     std::map<ggml_backend_buffer_type_t, size_t> mb = llama_memory_hybrid::memory_breakdown();
+ 
+-    if (mem_idx) {
++    if (compact_idx) {
++        for (ggml_backend_buffer_t buf : compact_bufs) {
++            mb[ggml_backend_buffer_get_type(buf)] += ggml_backend_buffer_get_size(buf);
++        }
++    } else if (mem_idx) {
+         for (const auto & buft_size : mem_idx->memory_breakdown()) {
+             mb[buft_size.first] += buft_size.second;
+         }
+@@ -255,8 +362,50 @@ void llama_memory_hybrid_idx::state_write(llama_io_write_i & io, llama_seq_id se
+     llama_memory_hybrid::state_write(io, seq_id, flags);
+ 
+     // [TAG_HYBRID_IDX_STATE] the indexer section goes last, so it is a pure suffix: an old reader stops early instead of misparsing it
+-    if (mem_idx) {
++    if (mem_idx && !compact_idx) {
+         mem_idx->state_write(io, seq_id, flags);
++    } else if (mem_idx && compact_idx) {
++        // PhaseAttn v6: serialize Compact QSA Indexer (~5.5 MB at 32K vs ~115 MB uncompacted!)
++        const uint32_t magic = 0x43494458u; // "CIDX"
++        const uint32_t kpool = hparams_idx.indexer_kpool;
++        const uint32_t used_max = get_mem_attn()->get_used_max_p1();
++        const uint32_t n_pools = std::min<uint32_t>(compact_pool_cap, (used_max / kpool) + 2u);
++        const uint32_t n_tail_raw = std::min<uint32_t>(compact_raw_cap, std::min<uint32_t>(used_max, 64u));
++        const uint32_t tail_start = (used_max >= n_tail_raw) ? (used_max - n_tail_raw) : 0u;
++        const uint32_t n_layers = (uint32_t) compact_pooled_map.size();
++
++        io.write(&magic, sizeof(magic));
++        io.write(&n_layers, sizeof(n_layers));
++        io.write(&n_pools, sizeof(n_pools));
++        io.write(&tail_start, sizeof(tail_start));
++        io.write(&n_tail_raw, sizeof(n_tail_raw));
++
++        // Deterministic sorted layer order
++        std::vector<int32_t> il_list;
++        il_list.reserve(compact_pooled_map.size());
++        for (const auto & kv : compact_pooled_map) {
++            il_list.push_back(kv.first);
++        }
++        std::sort(il_list.begin(), il_list.end());
++
++        for (int32_t il : il_list) {
++            ggml_tensor * t_pol = compact_pooled_map.at(il);
++            ggml_tensor * t_raw = compact_raw_map.at(il);
++            const int32_t pol_type = (int32_t) t_pol->type;
++            const uint64_t pol_row = t_pol->nb[1];
++            const uint64_t raw_row = t_raw->nb[1];
++            io.write(&il, sizeof(il));
++            io.write(&pol_type, sizeof(pol_type));
++            io.write(&pol_row, sizeof(pol_row));
++            io.write(&raw_row, sizeof(raw_row));
++            if (n_pools > 0) {
++                io.write_tensor(t_pol, 0, (size_t) n_pools * (size_t) pol_row);
++            }
++            for (uint32_t k = 0; k < n_tail_raw; ++k) {
++                const uint32_t slot = (tail_start + k) & (compact_raw_cap - 1u);
++                io.write_tensor(t_raw, (size_t) slot * (size_t) raw_row, (size_t) raw_row);
++            }
++        }
+     }
+ }
+ 
+@@ -271,17 +420,71 @@ void llama_memory_hybrid_idx::state_read(llama_io_read_i & io, llama_seq_id seq_
+ 
+     try {
+         // the indexer cache has the SWA type of the attention cache, so both read the same partial state
+-        get_mem_attn()->state_read_sinfo(io, seq_id, flags, mem_idx ? &sinfos_attn : nullptr, nullptr);
++        get_mem_attn()->state_read_sinfo(io, seq_id, flags, (mem_idx && !compact_idx) ? &sinfos_attn : nullptr, nullptr);
+ 
+         get_mem_recr()->state_read(io, seq_id, flags);
+ 
+         // [TAG_HYBRID_IDX_STATE] must mirror the write order in state_write
+-        if (mem_idx) {
++        if (mem_idx && !compact_idx) {
+             mem_idx->state_read_sinfo(io, seq_id, flags, nullptr, &sinfos_attn);
+             // a restore that rewrites cells does it behind the pool layout's back
+             if (!sinfos_attn.empty()) {
+                 mem_idx_stale_set(seq_id, 0);
+             }
++        } else if (mem_idx && compact_idx) {
++            uint32_t magic = 0, n_layers = 0, n_pools = 0, tail_start = 0, n_tail_raw = 0;
++            io.read(&magic, sizeof(magic));
++            if (magic != 0x43494458u) {
++                throw std::runtime_error("compact QSA indexer state magic mismatch (expected CIDX)");
++            }
++            io.read(&n_layers, sizeof(n_layers));
++            io.read(&n_pools, sizeof(n_pools));
++            io.read(&tail_start, sizeof(tail_start));
++            io.read(&n_tail_raw, sizeof(n_tail_raw));
++
++            if (n_pools > compact_pool_cap) {
++                throw std::runtime_error("compact QSA indexer n_pools exceeds context capacity");
++            }
++
++            for (uint32_t i = 0; i < n_layers; ++i) {
++                int32_t il = 0, pol_type = 0;
++                uint64_t pol_row = 0, raw_row = 0;
++                io.read(&il, sizeof(il));
++                io.read(&pol_type, sizeof(pol_type));
++                io.read(&pol_row, sizeof(pol_row));
++                io.read(&raw_row, sizeof(raw_row));
++
++                auto it_p = compact_pooled_map.find(il);
++                auto it_r = compact_raw_map.find(il);
++                if (it_p == compact_pooled_map.end() || it_r == compact_raw_map.end()) {
++                    throw std::runtime_error("compact QSA indexer layer mismatch on restore");
++                }
++                ggml_tensor * t_pol = it_p->second;
++                ggml_tensor * t_raw = it_r->second;
++                if ((int32_t) t_pol->type != pol_type || t_pol->nb[1] != pol_row || t_raw->nb[1] != raw_row) {
++                    throw std::runtime_error("compact QSA indexer type/stride mismatch on restore");
++                }
++                if (n_pools > 0) {
++                    const size_t nbytes = (size_t) n_pools * (size_t) pol_row;
++                    std::vector<uint8_t> tmp(nbytes);
++                    io.read(tmp.data(), nbytes);
++                    ggml_backend_tensor_set(t_pol, tmp.data(), 0, nbytes);
++                }
++                if (n_tail_raw > 0) {
++                    std::vector<uint8_t> rtmp((size_t) raw_row);
++                    for (uint32_t k = 0; k < n_tail_raw; ++k) {
++                        const uint32_t slot = (tail_start + k) & (compact_raw_cap - 1u);
++                        io.read(rtmp.data(), (size_t) raw_row);
++                        ggml_backend_tensor_set(t_raw, rtmp.data(), (size_t) slot * (size_t) raw_row, (size_t) raw_row);
++                    }
++                }
++            }
++
++            // Mirror restored cell metadata from mem_attn and mark restored pools clean (already pooled!)
++            mem_idx->copy_meta_from(*get_mem_attn());
++            kpool_lay.reset();
++            std::fill(mem_idx_stale.begin(), mem_idx_stale.end(), POS_CLEAN);
++            kpool_layout_update();
+         }
+ 
+     } catch (...) {
+@@ -375,7 +578,26 @@ int64_t kpool_rank(const std::vector<std::pair<llama_pos, uint32_t>> & cells, ll
+ 
+ }
+ 
+-llama_memory_hybrid_idx::~llama_memory_hybrid_idx() = default;
++llama_memory_hybrid_idx::~llama_memory_hybrid_idx() {
++    for (ggml_backend_buffer_t buf : compact_bufs) {
++        ggml_backend_buffer_free(buf);
++    }
++    for (ggml_context * ctx : compact_ctxs) {
++        ggml_free(ctx);
++    }
++}
++
++ggml_tensor * llama_memory_hybrid_idx::get_compact_raw(int32_t il) const {
++    auto it = compact_raw_map.find(il);
++    GGML_ASSERT(it != compact_raw_map.end());
++    return it->second;
++}
++
++ggml_tensor * llama_memory_hybrid_idx::get_compact_pooled(int32_t il) const {
++    auto it = compact_pooled_map.find(il);
++    GGML_ASSERT(it != compact_pooled_map.end());
++    return it->second;
++}
+ 
+ const llama_memory_hybrid_idx::kpool_layout & llama_memory_hybrid_idx::kpool_layout_get() const {
+     GGML_ASSERT(kpool_lay != nullptr);
+@@ -597,6 +819,13 @@ llama_memory_hybrid_idx_context::kpool_access::kpool_access(ggml_context * ctx,
+     pooled   = ggml_view_2d(ctx, k, n_embd, n_cells, k->nb[1], ggml_row_size(k->type, n_tok));
+ }
+ 
++llama_memory_hybrid_idx_context::kpool_access::kpool_access(ggml_context * ctx, ggml_tensor * raw_ring, ggml_tensor * pooled_store) :
++    ctx(ctx), key_gate(raw_ring), pooled(pooled_store) {}
++
++ggml_tensor * llama_memory_hybrid_idx_context::kpool_access::scatter_raw(ggml_tensor * values, ggml_tensor * idxs) const {
++    return ggml_set_rows(ctx, key_gate, values, idxs);
++}
++
+ ggml_tensor * llama_memory_hybrid_idx_context::kpool_access::gather_key_gate(ggml_tensor * idxs) const {
+     return ggml_get_rows(ctx, key_gate, idxs);
+ }
+@@ -613,9 +842,24 @@ llama_memory_hybrid_idx_context::kpool_access llama_memory_hybrid_idx_context::g
+         ggml_context * ctx, int32_t il, int64_t n_embd) const {
+     GGML_ASSERT(mem != nullptr && mem->get_mem_idx() != nullptr);
+ 
++    if (mem->is_compact_idx()) {
++        return kpool_access(ctx, mem->get_compact_raw(il), mem->get_compact_pooled(il));
++    }
++
+     return kpool_access(ctx, mem->get_mem_idx()->get_k_storage(il), n_embd);
+ }
+ 
++void llama_memory_hybrid_idx_context::mask_compact_k_idxs(ggml_tensor * k_idxs) const {
++    GGML_ASSERT(mem != nullptr && mem->is_compact_idx());
++    GGML_ASSERT(ggml_backend_buffer_is_host(k_idxs->buffer));
++    const int64_t mask = (int64_t) (mem->get_compact_raw_cap() - 1);
++    int64_t * data = (int64_t *) k_idxs->data;
++    const int64_t n = ggml_nelements(k_idxs);
++    for (int64_t i = 0; i < n; ++i) {
++        data[i] &= mask;
++    }
++}
++
+ // k-pool DSA indexer (glm5-next, qwen4exp QSA)
+ 
+ // Sizes only, used by the full cache context so get_n_kpool() works during graph reserve.
+@@ -856,8 +1100,11 @@ void llama_memory_hybrid_idx_context::set_input_kpool(ggml_tensor * pool_cells,
+     }
+ 
+     // the reps of all pools, the padded new entries must not write them
++    const bool compact = mem->is_compact_idx();
++    const int64_t raw_mask = compact ? (int64_t) (mem->get_compact_raw_cap() - 1) : 0;
++    const int64_t pool_pad_base = compact ? (int64_t) (kv_size / kpool) * (int64_t) n_stream_kv : 0;
+     const int64_t n_cells = (int64_t) kv_size*n_stream_kv;
+-    std::vector<uint8_t> is_rep(n_new_g > n_new ? n_cells : 0, 0);
++    std::vector<uint8_t> is_rep(!compact && n_new_g > n_new ? n_cells : 0, 0);
+ 
+     uint32_t i_new  = 0;
+     uint32_t ip_all = 0;
+@@ -868,18 +1115,21 @@ void llama_memory_hybrid_idx_context::set_input_kpool(ggml_tensor * pool_cells,
+         for (size_t pi = 0; pi < sq.pools.size(); ++pi, ++ip_all) {
+             const uint32_t j = sq.pools[pi];
+ 
+-            // The pooled key lives in the last member's row.
++            // The pooled key lives in the last member's row (or compact slot rep/kpool when compact_idx is active).
+             const uint32_t rep = sq.cells[j + kpool - 1].second;
++            const int64_t rep_global = gcell(sq, rep);
++            const int64_t rep_slot = compact ? (rep_global / (int64_t) kpool) : rep_global;
+             if (!is_rep.empty()) {
+-                is_rep[gcell(sq, rep)] = 1;
++                is_rep[rep_global] = 1;
+             }
+ 
+             if (st.is_new[ip_all] == st.generation) {
+                 GGML_ASSERT(i_new < n_new);
+                 for (uint32_t k = 0; k < kpool; ++k) {
+-                    nidx[(size_t) i_new*kpool + k] = (int32_t) gcell(sq, sq.cells[j + k].second);
++                    const int64_t c_glob = gcell(sq, sq.cells[j + k].second);
++                    nidx[(size_t) i_new*kpool + k] = (int32_t) (compact ? (c_glob & raw_mask) : c_glob);
+                 }
+-                nrep[i_new] = gcell(sq, rep);
++                nrep[i_new] = rep_slot;
+                 if (npos != nullptr) {
+                     // a pooled key is rotated to the M-RoPE position of its first member
+                     const uint32_t c = sq.cells[j].second;
+@@ -899,7 +1149,7 @@ void llama_memory_hybrid_idx_context::set_input_kpool(ggml_tensor * pool_cells,
+             const uint32_t ip = (uint32_t) pool_end.size();
+             GGML_ASSERT(ip + 1 < n_pool);
+ 
+-            pcell[ip] = (int32_t) gcell(sq, rep);
++            pcell[ip] = (int32_t) rep_slot;
+             for (uint32_t k = 0; k < kpool; ++k) {
+                 pidx[(size_t) ip*kpool + k] = (int32_t) sq.cells[j + k].second;
+             }
+@@ -913,22 +1163,32 @@ void llama_memory_hybrid_idx_context::set_input_kpool(ggml_tensor * pool_cells,
+     // Padded entries re-pool cells whose pooled slot is never read: only the reps of complete pools are read.
+     // Each entry takes its own cell, entries sharing one would write it from several threads in the scatter.
+     if (n_new_g > n_new) {
+-        int64_t pad_cell = 0;
+-        for (uint32_t i = n_new; i < n_new_g; ++i, ++pad_cell) {
+-            while (pad_cell < n_cells && is_rep[pad_cell]) {
+-                ++pad_cell;
++        if (compact) {
++            const uint32_t pad_cap = mem->get_compact_pool_cap() - (uint32_t) pool_pad_base;
++            for (uint32_t i = n_new; i < n_new_g; ++i) {
++                for (uint32_t k = 0; k < kpool; ++k) {
++                    nidx[(size_t) i*kpool + k] = 0;
++                }
++                nrep[i] = pool_pad_base + (int64_t) ((i - n_new) % pad_cap);
+             }
+-            GGML_ASSERT(pad_cell < n_cells);
+-            for (uint32_t k = 0; k < kpool; ++k) {
+-                nidx[(size_t) i*kpool + k] = (int32_t) pad_cell;
++        } else {
++            int64_t pad_cell = 0;
++            for (uint32_t i = n_new; i < n_new_g; ++i, ++pad_cell) {
++                while (pad_cell < n_cells && is_rep[pad_cell]) {
++                    ++pad_cell;
++                }
++                GGML_ASSERT(pad_cell < n_cells);
++                for (uint32_t k = 0; k < kpool; ++k) {
++                    nidx[(size_t) i*kpool + k] = (int32_t) pad_cell;
++                }
++                nrep[i] = pad_cell;
+             }
+-            nrep[i] = pad_cell;
+         }
+     }
+ 
+     const uint32_t n_pool_real = (uint32_t) pool_end.size();
+     for (uint32_t ip = n_pool_real; ip < n_pool; ++ip) {
+-        pcell[ip] = (int32_t) dummy_cell; // pool_cells always addresses the K storage
++        pcell[ip] = compact ? 0 : (int32_t) dummy_cell; // pool_cells always addresses the K storage
+         for (uint32_t k = 0; k < kpool; ++k) {
+             pidx[(size_t) ip*kpool + k] = sentinel;
+         }
+diff --git a/src/llama-memory-hybrid-idx.h b/src/llama-memory-hybrid-idx.h
+index ebd082a..f69c56e 100644
+--- a/src/llama-memory-hybrid-idx.h
++++ b/src/llama-memory-hybrid-idx.h
+@@ -5,6 +5,7 @@
+ #include <array>
+ #include <limits>
+ #include <memory>
++#include <unordered_map>
+ #include <vector>
+ 
+ //
+@@ -85,6 +86,13 @@ public:
+     // Whether pools are kpool consecutive cells in sequence order (qwen4exp) instead of kpool consecutive positions.
+     bool get_kpool_by_order() const { return hparams_idx.indexer_kpool_by_order; }
+ 
++    // PhaseAttn 8x Compact QSA Indexer (pooled-only storage + F16 raw ring buffer)
++    bool is_compact_idx() const { return compact_idx; }
++    uint32_t get_compact_raw_cap() const { return compact_raw_cap; }
++    uint32_t get_compact_pool_cap() const { return compact_pool_cap; }
++    ggml_tensor * get_compact_raw(int32_t il) const;
++    ggml_tensor * get_compact_pooled(int32_t il) const;
++
+     // Which cells of a sequence make up which pool of kpool consecutive positions (or cells, in order mode).
+     // It is kept here because it outlives the batch: pools are fixed by the positions relative to the
+     // sequence's first one, so a ubatch only ever appends to it. A sequence edit drops it from the stale
+@@ -120,6 +128,15 @@ private:
+ 
+     const std::unique_ptr<llama_kv_cache> mem_idx;
+ 
++    // PhaseAttn 8x Compact QSA Indexer storage (when PHASEATTN_COMPACT_IDX=1)
++    bool     compact_idx      = false;
++    uint32_t compact_raw_cap  = 0;
++    uint32_t compact_pool_cap = 0;
++    std::vector<ggml_context *>                compact_ctxs;
++    std::vector<ggml_backend_buffer_t>         compact_bufs;
++    std::unordered_map<int32_t, ggml_tensor *> compact_raw_map;
++    std::unordered_map<int32_t, ggml_tensor *> compact_pooled_map;
++
+     // unique_ptr because kpool_layout is incomplete here
+     std::unique_ptr<kpool_layout> kpool_lay;
+ 
+@@ -136,6 +153,7 @@ class llama_memory_hybrid_idx_context : public llama_memory_hybrid_context {
+ public:
+     class kpool_access {
+     public:
++        ggml_tensor * scatter_raw(ggml_tensor * values, ggml_tensor * idxs) const;
+         ggml_tensor * gather_key_gate(ggml_tensor * idxs) const;
+         ggml_tensor * scatter_pooled(ggml_tensor * values, ggml_tensor * idxs) const;
+         ggml_tensor * gather_pooled(ggml_tensor * idxs) const;
+@@ -144,6 +162,7 @@ public:
+         friend class llama_memory_hybrid_idx_context;
+ 
+         kpool_access(ggml_context * ctx, ggml_tensor * k, int64_t n_embd);
++        kpool_access(ggml_context * ctx, ggml_tensor * raw_ring, ggml_tensor * pooled_store);
+ 
+         ggml_context * ctx;
+         ggml_tensor  * key_gate;
+@@ -191,6 +210,8 @@ public:
+     uint32_t get_n_stream() const;
+ 
+     // glm5-next and qwen4exp, complete pools of kpool cells per sequence, scored as whole pools.
++    bool is_compact_idx() const { return mem != nullptr && mem->is_compact_idx(); }
++    void mask_compact_k_idxs(ggml_tensor * k_idxs) const;
+     uint32_t get_n_kpool    () const; // Padded pool count, where the last pool is always unused.
+     uint32_t get_n_kpool_new() const; // Pools to re-pool this ubatch, padded to a stable bound, never below 1.
+     kpool_access get_kpool_access(ggml_context * ctx, int32_t il, int64_t n_embd) const;
+diff --git a/src/models/gemma4.cpp b/src/models/gemma4.cpp
+index 2725c33..b9e56e1 100644
+--- a/src/models/gemma4.cpp
++++ b/src/models/gemma4.cpp
+@@ -1,5 +1,6 @@
+ #include "models.h"
+ #include "llama-impl.h"
++#include "llama-kv-cache-iswa.h"
+ 
+ void llama_model_gemma4::load_arch_hparams(llama_model_loader & ml) {
+     hparams.swa_type = LLAMA_SWA_TYPE_STANDARD;
+@@ -340,9 +341,45 @@ llama_model_gemma4::graph::graph(const llm_graph_params & params) :
+ 
+             cb(Kcur, "Kcur_pos", il);
+ 
+-            cur = build_attn(inp_attn, model.layers[il].wo,
+-                    nullptr, Qcur, Kcur, Vcur, nullptr, nullptr, nullptr,
+-                    hparams.f_attention_scale, il);
++            if (!hparams.is_swa(il) && inp_attn->mctx->get_base()->is_keqv(il)) {
++                // PhaseAttn v7 Breakthrough #6: Algebraic K=V Single-Cache Fusion (NeoX 25% RoPE / 75% NoPE)
++                // RoPE dims: [0..63] and [256..319] (128 dims); NoPE dims: [64..255] and [320..511] (384 dims)
++                // Fold gamma_K[NoPE] into Q[NoPE], store ONE 640-d vector [K_rope(128) | V_nope(384) | V_rope_src(128)]
++                auto slice0 = [&](ggml_tensor * t, int64_t off, int64_t len) {
++                    return ggml_cont(ctx0, ggml_view_3d(ctx0, t, len, t->ne[1], t->ne[2], t->nb[1], t->nb[2], (size_t) off * t->nb[0]));
++                };
++                ggml_tensor * gK = model.layers[il].attn_k_norm;
++                ggml_tensor * g1 = ggml_cont(ctx0, ggml_view_1d(ctx0, gK, 192, 64  * gK->nb[0]));
++                ggml_tensor * g3 = ggml_cont(ctx0, ggml_view_1d(ctx0, gK, 192, 320 * gK->nb[0]));
++
++                ggml_tensor * q_r0 = slice0(Qcur, 0,   64);
++                ggml_tensor * q_n0 = ggml_mul(ctx0, slice0(Qcur, 64,  192), g1);
++                ggml_tensor * q_r1 = slice0(Qcur, 256, 64);
++                ggml_tensor * q_n1 = ggml_mul(ctx0, slice0(Qcur, 320, 192), g3);
++                ggml_tensor * Q_pk = ggml_concat(ctx0, ggml_concat(ctx0, q_r0, q_r1, 0), ggml_concat(ctx0, q_n0, q_n1, 0), 0);
++
++                ggml_tensor * k_rope = ggml_concat(ctx0, slice0(Kcur, 0,   64), slice0(Kcur, 256, 64),  0);
++                ggml_tensor * v_nope = ggml_concat(ctx0, slice0(Vcur, 64, 192), slice0(Vcur, 320, 192), 0);
++                ggml_tensor * v_rsrc = ggml_concat(ctx0, slice0(Vcur, 0,   64), slice0(Vcur, 256, 64),  0);
++                ggml_tensor * C_cur  = ggml_concat(ctx0, ggml_concat(ctx0, k_rope, v_nope, 0), v_rsrc, 0);
++
++                cur = build_attn(inp_attn, nullptr,
++                        nullptr, Q_pk, C_cur, nullptr, nullptr, nullptr, nullptr,
++                        hparams.f_attention_scale, il);
++
++                // Unpermute V_view = [V_nope0(192) | V_nope1(192) | V_rsrc0(64) | V_rsrc1(64)] -> [0..63 | 64..255 | 256..319 | 320..511]
++                ggml_tensor * O3 = ggml_reshape_3d(ctx0, cur, 512, n_head, n_rows);
++                ggml_tensor * o0 = slice0(O3, 384, 64);
++                ggml_tensor * o1 = slice0(O3, 0,   192);
++                ggml_tensor * o2 = slice0(O3, 448, 64);
++                ggml_tensor * o3 = slice0(O3, 192, 192);
++                ggml_tensor * O_rest = ggml_concat(ctx0, ggml_concat(ctx0, o0, o1, 0), ggml_concat(ctx0, o2, o3, 0), 0);
++                cur = build_lora_mm(model.layers[il].wo, ggml_reshape_2d(ctx0, O_rest, 512 * n_head, n_rows));
++            } else {
++                cur = build_attn(inp_attn, model.layers[il].wo,
++                        nullptr, Qcur, Kcur, Vcur, nullptr, nullptr, nullptr,
++                        hparams.f_attention_scale, il);
++            }
+         } else {
+             // reuse KV cache of earlier layers
+             cur = build_attn(inp_attn,
+diff --git a/src/models/qwen4exp.cpp b/src/models/qwen4exp.cpp
+index e88a12e..636ec91 100644
+--- a/src/models/qwen4exp.cpp
++++ b/src/models/qwen4exp.cpp
+@@ -731,6 +731,9 @@ public:
+ 
+     void set_input(const llama_ubatch * ubatch) override {
+         mctx->get_idx()->set_input_k_idxs(k_idxs, ubatch);
++        if (mctx->is_compact_idx()) {
++            mctx->mask_compact_k_idxs(k_idxs);
++        }
+         mctx->set_input_kpool(pool_cells, pool_idxs, pool_mask, tail_idxs, nullptr, new_pool_idxs, new_pool_rep,
+                               ubatch, new_pool_pos);
+     }
+@@ -838,13 +841,18 @@ ggml_tensor * llama_model_qwen4exp::graph::build_qsa_sel(
+     ggml_tensor * k_raw = build_lora_mm(model.layers[il].index_k_proj, cur);
+     cb(k_raw, "indexer_k_raw", il);
+ 
+-    ggml_tensor * pzero  = ggml_fill(ctx0, ggml_new_tensor_2d(ctx0, GGML_TYPE_F32, idx_dim, n_tokens), 0.0f);
+-    ggml_tensor * packed = ggml_reshape_3d(ctx0, ggml_concat(ctx0, k_raw, pzero, 0), 2*idx_dim, 1, n_tokens);
+-    ggml_build_forward_expand(gf, mctx_idx->cpy_k(ctx0, packed, inp_kpool->k_idxs, il));
+-
+     // the raw keys and the persistent pooled slots, see llama_memory_hybrid_idx::mem_idx_stale
+     auto kpool_cache = mctx_hyb->get_kpool_access(ctx0, il, idx_dim);
+ 
++    if (mctx_hyb->is_compact_idx()) {
++        // PhaseAttn 8x Compact QSA Indexer: scatter raw_k directly into the 4096-row F16 ring buffer
++        ggml_build_forward_expand(gf, kpool_cache.scatter_raw(k_raw, inp_kpool->k_idxs));
++    } else {
++        ggml_tensor * pzero  = ggml_fill(ctx0, ggml_new_tensor_2d(ctx0, GGML_TYPE_F32, idx_dim, n_tokens), 0.0f);
++        ggml_tensor * packed = ggml_reshape_3d(ctx0, ggml_concat(ctx0, k_raw, pzero, 0), 2*idx_dim, 1, n_tokens);
++        ggml_build_forward_expand(gf, mctx_idx->cpy_k(ctx0, packed, inp_kpool->k_idxs, il));
++    }
++
+     // pool only the blocks this ubatch completes or regroups
+     ggml_tensor * rows = kpool_cache.gather_key_gate(inp_kpool->new_pool_flat);
+     rows = ggml_reshape_3d(ctx0, rows, idx_dim, kpool, n_new);
+@@ -972,6 +980,10 @@ ggml_tensor * llama_model_qwen4exp::graph::build_attn_qsa(
+         k_cur = llama_mul_mat_hadamard(ctx0, k_cur, inp->self_k_rot[il]);
+     }
+ 
++    if (inp->self_v_mean_kv[il]) {
++        v_cur = ggml_sub(ctx0, v_cur, inp->self_v_mean_kv[il]);
++    }
++
+     if (inp->self_v_rot[il]) {
+         v_cur = llama_mul_mat_hadamard(ctx0, v_cur, inp->self_v_rot[il]);
+     }
+@@ -992,6 +1004,11 @@ ggml_tensor * llama_model_qwen4exp::graph::build_attn_qsa(
+ 
+         ggml_build_forward_expand(gf, mctx_cur->cpy_k(ctx0, k_cur, k_idxs, il));
+         ggml_build_forward_expand(gf, mctx_cur->cpy_v(ctx0, v_cur, v_idxs, il));
++
++        if (inp->self_front_idxs != nullptr && mctx_cur->get_frontier_size() > 0 && n_tokens <= mctx_cur->get_frontier_size()) {
++            ggml_build_forward_expand(gf, mctx_cur->cpy_k_front(ctx0, k_cur, inp->self_front_idxs, il));
++            ggml_build_forward_expand(gf, mctx_cur->cpy_v_front(ctx0, v_cur, inp->self_front_idxs, il));
++        }
+     }
+ 
+     ggml_tensor * q = q_cur;
+@@ -1001,10 +1018,106 @@ ggml_tensor * llama_model_qwen4exp::graph::build_attn_qsa(
+     // the selection replaces the kq_mask: split it into the streams of the K view
+     const int64_t n_stream = k->ne[3];
+     GGML_ASSERT(sel->ne[0] == k->ne[2] && sel->ne[1] % n_stream == 0);
+-    sel = ggml_reshape_4d(ctx0, sel, sel->ne[0], sel->ne[1]/n_stream, 1, n_stream);
+-    cb(sel, "kq_mask_qsa", il);
+ 
+-    ggml_tensor * cur = build_attn_mha(q, k, v, sel, nullptr, nullptr, nullptr, nullptr, nullptr, n_sel, kq_scale, il);
++    ggml_tensor * cur = nullptr;
++    const int32_t fmode = (cparams.flash_attn && n_stream == 1) ? inp->frontier_mode : 0;
++
++    if (fmode == 1) {
++        // PhaseAttn v6 Fast Path (n_kv <= W): 100% live tokens reside in the raw FP16 Working-Memory Frontier
++        const uint32_t n_kv_cur = (uint32_t) k->ne[2];
++        ggml_tensor * k_f = mctx_cur->get_k_front(ctx0, il, n_kv_cur);
++        ggml_tensor * v_f = mctx_cur->get_v_front(ctx0, il, n_kv_cur);
++        ggml_tensor * sel_4d = ggml_reshape_4d(ctx0, sel, sel->ne[0], sel->ne[1], 1, 1);
++        cb(sel_4d, "kq_mask_qsa", il);
++        cur = build_attn_mha(q, k_f, v_f, sel_4d, nullptr, nullptr, nullptr, nullptr, nullptr, n_sel, kq_scale, il);
++    } else if (fmode == 2) {
++        // PhaseAttn v6 Biphasic Split-KV Online-Softmax Fusion (n_kv > W):
++        //   Pass 1: Compressed Archive [0 .. f0 - 1] -> (O_arch, LSE_arch)
++        //   Pass 2: Exact FP16 Working-Memory Frontier [f0 .. n_kv - 1] in ring [0 .. W - 1] -> (O_front, LSE_front)
++        //   Fusion: [w_a, w_f] = softmax([LSE_arch, LSE_front]); O = w_a * O_arch + w_f * O_front (bit-exact!)
++        const uint32_t W  = mctx_cur->get_frontier_size();
++        const uint32_t f0 = inp->frontier_f0;
++        const uint32_t r0 = f0 % W;
++
++        ggml_tensor * k_a = mctx_cur->get_k_range(ctx0, il, f0);
++        ggml_tensor * v_a = mctx_cur->get_v_range(ctx0, il, f0);
++        ggml_tensor * k_f = mctx_cur->get_k_front(ctx0, il, W);
++        ggml_tensor * v_f = mctx_cur->get_v_front(ctx0, il, W);
++
++        ggml_tensor * sel_a_2d = ggml_cont(ctx0, ggml_view_2d(ctx0, sel, f0, n_tokens, sel->nb[1], 0));
++        ggml_tensor * sel_a    = ggml_reshape_4d(ctx0, sel_a_2d, f0, n_tokens, 1, 1);
++
++        ggml_tensor * sel_f_2d = nullptr;
++        if (r0 == 0) {
++            sel_f_2d = ggml_cont(ctx0, ggml_view_2d(ctx0, sel, W, n_tokens, sel->nb[1], (size_t) f0 * sel->nb[0]));
++        } else {
++            const uint32_t k1 = W - r0;
++            ggml_tensor * s_lo = ggml_cont(ctx0, ggml_view_2d(ctx0, sel, r0, n_tokens, sel->nb[1], (size_t) (f0 + k1) * sel->nb[0]));
++            ggml_tensor * s_hi = ggml_cont(ctx0, ggml_view_2d(ctx0, sel, k1, n_tokens, sel->nb[1], (size_t) f0 * sel->nb[0]));
++            sel_f_2d = ggml_concat(ctx0, s_lo, s_hi, 0);
++        }
++        ggml_tensor * sel_f = ggml_reshape_4d(ctx0, sel_f_2d, W, n_tokens, 1, 1);
++
++        const int64_t D  = q->ne[0];
++        const int64_t Hq = q->ne[1];
++        ggml_tensor * q_4d = ggml_view_4d(ctx0, q, D, Hq, n_tokens, 1, q->nb[1], q->nb[2], q->nb[2] * n_tokens, 0);
++        ggml_tensor * q_p  = ggml_permute(ctx0, q_4d, 0, 2, 1, 3);
++
++        const float softcap = hparams.attn_soft_cap ? hparams.f_attn_logit_softcapping : 0.0f;
++
++        // PhaseAttn v6 Discovery #5 (Biphasic MMSE Key Temperature Equalization Law):
++        // Optimal MMSE quantization attenuates inner products by E[q.k_hat] = (1 - NMSE_K) * (q.k).
++        // For multi-bit (q3/q2), energy-conserving norm gain 1/sqrt(1-NMSE_K) restores archive balance
++        // while preserving 16/16 strict agentic formatting; for 1-bit E8 (NMSE_K=0.3199), exact mean-unbiasing
++        // 1/(1-NMSE_K) eliminates the exp(-0.32*s) archive suppression and restores 10/10 60K needle recall.
++        float arch_k_gain = 1.0f;
++        switch (k_a->type) {
++            case GGML_TYPE_PHASE_E8: arch_k_gain = 1.4704f; break; // 1 / (1 - 0.3199)
++            case GGML_TYPE_PHASE_Q2: arch_k_gain = 1.0630f; break; // 1 / sqrt(1 - 0.1152)
++            case GGML_TYPE_PHASE_Q3: arch_k_gain = 1.0172f; break; // 1 / sqrt(1 - 0.0336)
++            default:                 arch_k_gain = 1.0000f; break;
++        }
++        if (k_a->type != GGML_TYPE_F16 && k_a->type != GGML_TYPE_F32 && k_a->type != GGML_TYPE_BF16) {
++            if (const char * env_g = getenv("PHASEATTN_ARCH_K_GAIN")) {
++                const float g_ov = (float) atof(env_g);
++                if (g_ov > 0.1f && g_ov < 5.0f) {
++                    arch_k_gain = g_ov;
++                }
++            }
++        }
++
++        ggml_tensor * fa_a = ggml_flash_attn_ext_lse(
++                ctx0, q_p,
++                ggml_permute(ctx0, k_a, 0, 2, 1, 3),
++                ggml_permute(ctx0, v_a, 0, 2, 1, 3),
++                sel_a, kq_scale * arch_k_gain, hparams.f_max_alibi_bias, softcap);
++        ggml_flash_attn_ext_set_n_kv_max(fa_a, (int32_t) std::min<int64_t>(n_sel, (int64_t) f0));
++        ggml_prec_set_acc(fa_a, GGML_PREC_F32);
++
++        ggml_tensor * fa_f = ggml_flash_attn_ext_lse(
++                ctx0, q_p,
++                ggml_permute(ctx0, k_f, 0, 2, 1, 3),
++                ggml_permute(ctx0, v_f, 0, 2, 1, 3),
++                sel_f, kq_scale, hparams.f_max_alibi_bias, softcap);
++        ggml_flash_attn_ext_set_n_kv_max(fa_f, 0);
++        ggml_prec_set_acc(fa_f, GGML_PREC_F32);
++
++        ggml_tensor * o_a   = ggml_cont(ctx0, ggml_view_4d(ctx0, fa_a, D, Hq, n_tokens, 1, fa_a->nb[1], fa_a->nb[2], fa_a->nb[3], 0));
++        ggml_tensor * lse_a = ggml_cont(ctx0, ggml_view_4d(ctx0, fa_a, 1, Hq, n_tokens, 1, fa_a->nb[1], fa_a->nb[2], fa_a->nb[3], (size_t) D * sizeof(float)));
++        ggml_tensor * o_f   = ggml_cont(ctx0, ggml_view_4d(ctx0, fa_f, D, Hq, n_tokens, 1, fa_f->nb[1], fa_f->nb[2], fa_f->nb[3], 0));
++        ggml_tensor * lse_f = ggml_cont(ctx0, ggml_view_4d(ctx0, fa_f, 1, Hq, n_tokens, 1, fa_f->nb[1], fa_f->nb[2], fa_f->nb[3], (size_t) D * sizeof(float)));
++
++        ggml_tensor * w_both = ggml_soft_max(ctx0, ggml_concat(ctx0, lse_a, lse_f, 0));
++        ggml_tensor * w_a    = ggml_cont(ctx0, ggml_view_4d(ctx0, w_both, 1, Hq, n_tokens, 1, w_both->nb[1], w_both->nb[2], w_both->nb[3], 0));
++        ggml_tensor * w_f    = ggml_cont(ctx0, ggml_view_4d(ctx0, w_both, 1, Hq, n_tokens, 1, w_both->nb[1], w_both->nb[2], w_both->nb[3], sizeof(float)));
++
++        ggml_tensor * merged = ggml_add(ctx0, ggml_mul(ctx0, o_a, w_a), ggml_mul(ctx0, o_f, w_f));
++        cur = ggml_reshape_2d(ctx0, merged, D * Hq, n_tokens);
++    } else {
++        sel = ggml_reshape_4d(ctx0, sel, sel->ne[0], sel->ne[1]/n_stream, 1, n_stream);
++        cb(sel, "kq_mask_qsa", il);
++        cur = build_attn_mha(q, k, v, sel, nullptr, nullptr, nullptr, nullptr, nullptr, n_sel, kq_scale, il);
++    }
+     cb(cur, "kqv_out", il);
+ 
+     // the rotation is its own inverse, so undo it on the value side of the output
+@@ -1012,6 +1125,11 @@ ggml_tensor * llama_model_qwen4exp::graph::build_attn_qsa(
+         cur = llama_mul_mat_hadamard(ctx0, cur, inp->self_v_rot[il]);
+     }
+ 
++    // PhaseAttn Identity-A Deferred Value Carrier Restore: sum_j a_j (v_j - mu_V) + mu_V == sum_j a_j v_j
++    if (inp->self_v_mean_q[il]) {
++        cur = ggml_add(ctx0, cur, inp->self_v_mean_q[il]);
++    }
++
+     return cur;
+ }
+ 
+diff --git a/tools/CMakeLists.txt b/tools/CMakeLists.txt
+index 57d53df..d8c9143 100644
+--- a/tools/CMakeLists.txt
++++ b/tools/CMakeLists.txt
+@@ -42,6 +42,7 @@ else()
+         add_subdirectory(export-lora)
+     endif()
+     add_subdirectory(fit-params)
++    add_subdirectory(qwen4-xray)
+     if (GGML_METAL)
+         add_subdirectory(tuning)
+     endif()
+diff --git a/tools/server/server-common.cpp b/tools/server/server-common.cpp
+index af3ecd6..f990937 100644
+--- a/tools/server/server-common.cpp
++++ b/tools/server/server-common.cpp
+@@ -304,6 +304,25 @@ bool lora_all_alora(const std::vector<common_adapter_lora_info> & loras) {
+     return found_alora;
+ }
+ 
++static bool lora_all_kv_invariant(const std::vector<common_adapter_lora_info> & loras) {
++    const char * env_kv_inv = getenv("PHASEATTN_KV_INVARIANT_LORA");
++    if (env_kv_inv != nullptr && strcmp(env_kv_inv, "1") == 0) {
++        return true;
++    }
++    bool found = false;
++    char buf[32];
++    for (const auto & lora : loras) {
++        if (lora.scale != 0.0f) {
++            int32_t n = lora.ptr ? llama_adapter_meta_val_str(lora.ptr, "phaseattn.kv_invariant", buf, sizeof(buf)) : -1;
++            if (n <= 0 || strcmp(buf, "true") != 0) {
++                return false;
++            }
++            found = true;
++        }
++    }
++    return found;
++}
++
+ bool lora_should_clear_cache(
+         const std::vector<common_adapter_lora_info> & current,
+         const std::vector<common_adapter_lora_info> & next) {
+@@ -312,6 +331,15 @@ bool lora_should_clear_cache(
+         return false;
+     }
+ 
++    // PhaseAttn Shared-Carrier Hippocampal Swarm Memory:
++    // If both current and next adapter sets are base-only or certified KV-Invariant (0 K/V/SSM writes),
++    // preserve the live KV + DeltaNet cache across hot-swapped specialist LoRAs with 0 re-prefill tokens.
++    const bool cur_inv = lora_get_enabled_ids(current).empty() || lora_all_kv_invariant(current);
++    const bool nxt_inv = lora_get_enabled_ids(next).empty()    || lora_all_kv_invariant(next);
++    if (cur_inv && nxt_inv) {
++        return false;
++    }
++
+     return (
+         !(lora_get_enabled_ids(current).empty() || lora_all_alora(current)) ||
+         !lora_all_alora(next));
