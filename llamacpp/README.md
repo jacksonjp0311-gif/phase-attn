@@ -11,6 +11,7 @@ This directory contains the self-contained patch against upstream `ggml-org/llam
 - **8x Lossless Compact QSA Sparse Indexer + `CIDX` Serialization (`PHASEATTN_COMPACT_IDX=1`):** Bit-exact FP16 parity (`6.6228 == 6.6228`), cutting 1M-context indexer VRAM from `5.00 GiB -> 0.35 GiB q8_0` / `0.19 GiB q4_0`, and serializing directly via `CIDX` (`0x43494458`) in v6 to cut 32K 35B `.phasepkt` v5 wire packets in half (`267.07 MB -> 132.26 MB`).
 - **Native Zero-Re-Prefill KV-Invariant LoRA Cache Reuse (`llama-server`):** Inspects `phaseattn.kv_invariant="true"` in GGUF adapter metadata inside `lora_should_clear_cache()` to preserve live KV + DeltaNet slots across Q/O specialist LoRA hot-swaps (`0` archive re-prefill, `10/10` recall).
 - **Optional Identity-A Deferred Value Carrier Centering (`PHASEATTN_V_MEAN_FILE`):** Subtracts static per-layer Value carrier $\mu_V$ before Hadamard rotation and restores it once after inverse Hadamard unmixing (`20 KB` total).
+- **NVIDIA Vulkan (`VK_NV_cooperative_matrix2`) Compatibility (Fixes Issue #2, credit `@DimitrisKok`):** Both `v5` and `v6` patches guard `FA_COOPMAT2` in `get_fa_tuning_params()` (and `ggml_backend_vk_device_supports_op()`) for `phase_q3`, `phase_q2`, `phase_e8`, and `q2_0`, keeping `coopmat2` active for matrix multiplies and the FP16 frontier while routing quantized PhaseAttn FlashAttention cleanly to `FA_COOPMAT1` / `FA_SCALAR` with zero `GGML_VK_DISABLE_*` overrides needed.
 
 ## Apply & Build (Recommended v6 Patch)
 
