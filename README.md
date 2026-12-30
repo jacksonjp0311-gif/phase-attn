@@ -3,22 +3,24 @@
 </p>
 
 <p align="center">
+  <a href="https://huggingface.co/unifiedenergy11/PhaseQwen4-35B-A3B"><img src="https://img.shields.io/badge/Hugging_Face-PhaseQwen4--35B--A3B-ff1e42?style=for-the-badge&logo=huggingface&logoColor=white" alt="PhaseQwen4-35B-A3B on Hugging Face" /></a>
   <a href="https://jacksonjp0311-gif.github.io/phase-attn/"><img src="https://img.shields.io/badge/Live_WebGPU_Oscilloscope-Launch-ff1e42?style=for-the-badge&logo=webgl&logoColor=white" alt="Live WebGPU Demo" /></a>
-  <a href="llamacpp/README.md"><img src="https://img.shields.io/badge/Native_llama.cpp_Vulkan-Patch_v4.0-ff1e42?style=for-the-badge&logo=vulkan&logoColor=white" alt="Native llama.cpp Vulkan Patch" /></a>
+  <a href="llamacpp/README.md"><img src="https://img.shields.io/badge/Native_llama.cpp_Vulkan-Patch_v5.0-ff1e42?style=for-the-badge&logo=vulkan&logoColor=white" alt="Native llama.cpp Vulkan Patch" /></a>
   <a href="paper/phaseattn_paper.pdf"><img src="https://img.shields.io/badge/4--Page_PDF_Paper-Read-1a0710?style=for-the-badge&logo=adobeacrobatreader&logoColor=ff5773" alt="Technical Paper PDF" /></a>
   <a href="docs/CLAIMS_AND_SCOPE.md"><img src="https://img.shields.io/badge/Claims_%26_Falsifications-Zero_Hype-0d0409?style=for-the-badge" alt="Claims and Scope" /></a>
   <img src="https://img.shields.io/badge/License-MIT-ff1e42?style=for-the-badge" alt="MIT License" />
 </p>
 
-# PhaseAttn v4.0
+# PhaseAttn v5.0 + PhaseQwen4-35B-A3B
 
-**Pre-RoPE Gauge Framing, `PhaseLoRA` (1-Bit $E_8$ Adapters), Shared-Carrier Swarm Memory (`.phasepkt`), and Native `llama.cpp` Vulkan KV-Cache Compression.**
+**Pre-RoPE Gauge Framing, `PhaseLoRA` (1-Bit $E_8$ Adapters), 8x Lossless Compact QSA Indexer, Shared-Carrier Swarm Memory (`.phasepkt`), and Native `llama.cpp` Vulkan KV-Cache Compression.**
 
-- **Native `llama.cpp` Vulkan (`Qwen4-35B-A3B`):** Run **1,048,576-token (1M) context** in **`2.81 to 5.08 GB`** of KV+Indexer VRAM (down from `25.00 GB` FP16), generate **`+17.3%` faster than FP16 at `128K`**, and pass **`16/16` unconstrained multi-turn agentic tool calls (`7/7` strict JSON, `22/22` cross-turn facts) at `1.69 bpe` (`9.48x` cut, zero calibration)** where stock `q2_0` melts down on Turn 4 (`0/7` JSON).
+- **Flagship All-in-One Model Release (`PhaseQwen4-35B-A3B`, Apache-2.0):** [**`unifiedenergy11/PhaseQwen4-35B-A3B` on Hugging Face**](https://huggingface.co/unifiedenergy11/PhaseQwen4-35B-A3B) (drop-in 3-shard GGUF with untouched `26.07 GB` MoE Shard 2 + 10-layer Exact-`H64` `PhaseLoRA` baked into Shard 3, standalone `--lora` GGUFs, and unified v5 patch [phaseattn_llamacpp_vulkan_v5_1579b0254.patch](llamacpp/phaseattn_llamacpp_vulkan_v5_1579b0254.patch)).
+- **8x Lossless Compact QSA Indexer (`PHASEATTN_COMPACT_IDX=1`):** Bit-exact `6.6228 == 6.6228` FP16 32K WikiText-2 parity while cutting **live 1,048,576-token (1M context) GPU VRAM from `25.00 GiB` (FP16) to `2.45 GiB` (`10.20x` cut, `43.1 t/s`)** at `phase_q2/e8 + q8_0` and **`1.59 GiB` (`15.70x` cut, `43.9 t/s`)** at `phase_e8/e8 + q4_0` on AMD Radeon 8060S.
+- **35B 16-Turn Agentic, 60K Needle & Live Zero-Re-Prefill `.phasepkt` Swarm (8th SHA-256 Receipt):** [phase_qwen4_35b_master_receipt.json](benchmarks/phase_qwen4_35b_master_receipt.json) (`sha256: 26679611156108e4...`) proves **`16/16` XML, `7/7` JSON, `16/16` exact args, `22/22` hops** at `2.45 GiB`/1M (`+5` rescued turns at `1.59 GiB`/1M: `13/16` vs Stock `8/16`), **`10/10` 60K needle recall at both `1.69b` and `1.125b`**, and **`10.05x` faster live 35B `.phasepkt` swarm handoff** (`cache_n = 31,998, prompt_n = 102, 0` archive re-prefill, `10/10` recall in `7.28s` via native `phaseattn.kv_invariant` LoRA cache reuse in `llama-server`).
 - **Native LoRA & `PhaseLoRA-E8` (`v4.0`):** Unmerged Hugging Face `PEFT` support with exact $O(r \cdot d)$ $\|W_O + \Delta W_O\|$ equalization (`1.14e-04` error), live `llama.cpp --lora` Vulkan support, AND a 4.8-minute zero-label self-distilled **`PhaseLoRA-E8`** adapter (`0.28%` params) that slashes `1.00 bpe` (`12.0x` cut) blind `WikiText-2` PPL drift **`3.88x`** (`12.224 -> 11.039`, beating 2-bit KIVI `12.725` at half the bits!).
-- **Shared-Carrier Hippocampal Swarm Memory (`.phasepkt`):** Zero-pickle, SHA-256-sealed binary KV packets (`8.22x` wire cut) that let **Agent A** hand compressed working memory to **Agent B** (running a different **KV-Invariant `Q/O/MLP` Skill LoRA**) with **`0.0e+00` K/V write divergence and zero re-prefill**.
 
-- **Native `llama.cpp` Vulkan Patch (`phase_q3`, `phase_q2`, `phase_e8`):** [llamacpp/README.md](llamacpp/README.md) ([23-file patch](llamacpp/phaseattn_llamacpp_vulkan_1579b0254.patch))
+- **Native `llama.cpp` Vulkan Patch (`v5` + `v4`):** [llamacpp/README.md](llamacpp/README.md) ([v5 25-file patch](llamacpp/phaseattn_llamacpp_vulkan_v5_1579b0254.patch))
 - **Interactive Black & Crimson-Red WebGPU Lab:** [jacksonjp0311-gif.github.io/phase-attn](https://jacksonjp0311-gif.github.io/phase-attn/)
 - **4-Page Technical Paper:** [paper/phaseattn_paper.pdf](paper/phaseattn_paper.pdf) ([Markdown source](paper/PHASEATTN_PAPER.md))
 - **Exact Scope & Honest Falsifications (`X1-X4`):** [docs/CLAIMS_AND_SCOPE.md](docs/CLAIMS_AND_SCOPE.md)

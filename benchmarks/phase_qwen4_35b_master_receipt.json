@@ -1,0 +1,395 @@
+{
+  "schema": "phaseattn.phase_qwen4_35b_master.v5",
+  "generated_utc": "2026-12-30T08:35:58Z",
+  "hardware": {
+    "host": "ASUS ROG Flow Z13 (Windows 11 Pro)",
+    "cpu": "AMD Ryzen AI MAX+ 395 (16C/32T, AVX-512)",
+    "gpu": "AMD Radeon(TM) 8060S Graphics (RDNA 3.5, 64 GB unified VRAM, Vulkan 1.4 + ROCm 7.13)",
+    "backend": "Native llama.cpp Vulkan (commit 1579b0254 + phaseattn_llamacpp_vulkan_v5_1579b0254.patch)"
+  },
+  "model": {
+    "name": "PhaseQwen4-35B-A3B-Q4_K_M",
+    "base_model": "Qwen4-35B-A3B-Q4_K_M (Apache-2.0, qwen4exp: 30 Gated DeltaNet + 10 QSA Full-Attention)",
+    "shard_architecture": {
+      "shard1_metadata_gb": 0.01,
+      "shard2_routed_moe_experts_gb": 26.07,
+      "shard2_modified": false,
+      "shard3_control_bus_gb": 4.56,
+      "shard3_patched_tensors": 60,
+      "standalone_phaselora_gguf_mb": 13.13,
+      "standalone_qo_swarm_lora_gguf_mb": 10.0
+    }
+  },
+  "breakthrough_1_compact_qsa_indexer_8x": {
+    "env_flag": "PHASEATTN_COMPACT_IDX=1",
+    "bit_exact_f16_parity_wt2_32k": {
+      "stock_5_00_gib_idx_ppl": 6.6228,
+      "stock_5_00_gib_idx_err": 0.13235,
+      "compact_0_635_gib_idx_ppl": 6.6228,
+      "compact_0_635_gib_idx_err": 0.13235,
+      "delta_ppl": 0.0
+    },
+    "live_1m_context_1048576_tokens_vram": [
+      {
+        "mode": "stock_f16_uncompacted",
+        "main_kv_mib": 20480.0,
+        "idx_mib": 5120.0,
+        "total_gib": 25.0,
+        "cut_vs_f16_x": 1.0
+      },
+      {
+        "mode": "phase_q2_e8_compact_q8",
+        "main_kv_mib": 2160.0,
+        "idx_mib": 350.66,
+        "total_gib": 2.452,
+        "cut_vs_f16_x": 10.2,
+        "live_gen_tps": 43.1
+      },
+      {
+        "mode": "phase_q2_e8_compact_q4",
+        "main_kv_mib": 2160.0,
+        "idx_mib": 190.35,
+        "total_gib": 2.295,
+        "cut_vs_f16_x": 10.89,
+        "live_gen_tps": 42.3
+      },
+      {
+        "mode": "phase_e8_e8_compact_q8",
+        "main_kv_mib": 1440.0,
+        "idx_mib": 350.66,
+        "total_gib": 1.749,
+        "cut_vs_f16_x": 14.3,
+        "live_gen_tps": 42.9
+      },
+      {
+        "mode": "phase_e8_e8_compact_q4",
+        "main_kv_mib": 1440.0,
+        "idx_mib": 190.35,
+        "total_gib": 1.592,
+        "cut_vs_f16_x": 15.7,
+        "live_gen_tps": 43.9
+      }
+    ]
+  },
+  "breakthrough_2_10layer_exact_h64_phaselora_stage2b": {
+    "training_summary": {
+      "total_train_s": 474.72,
+      "rank": 32,
+      "steps": 240,
+      "tokens": 8192,
+      "avg_val_fp16_nmse": 0.01235,
+      "q2e8_nmse_cut_x": 1.058,
+      "e8e8_nmse_cut_x": 1.098,
+      "e8_kl_cut_x": 1.131,
+      "iso_cut_x": 0.994
+    },
+    "stock_wt2_32k_baseline": [
+      {
+        "label": "f16",
+        "ppl": 6.6228,
+        "err": 0.13235
+      },
+      {
+        "label": "q4_0",
+        "ppl": 6.6642,
+        "err": 0.13352
+      },
+      {
+        "label": "phase_q3_0c",
+        "ppl": 6.6291,
+        "err": 0.1323
+      },
+      {
+        "label": "phase_q2_vmean",
+        "ppl": 6.7783,
+        "err": 0.13512
+      },
+      {
+        "label": "phase_q2e8_0c",
+        "ppl": 7.0318,
+        "err": 0.13939
+      },
+      {
+        "label": "phase_q2e8_vm",
+        "ppl": 7.0362,
+        "err": 0.13952
+      },
+      {
+        "label": "phase_e8_vm",
+        "ppl": 7.4975,
+        "err": 0.14998
+      }
+    ],
+    "phase_qwen4_wt2_32k_compact_idx": [
+      {
+        "label": "f16_cmp_f16",
+        "ppl": 6.639,
+        "err": 0.13293
+      },
+      {
+        "label": "q3_cmp_q8",
+        "ppl": 6.6659,
+        "err": 0.13346
+      },
+      {
+        "label": "q2e8_0c_cmp_q8",
+        "ppl": 6.9599,
+        "err": 0.13744
+      },
+      {
+        "label": "q2e8_vm_cmp_q8",
+        "ppl": 6.9466,
+        "err": 0.14021
+      },
+      {
+        "label": "e8e8_0c_cmp_q8",
+        "ppl": 7.3929,
+        "err": 0.14701
+      },
+      {
+        "label": "e8e8_vm_cmp_q8",
+        "ppl": 7.4204,
+        "err": 0.15154
+      }
+    ],
+    "prerope_key_cpu_proof_10layers": {
+      "q2_post_H64": {
+        "avg_cos": 0.98813,
+        "avg_kl": 0.1712,
+        "avg_logit_rmse": 0.71474
+      },
+      "q2_pre_split_H64": {
+        "avg_cos": 0.98928,
+        "avg_kl": 0.15284,
+        "avg_logit_rmse": 2.43515
+      },
+      "e8_post_H128": {
+        "avg_cos": 0.94773,
+        "avg_kl": 0.65972,
+        "avg_logit_rmse": 1.46531
+      },
+      "e8_pre_split_H128": {
+        "avg_cos": 0.95715,
+        "avg_kl": 0.57854,
+        "avg_logit_rmse": 2.55793
+      },
+      "e8_pre_split_qk64": {
+        "avg_cos": 0.95622,
+        "avg_kl": 0.56757,
+        "avg_logit_rmse": 2.55554
+      }
+    }
+  },
+  "breakthrough_3_16turn_42k_unconstrained_agent": {
+    "stock_qwen4_35b": [
+      {
+        "id": "stock_f16",
+        "ctk": "f16",
+        "ctv": "f16",
+        "idx": null,
+        "vmean": false,
+        "xml_valid": "16/16",
+        "json_valid": "7/7",
+        "args_exact": "16/16",
+        "cross_turn_hops": "22/22",
+        "first_failure_turn": null,
+        "prefix_cache_hit_pct": 89.14,
+        "final_ctx_tokens": 42007,
+        "avg_gen_tps": 41.27,
+        "t16_gen_tps": 39.67
+      },
+      {
+        "id": "phase_q2_e8",
+        "ctk": "phase_q2",
+        "ctv": "phase_e8",
+        "idx": "q4_0",
+        "vmean": false,
+        "xml_valid": "16/16",
+        "json_valid": "7/7",
+        "args_exact": "16/16",
+        "cross_turn_hops": "22/22",
+        "first_failure_turn": null,
+        "prefix_cache_hit_pct": 89.15,
+        "final_ctx_tokens": 42053,
+        "avg_gen_tps": 40.18,
+        "t16_gen_tps": 40.18
+      },
+      {
+        "id": "phase_e8_both",
+        "ctk": "phase_e8",
+        "ctv": "phase_e8",
+        "idx": "q4_0",
+        "vmean": true,
+        "xml_valid": "14/16",
+        "json_valid": "7/7",
+        "args_exact": "8/16",
+        "cross_turn_hops": "17/22",
+        "first_failure_turn": 5,
+        "prefix_cache_hit_pct": 89.16,
+        "final_ctx_tokens": 42095,
+        "avg_gen_tps": 39.81,
+        "t16_gen_tps": 39.98
+      }
+    ],
+    "phase_qwen4_35b": [
+      {
+        "id": "phase_q2_e8_vmean_cmp_q8",
+        "ctk": "phase_q2",
+        "ctv": "phase_e8",
+        "idx": "q8_0",
+        "vmean": true,
+        "xml_valid": "16/16",
+        "json_valid": "7/7",
+        "args_exact": "16/16",
+        "cross_turn_hops": "22/22",
+        "first_failure_turn": null,
+        "prefix_cache_hit_pct": 89.13,
+        "final_ctx_tokens": 42254,
+        "avg_gen_tps": 39.94,
+        "t16_gen_tps": 39.88
+      },
+      {
+        "id": "phase_q2_e8",
+        "ctk": "phase_q2",
+        "ctv": "phase_e8",
+        "idx": "q4_0",
+        "vmean": false,
+        "xml_valid": "15/16",
+        "json_valid": "7/7",
+        "args_exact": "15/16",
+        "cross_turn_hops": "22/22",
+        "first_failure_turn": 2,
+        "prefix_cache_hit_pct": 89.15,
+        "final_ctx_tokens": 42106,
+        "avg_gen_tps": 40.24,
+        "t16_gen_tps": 40.38
+      },
+      {
+        "id": "phase_e8_both",
+        "ctk": "phase_e8",
+        "ctv": "phase_e8",
+        "idx": "q4_0",
+        "vmean": true,
+        "xml_valid": "16/16",
+        "json_valid": "7/7",
+        "args_exact": "13/16",
+        "cross_turn_hops": "21/22",
+        "first_failure_turn": 11,
+        "prefix_cache_hit_pct": 89.16,
+        "final_ctx_tokens": 41950,
+        "avg_gen_tps": 39.73,
+        "t16_gen_tps": 40.51
+      }
+    ]
+  },
+  "breakthrough_4_60k_long_needle_and_blind_intelligence": {
+    "stock_qwen4_f16": {
+      "math_logic_60": {
+        "passed": 58,
+        "total": 60,
+        "pct": 96.67,
+        "by_category": {
+          "modular_arithmetic": "10/12",
+          "linear_system": "12/12",
+          "combinatorics": "12/12",
+          "state_recurrence": "12/12",
+          "shortest_path": "12/12"
+        },
+        "wall_s": 661.07
+      },
+      "code_exec_24": {
+        "passed": 22,
+        "total": 24,
+        "pct": 91.67,
+        "wall_s": 151.06
+      },
+      "long_needle_60k": {
+        "target_tokens": 48000,
+        "prompt_tokens": 59819,
+        "hits": 10,
+        "total": 10,
+        "pct": 100.0,
+        "wall_s": 125.43
+      }
+    },
+    "phase_qwen4_1_69b_q2e8_cmp_q8": {
+      "math_logic_60": {
+        "passed": 53,
+        "total": 60,
+        "pct": 88.33,
+        "by_category": {
+          "modular_arithmetic": "6/12",
+          "linear_system": "12/12",
+          "combinatorics": "12/12",
+          "state_recurrence": "12/12",
+          "shortest_path": "11/12"
+        },
+        "wall_s": 810.84
+      },
+      "code_exec_24": {
+        "passed": 17,
+        "total": 24,
+        "pct": 70.83,
+        "wall_s": 162.65
+      },
+      "long_needle_60k": {
+        "target_tokens": 48000,
+        "prompt_tokens": 59819,
+        "hits": 10,
+        "total": 10,
+        "pct": 100.0,
+        "wall_s": 156.41
+      }
+    },
+    "phase_qwen4_1_125b_e8e8_cmp_q8": {
+      "long_needle_60k": {
+        "target_tokens": 48000,
+        "prompt_tokens": 59819,
+        "hits": 10,
+        "total": 10,
+        "pct": 100.0,
+        "wall_s": 182.96
+      }
+    }
+  },
+  "breakthrough_5_live_35b_zero_reprefill_swarm_phasepkt": {
+    "specialist_lora": {
+      "size_mb": 10.0,
+      "n_tensors": 40,
+      "lora_b_frobenius_norm": 6.9257,
+      "kv_invariant_certified": true,
+      "kv_violations": 0
+    },
+    "agent_a": {
+      "n_doc_tokens": 31998,
+      "prefill_s": 73.11,
+      "save_s": 0.8
+    },
+    "phasepkt": {
+      "raw_slot_mb": 300.73,
+      "phasepkt_mb": 267.07,
+      "sha256": "08d31449f96a04438d11d64fc91c42922044fc0427e576df41d015add9dcafb7",
+      "fp16_kv_equiv_mb": 781.2,
+      "wire_cut_vs_fp16_kv_x": 2.93,
+      "tamper_rejected": true
+    },
+    "agent_b": {
+      "lora_scale": 1.0,
+      "restore_s": 3.79,
+      "query_s": 7.28,
+      "speedup_vs_reprefill_x": 10.05,
+      "cache_n": 31998,
+      "prompt_n": 102,
+      "doc_reprefill_tokens": 0,
+      "recall_hits": 10,
+      "recall_total": 10
+    }
+  },
+  "honest_boundaries": [
+    "At 1.69b (phase_q2/e8), linear systems (12/12), combinatorics (12/12), state recurrences (12/12), 60K long-needle (10/10), and 16T 42K agentic tool-calling (16/16, 7/7 JSON, 22/22 hops) match FP16, while precision-sensitive mental modular exponentiation (6/12 vs 10/12 FP16) and algorithmic coding (17/24 vs 22/24 FP16) degrade modestly due to 1.125b E8 Value noise. Use phase_q3 (4.40 GiB @ 1M) or f16 for maximum scratchpad precision.",
+    "At 1.125b (phase_e8/e8, 1.59 GiB @ 1M with Compact q4_0 idx), Stage-2B lifts 16T agentic performance from Stock 8/16 ARGS (17/22 hops, Turn 5 fail) to 13/16 ARGS (16/16 XML, 7/7 JSON, 21/22 hops, Turn 11 first miss) and hits 10/10 on 60K needles (at 1.75 GiB @ 1M with Compact q8_0 idx), while 3 of 16 complex JSON tool turns still miss strict schema arguments.",
+    "Compact QSA Indexer (PHASEATTN_COMPACT_IDX=1) is designed for streaming, append-only, and suffix-reuse sessions (ring buffer covers last 4,096 cells); arbitrary mid-sequence deletions deeper than 4,096 tokens should use default uncompacted indexing.",
+    "Live 35B .phasepkt wire size (267.07 MB at 32K tokens) includes ~192 MB of constant O(1) F32 Gated DeltaNet recurrent states (which do not grow with sequence length), so wire compression ratio rises sharply at 128K-1M context."
+  ],
+  "receipt_sha256": "26679611156108e45c61f35585baa24f76153de8900d6629bdcd9c9a74e68424"
+}
