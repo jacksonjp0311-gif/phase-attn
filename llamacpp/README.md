@@ -1,4 +1,6 @@
-# PhaseAttn Native `llama.cpp` Vulkan KV Cache Patch (`Qwen4-35B-A3B` Verified)
+# PhaseAttn Native `llama.cpp` Vulkan & CUDA KV Cache Patches (`Qwen4-35B-A3B` Verified)
+
+> **NVIDIA CUDA (`ggml-cuda`) users:** See [`CUDA_README.md`](CUDA_README.md) and [`phaseattn_llamacpp_cuda_7b923e60a.patch`](phaseattn_llamacpp_cuda_7b923e60a.patch) for the native `ggml-cuda` port rebased onto `llama.cpp v1.2.0` (`7b923e60a`), verified bit-exact on `2× RTX 5060 Ti 16 GB` (Blackwell `sm_120a`).
 
 This directory contains the clean, self-contained patch against upstream `ggml-org/llama.cpp` (`commit 1579b0254`, v1.1.1) adding native ultra-low-bit `PhaseAttn` KV cache types and Partial-RoPE / QSA geometry handling across both CPU (`ggml-base`/`ggml-cpu`) and GPU (`ggml-vulkan`):
 
