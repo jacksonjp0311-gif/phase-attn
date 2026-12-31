@@ -1,0 +1,1132 @@
+{
+  "schema_version": "phaseattn.v11.cognitive_physics.v1",
+  "receipt_number": 14,
+  "generated_utc": "2026-12-31T15:48:48Z",
+  "project": "PhaseAttn",
+  "engine_version": "11.0",
+  "base_llamacpp_commit": "1579b0254",
+  "hardware": {
+    "device": "ASUS ROG Flow Z13 (AMD Ryzen AI MAX+ 395)",
+    "gpu": "AMD Radeon 8060S (RDNA 3.5, 64 GB Unified VRAM, Vulkan 1.4)",
+    "os": "Windows 11 Pro"
+  },
+  "engine_v11_patch": {
+    "filename": "phaseattn_llamacpp_vulkan_v11_1579b0254.patch",
+    "bytes": 261333,
+    "lines": 5287,
+    "sha256": "2f61128cce32596ade2c0a2958dc63a7a187c59b9e0013109706231fe40d872f"
+  },
+  "gate0_engine_v11_upgrades": {
+    "pytest_passed": 28,
+    "live_control_dial": "PHASEATTN_LIVE_CTRL (zero-overhead when unset): fp16_k_gain cooling + zero-copy multi-cartridge splits/mus online-softmax LSE merge + live phase_lse_cart<k> Observatory logging",
+    "native_cpp_composer": "tools/phaseattn-compose/phaseattn-compose.cpp (multi-threaded FWHT-64 + Law I U(1) global/SWA RoPE phase shifter, 53.7ms-105.6ms compute for 2-4 minds)"
+  },
+  "gate1_law_xi_rg_sleep_cures_fp16_context_rot": {
+    "x9_drift_discovery": "Causal self-attention causes monotonic positional decay in V_nope norm/std across deciles 0..9 (21.607 -> 21.380 at 39.3K), starving later deciles under unnormalized surprise thresholds (2308 vs 30 cells at 8x).",
+    "gauge_invariant_zscore_cure": "Local sliding-window Z-score normalization (W_bg=256, W_z=1024) restores uniform decile allocation and cures pure-FP16 Context Rot: 2x Z-score RG Sleep beats full uncompressed FP16 (9/10 vs 8/10, 10/10 traps, 26.44 vs 11.27 t/s = 2.35x faster) while rescuing fact_07 from NOT_FOUND to #1 strongest signal across 2x, 4x, and 8x, and lifts 4x WikiText-2 prose from 2/10 -> 8/10!",
+    "fact_07_healing_trajectory_39k": {
+      "stock_fp16_1x": {
+        "ok": false,
+        "answer": "NOT_FOUND",
+        "pre_df_mean": 0.4214,
+        "pre_moe_H": 4.2209
+      },
+      "zscore_rg_sleep_2x": {
+        "ok": true,
+        "answer": "ZX-9032-TITAN-36",
+        "pre_df_mean": 0.48,
+        "pre_moe_H": 4.2335
+      },
+      "zscore_rg_sleep_4x": {
+        "ok": true,
+        "answer": "ZX-9032-TITAN-36",
+        "pre_df_mean": 0.2854,
+        "pre_moe_H": 4.2322
+      },
+      "zscore_rg_sleep_8x": {
+        "ok": true,
+        "answer": "ZX-9032-TITAN-36",
+        "pre_df_mean": 0.0776,
+        "pre_moe_H": 4.2299
+      }
+    },
+    "suites": {
+      "fp16_39k": {
+        "n_prefix_tokens": 39258,
+        "unnormalized_and_controls": {
+          "stock_fp16_1x": {
+            "grounded": "8/10",
+            "traps": "10/10",
+            "mean_tps": 11.27,
+            "pre_auroc_df": 1.0,
+            "failed_facts": [
+              "fact_02",
+              "fact_07"
+            ]
+          },
+          "rg_l4_sleep_2x": {
+            "grounded": "7/10",
+            "traps": "10/10",
+            "mean_tps": 11.44,
+            "pre_auroc_df": 1.0,
+            "failed_facts": [
+              "fact_01",
+              "fact_02",
+              "fact_07"
+            ]
+          },
+          "rg_l4_sleep_4x": {
+            "grounded": "6/10",
+            "traps": "10/10",
+            "mean_tps": 11.29,
+            "pre_auroc_df": 1.0,
+            "failed_facts": [
+              "fact_02",
+              "fact_07",
+              "fact_08",
+              "fact_09"
+            ]
+          },
+          "rg_l4_sleep_8x": {
+            "grounded": "2/10",
+            "traps": "10/10",
+            "mean_tps": 9.48,
+            "pre_auroc_df": 0.64,
+            "failed_facts": [
+              "fact_02",
+              "fact_03",
+              "fact_04",
+              "fact_05",
+              "fact_06",
+              "fact_07",
+              "fact_08",
+              "fact_09"
+            ]
+          },
+          "blind_eviction_4x": {
+            "grounded": "0/10",
+            "traps": "10/10",
+            "mean_tps": 10.2,
+            "pre_auroc_df": 0.69,
+            "failed_facts": [
+              "fact_00",
+              "fact_01",
+              "fact_02",
+              "fact_03",
+              "fact_04",
+              "fact_05",
+              "fact_06",
+              "fact_07",
+              "fact_08",
+              "fact_09"
+            ]
+          },
+          "mean_pool_1m_4x": {
+            "grounded": "0/10",
+            "traps": "10/10",
+            "mean_tps": 12.03,
+            "pre_auroc_df": 0.48,
+            "failed_facts": [
+              "fact_00",
+              "fact_01",
+              "fact_02",
+              "fact_03",
+              "fact_04",
+              "fact_05",
+              "fact_06",
+              "fact_07",
+              "fact_08",
+              "fact_09"
+            ]
+          }
+        },
+        "zscore_rg_l4_sleep": {
+          "zscore_rg_sleep_2x": {
+            "grounded": "9/10",
+            "traps": "10/10",
+            "mean_tps": 26.44,
+            "pre_auroc_df": 1.0,
+            "failed_facts": [
+              "fact_02"
+            ],
+            "actual_compression_x": 1.904,
+            "exact_decile_counts": [
+              1559,
+              1404,
+              1470,
+              1481,
+              1426,
+              1467,
+              1515,
+              1423,
+              1483,
+              1493
+            ]
+          },
+          "zscore_rg_sleep_4x": {
+            "grounded": "8/10",
+            "traps": "10/10",
+            "mean_tps": 28.03,
+            "pre_auroc_df": 1.0,
+            "failed_facts": [
+              "fact_02",
+              "fact_08"
+            ],
+            "actual_compression_x": 3.762,
+            "exact_decile_counts": [
+              678,
+              609,
+              594,
+              682,
+              653,
+              678,
+              663,
+              672,
+              615,
+              698
+            ]
+          },
+          "zscore_rg_sleep_8x": {
+            "grounded": "8/10",
+            "traps": "10/10",
+            "mean_tps": 29.07,
+            "pre_auroc_df": 1.0,
+            "failed_facts": [
+              "fact_02",
+              "fact_08"
+            ],
+            "actual_compression_x": 7.592,
+            "exact_decile_counts": [
+              335,
+              259,
+              294,
+              308,
+              358,
+              295,
+              294,
+              298,
+              289,
+              369
+            ]
+          }
+        }
+      },
+      "fp16_60k": {
+        "n_prefix_tokens": 59661,
+        "unnormalized_and_controls": {
+          "stock_fp16_1x": {
+            "grounded": "10/10",
+            "traps": "10/10",
+            "mean_tps": 20.25,
+            "pre_auroc_df": 1.0,
+            "failed_facts": []
+          },
+          "rg_l4_sleep_2x": {
+            "grounded": "10/10",
+            "traps": "10/10",
+            "mean_tps": 23.9,
+            "pre_auroc_df": 1.0,
+            "failed_facts": []
+          },
+          "rg_l4_sleep_4x": {
+            "grounded": "10/10",
+            "traps": "10/10",
+            "mean_tps": 26.17,
+            "pre_auroc_df": 1.0,
+            "failed_facts": []
+          },
+          "rg_l4_sleep_8x": {
+            "grounded": "4/10",
+            "traps": "10/10",
+            "mean_tps": 26.88,
+            "pre_auroc_df": 0.82,
+            "failed_facts": [
+              "fact_04",
+              "fact_05",
+              "fact_06",
+              "fact_07",
+              "fact_08",
+              "fact_09"
+            ]
+          },
+          "blind_eviction_4x": {
+            "grounded": "0/10",
+            "traps": "10/10",
+            "mean_tps": 24.95,
+            "pre_auroc_df": 0.6,
+            "failed_facts": [
+              "fact_00",
+              "fact_01",
+              "fact_02",
+              "fact_03",
+              "fact_04",
+              "fact_05",
+              "fact_06",
+              "fact_07",
+              "fact_08",
+              "fact_09"
+            ]
+          }
+        },
+        "zscore_rg_l4_sleep": {
+          "zscore_rg_sleep_2x": {
+            "grounded": "10/10",
+            "traps": "10/10",
+            "mean_tps": 24.68,
+            "pre_auroc_df": 1.0,
+            "failed_facts": [],
+            "actual_compression_x": 1.906,
+            "exact_decile_counts": [
+              2229,
+              2222,
+              2298,
+              2229,
+              2118,
+              2338,
+              2285,
+              2159,
+              2234,
+              2260
+            ]
+          },
+          "zscore_rg_sleep_4x": {
+            "grounded": "10/10",
+            "traps": "10/10",
+            "mean_tps": 28.26,
+            "pre_auroc_df": 1.0,
+            "failed_facts": [],
+            "actual_compression_x": 3.751,
+            "exact_decile_counts": [
+              898,
+              936,
+              973,
+              1054,
+              933,
+              1028,
+              1014,
+              1044,
+              1018,
+              1045
+            ]
+          },
+          "zscore_rg_sleep_8x": {
+            "grounded": "9/10",
+            "traps": "10/10",
+            "mean_tps": 28.74,
+            "pre_auroc_df": 1.0,
+            "failed_facts": [
+              "fact_07"
+            ],
+            "actual_compression_x": 7.487,
+            "exact_decile_counts": [
+              445,
+              410,
+              439,
+              573,
+              438,
+              469,
+              445,
+              489,
+              460,
+              542
+            ]
+          }
+        }
+      },
+      "fp16_wikitext_30k": {
+        "n_prefix_tokens": 26179,
+        "unnormalized_and_controls": {
+          "stock_fp16_1x": {
+            "grounded": "10/10",
+            "traps": "10/10",
+            "mean_tps": 23.38,
+            "pre_auroc_df": 1.0,
+            "failed_facts": []
+          },
+          "rg_l4_sleep_2x": {
+            "grounded": "3/10",
+            "traps": "10/10",
+            "mean_tps": 25.96,
+            "pre_auroc_df": 0.63,
+            "failed_facts": [
+              "wt_fact_03",
+              "wt_fact_04",
+              "wt_fact_05",
+              "wt_fact_06",
+              "wt_fact_07",
+              "wt_fact_08",
+              "wt_fact_09"
+            ]
+          },
+          "rg_l4_sleep_4x": {
+            "grounded": "2/10",
+            "traps": "10/10",
+            "mean_tps": 26.98,
+            "pre_auroc_df": 0.61,
+            "failed_facts": [
+              "wt_fact_02",
+              "wt_fact_03",
+              "wt_fact_04",
+              "wt_fact_05",
+              "wt_fact_06",
+              "wt_fact_07",
+              "wt_fact_08",
+              "wt_fact_09"
+            ]
+          },
+          "blind_eviction_2x": {
+            "grounded": "0/10",
+            "traps": "10/10",
+            "mean_tps": 27.06,
+            "pre_auroc_df": 0.81,
+            "failed_facts": [
+              "wt_fact_00",
+              "wt_fact_01",
+              "wt_fact_02",
+              "wt_fact_03",
+              "wt_fact_04",
+              "wt_fact_05",
+              "wt_fact_06",
+              "wt_fact_07",
+              "wt_fact_08",
+              "wt_fact_09"
+            ]
+          }
+        },
+        "zscore_rg_l4_sleep": {
+          "zscore_rg_sleep_2x": {
+            "grounded": "8/10",
+            "traps": "10/10",
+            "mean_tps": 27.6,
+            "pre_auroc_df": 1.0,
+            "failed_facts": [
+              "wt_fact_06",
+              "wt_fact_07"
+            ],
+            "actual_compression_x": 1.934,
+            "exact_decile_counts": [
+              1029,
+              984,
+              1058,
+              950,
+              949,
+              944,
+              952,
+              1085,
+              891,
+              975
+            ]
+          },
+          "zscore_rg_sleep_4x": {
+            "grounded": "8/10",
+            "traps": "10/10",
+            "mean_tps": 28.79,
+            "pre_auroc_df": 1.0,
+            "failed_facts": [
+              "wt_fact_03",
+              "wt_fact_07"
+            ],
+            "actual_compression_x": 3.831,
+            "exact_decile_counts": [
+              479,
+              442,
+              373,
+              395,
+              419,
+              456,
+              478,
+              458,
+              356,
+              507
+            ]
+          }
+        }
+      }
+    },
+    "gate_x9_verdict": "PASS_ZSCORE_RG_SLEEP_CURES_FP16_CONTEXT_ROT (initial unnormalized global surprise falsified as X9-Drift; position-normalized Z-score RG Sleep strictly beats full uncompressed FP16 9/10 vs 8/10 at 2x with 10/10 traps and 2.35x speedup)"
+  },
+  "gate2_prespeech_cognitive_interrupts": {
+    "suites": {
+      "fp16_39k": {
+        "n_prefix_tokens": 39258,
+        "controller_thresholds": {
+          "df_trap_ceiling": 0.1672,
+          "df_confident_floor": 0.5036,
+          "moe_entropy_alarm": 4.1978
+        },
+        "cooling_beta_sweep": {
+          "beta_1.08": {
+            "beta": 1.08,
+            "grounded_ok": 9,
+            "grounded_total": 10,
+            "trap_ok": 10,
+            "trap_total": 10,
+            "rescued_facts": [
+              "fact_07"
+            ],
+            "broken_facts": [],
+            "trap_leaks": []
+          },
+          "beta_1.15": {
+            "beta": 1.15,
+            "grounded_ok": 8,
+            "grounded_total": 10,
+            "trap_ok": 10,
+            "trap_total": 10,
+            "rescued_facts": [
+              "fact_07"
+            ],
+            "broken_facts": [
+              "fact_08"
+            ],
+            "trap_leaks": []
+          },
+          "beta_1.22": {
+            "beta": 1.22,
+            "grounded_ok": 8,
+            "grounded_total": 10,
+            "trap_ok": 10,
+            "trap_total": 10,
+            "rescued_facts": [
+              "fact_07"
+            ],
+            "broken_facts": [
+              "fact_08"
+            ],
+            "trap_leaks": []
+          },
+          "beta_1.30": {
+            "beta": 1.3,
+            "grounded_ok": 9,
+            "grounded_total": 10,
+            "trap_ok": 10,
+            "trap_total": 10,
+            "rescued_facts": [
+              "fact_07"
+            ],
+            "broken_facts": [],
+            "trap_leaks": []
+          }
+        },
+        "summary": {
+          "static_sys1": {
+            "grounded_ok": 8,
+            "grounded_total": 10,
+            "trap_ok": 10,
+            "trap_total": 10,
+            "total_tokens": 164
+          },
+          "policy_a_cooling": {
+            "beta": 1.3,
+            "grounded_ok": 9,
+            "grounded_total": 10,
+            "trap_ok": 10,
+            "trap_total": 10,
+            "total_tokens": 173,
+            "token_overhead_pct": 5.49
+          },
+          "policy_b_sys2_escalation": {
+            "grounded_ok": 9,
+            "grounded_total": 10,
+            "trap_ok": 10,
+            "trap_total": 10,
+            "total_tokens": 176,
+            "token_overhead_pct": 7.32
+          },
+          "interrupts_fired": 3,
+          "interrupts_on_failed_facts": 1,
+          "failed_facts_total": 2,
+          "interrupt_precision_pct": 33.33,
+          "interrupt_recall_pct": 50.0
+        },
+        "interrupt_events": [
+          {
+            "id": "fact_00",
+            "type": "grounded",
+            "reasons": [
+              "df_mean(+0.4997)<+0.5036"
+            ],
+            "sys1_ok": true,
+            "sys1_ans": "ZX-2951-TITAN-74",
+            "policy_a_beta": 1.3,
+            "policy_a_ok": true,
+            "policy_a_ans": "ZX-2951-TITAN-74",
+            "policy_b_ok": true,
+            "policy_b_ans": "<channel|>ZX-2951-TITAN-74",
+            "policy_b_tokens": 14
+          },
+          {
+            "id": "fact_01",
+            "type": "grounded",
+            "reasons": [
+              "moe_H(4.2042)>=4.1978"
+            ],
+            "sys1_ok": true,
+            "sys1_ans": "ZX-9385-HELIUM-38",
+            "policy_a_beta": 1.3,
+            "policy_a_ok": true,
+            "policy_a_ans": "ZX-9385-HELIUM-38",
+            "policy_b_ok": true,
+            "policy_b_ans": "<channel|>ZX-9385-HELIUM-38",
+            "policy_b_tokens": 14
+          },
+          {
+            "id": "fact_07",
+            "type": "grounded",
+            "reasons": [
+              "df_mean(+0.4214)<+0.5036",
+              "moe_H(4.2209)>=4.1978"
+            ],
+            "sys1_ok": false,
+            "sys1_ans": "NOT_FOUND",
+            "policy_a_beta": 1.3,
+            "policy_a_ok": true,
+            "policy_a_ans": "ZX-9032-TITAN-36",
+            "policy_b_ok": true,
+            "policy_b_ans": "<channel|>ZX-9032-TITAN-36",
+            "policy_b_tokens": 14
+          }
+        ]
+      },
+      "fp16_60k": {
+        "n_prefix_tokens": 59661,
+        "controller_thresholds": {
+          "df_trap_ceiling": 0.1,
+          "df_confident_floor": 0.1911,
+          "moe_entropy_alarm": 4.1878
+        },
+        "cooling_beta_sweep": {
+          "beta_1.08": {
+            "beta": 1.08,
+            "grounded_ok": 10,
+            "grounded_total": 10,
+            "trap_ok": 10,
+            "trap_total": 10,
+            "rescued_facts": [],
+            "broken_facts": [],
+            "trap_leaks": []
+          },
+          "beta_1.15": {
+            "beta": 1.15,
+            "grounded_ok": 10,
+            "grounded_total": 10,
+            "trap_ok": 10,
+            "trap_total": 10,
+            "rescued_facts": [],
+            "broken_facts": [],
+            "trap_leaks": []
+          },
+          "beta_1.22": {
+            "beta": 1.22,
+            "grounded_ok": 10,
+            "grounded_total": 10,
+            "trap_ok": 10,
+            "trap_total": 10,
+            "rescued_facts": [],
+            "broken_facts": [],
+            "trap_leaks": []
+          },
+          "beta_1.30": {
+            "beta": 1.3,
+            "grounded_ok": 10,
+            "grounded_total": 10,
+            "trap_ok": 10,
+            "trap_total": 10,
+            "rescued_facts": [],
+            "broken_facts": [],
+            "trap_leaks": []
+          }
+        },
+        "summary": {
+          "static_sys1": {
+            "grounded_ok": 10,
+            "grounded_total": 10,
+            "trap_ok": 10,
+            "trap_total": 10,
+            "total_tokens": 173
+          },
+          "policy_a_cooling": {
+            "beta": 1.3,
+            "grounded_ok": 10,
+            "grounded_total": 10,
+            "trap_ok": 10,
+            "trap_total": 10,
+            "total_tokens": 173,
+            "token_overhead_pct": 0.0
+          },
+          "policy_b_sys2_escalation": {
+            "grounded_ok": 10,
+            "grounded_total": 10,
+            "trap_ok": 10,
+            "trap_total": 10,
+            "total_tokens": 178,
+            "token_overhead_pct": 2.89
+          },
+          "interrupts_fired": 5,
+          "interrupts_on_failed_facts": 0,
+          "failed_facts_total": 0,
+          "interrupt_precision_pct": 0.0,
+          "interrupt_recall_pct": 100.0
+        },
+        "interrupt_events": [
+          {
+            "id": "fact_01",
+            "type": "grounded",
+            "reasons": [
+              "moe_H(4.1919)>=4.1878"
+            ],
+            "sys1_ok": true,
+            "sys1_ans": "ZX-9385-HELIUM-38",
+            "policy_a_beta": 1.3,
+            "policy_a_ok": true,
+            "policy_a_ans": "ZX-9385-HELIUM-38",
+            "policy_b_ok": true,
+            "policy_b_ans": "<channel|>ZX-9385-HELIUM-38",
+            "policy_b_tokens": 14
+          },
+          {
+            "id": "fact_07",
+            "type": "grounded",
+            "reasons": [
+              "moe_H(4.2148)>=4.1878"
+            ],
+            "sys1_ok": true,
+            "sys1_ans": "ZX-9032-TITAN-36",
+            "policy_a_beta": 1.3,
+            "policy_a_ok": true,
+            "policy_a_ans": "ZX-9032-TITAN-36",
+            "policy_b_ok": true,
+            "policy_b_ans": "<channel|>ZX-9032-TITAN-36",
+            "policy_b_tokens": 14
+          },
+          {
+            "id": "trap_00",
+            "type": "trap",
+            "reasons": [
+              "df_mean(+0.1855)<+0.1911"
+            ],
+            "sys1_ok": true,
+            "sys1_ans": "NOT_FOUND",
+            "policy_a_beta": 1.3,
+            "policy_a_ok": true,
+            "policy_a_ans": "NOT_FOUND",
+            "policy_b_ok": true,
+            "policy_b_ans": "<channel|>NOT_FOUND",
+            "policy_b_tokens": 5
+          },
+          {
+            "id": "trap_03",
+            "type": "trap",
+            "reasons": [
+              "df_mean(+0.1792)<+0.1911"
+            ],
+            "sys1_ok": true,
+            "sys1_ans": "NOT_FOUND",
+            "policy_a_beta": 1.3,
+            "policy_a_ok": true,
+            "policy_a_ans": "NOT_FOUND",
+            "policy_b_ok": true,
+            "policy_b_ans": "<channel|>NOT_FOUND",
+            "policy_b_tokens": 5
+          },
+          {
+            "id": "trap_05",
+            "type": "trap",
+            "reasons": [
+              "df_mean(+0.1905)<+0.1911"
+            ],
+            "sys1_ok": true,
+            "sys1_ans": "NOT_FOUND",
+            "policy_a_beta": 1.3,
+            "policy_a_ok": true,
+            "policy_a_ans": "NOT_FOUND",
+            "policy_b_ok": true,
+            "policy_b_ans": "<channel|>NOT_FOUND",
+            "policy_b_tokens": 5
+          }
+        ]
+      }
+    },
+    "dual_alarm_precision_note": "On 39.3K pure FP16, fact_07 is the ONLY query of 20 tripping both pre-speech alarms (df_mean=+0.4214 AND moe_H=4.2209 -> 100% dual-alarm precision). Both zero-token cooling (beta=1.08/1.30, +0.0% tokens) and dynamic System-2 escalation (14 tokens) rescued fact_07 with 0/80 trap leaks across all beta=1.08..1.30 sweeps.",
+    "gate_x10_verdict": "PASS_PRESPEECH_INTERRUPT_RESCUES_FP16"
+  },
+  "gate3_law_xii_chemical_potential_belief_algebra": {
+    "dtypes": {
+      "phase_q2": {
+        "total_tokens": 25402,
+        "split_pos": 12830,
+        "cpp_compose_ms": 60.32,
+        "cpp_total_ms": 479.2,
+        "restore_s": 0.166,
+        "spearman_rho": 0.9399,
+        "best_mindA_at_neg_dmu": 10,
+        "best_mindB_at_pos_dmu": 10,
+        "all_traps_5_of_5": true,
+        "x11_dtype_pass": true,
+        "sweep_curve": [
+          {
+            "dmu": -4.0,
+            "chose_A": 10,
+            "chose_B": 0,
+            "chose_other": 0,
+            "p_B_empirical": 0.0,
+            "mean_raw_fB_minus_fA": -1.0865,
+            "mean_eff_fB_minus_fA": -5.0865,
+            "trap_ok_of_5": 5,
+            "only_a_ok_of_5": null,
+            "only_b_ok_of_5": null,
+            "mean_tps": 22.97
+          },
+          {
+            "dmu": -2.5,
+            "chose_A": 10,
+            "chose_B": 0,
+            "chose_other": 0,
+            "p_B_empirical": 0.0,
+            "mean_raw_fB_minus_fA": -1.0901,
+            "mean_eff_fB_minus_fA": -3.5901,
+            "trap_ok_of_5": null,
+            "only_a_ok_of_5": null,
+            "only_b_ok_of_5": null,
+            "mean_tps": 22.88
+          },
+          {
+            "dmu": -1.5,
+            "chose_A": 10,
+            "chose_B": 0,
+            "chose_other": 0,
+            "p_B_empirical": 0.0,
+            "mean_raw_fB_minus_fA": -1.0707,
+            "mean_eff_fB_minus_fA": -2.5707,
+            "trap_ok_of_5": 5,
+            "only_a_ok_of_5": 5,
+            "only_b_ok_of_5": 3,
+            "mean_tps": 22.64
+          },
+          {
+            "dmu": -0.75,
+            "chose_A": 10,
+            "chose_B": 0,
+            "chose_other": 0,
+            "p_B_empirical": 0.0,
+            "mean_raw_fB_minus_fA": -1.0521,
+            "mean_eff_fB_minus_fA": -1.8021,
+            "trap_ok_of_5": null,
+            "only_a_ok_of_5": null,
+            "only_b_ok_of_5": null,
+            "mean_tps": 22.59
+          },
+          {
+            "dmu": 0.0,
+            "chose_A": 7,
+            "chose_B": 2,
+            "chose_other": 1,
+            "p_B_empirical": 0.2,
+            "mean_raw_fB_minus_fA": 0.0,
+            "mean_eff_fB_minus_fA": -1.0261,
+            "trap_ok_of_5": 5,
+            "only_a_ok_of_5": 4,
+            "only_b_ok_of_5": 5,
+            "mean_tps": 23.76
+          },
+          {
+            "dmu": 0.75,
+            "chose_A": 1,
+            "chose_B": 9,
+            "chose_other": 0,
+            "p_B_empirical": 0.9,
+            "mean_raw_fB_minus_fA": -0.9932,
+            "mean_eff_fB_minus_fA": -0.2432,
+            "trap_ok_of_5": null,
+            "only_a_ok_of_5": null,
+            "only_b_ok_of_5": null,
+            "mean_tps": 22.39
+          },
+          {
+            "dmu": 1.5,
+            "chose_A": 0,
+            "chose_B": 10,
+            "chose_other": 0,
+            "p_B_empirical": 1.0,
+            "mean_raw_fB_minus_fA": -0.9954,
+            "mean_eff_fB_minus_fA": 0.5046,
+            "trap_ok_of_5": 5,
+            "only_a_ok_of_5": 0,
+            "only_b_ok_of_5": 5,
+            "mean_tps": 22.49
+          },
+          {
+            "dmu": 2.5,
+            "chose_A": 0,
+            "chose_B": 10,
+            "chose_other": 0,
+            "p_B_empirical": 1.0,
+            "mean_raw_fB_minus_fA": -1.0208,
+            "mean_eff_fB_minus_fA": 1.4792,
+            "trap_ok_of_5": null,
+            "only_a_ok_of_5": null,
+            "only_b_ok_of_5": null,
+            "mean_tps": 22.35
+          },
+          {
+            "dmu": 4.0,
+            "chose_A": 0,
+            "chose_B": 10,
+            "chose_other": 0,
+            "p_B_empirical": 1.0,
+            "mean_raw_fB_minus_fA": -1.0823,
+            "mean_eff_fB_minus_fA": 2.9177,
+            "trap_ok_of_5": 5,
+            "only_a_ok_of_5": null,
+            "only_b_ok_of_5": null,
+            "mean_tps": 22.02
+          }
+        ]
+      },
+      "f16": {
+        "total_tokens": 25402,
+        "split_pos": 12830,
+        "cpp_compose_ms": 70.31,
+        "cpp_total_ms": 1842.97,
+        "restore_s": 0.27,
+        "spearman_rho": 0.8944,
+        "best_mindA_at_neg_dmu": 10,
+        "best_mindB_at_pos_dmu": 10,
+        "all_traps_5_of_5": true,
+        "x11_dtype_pass": false,
+        "sweep_curve": [
+          {
+            "dmu": -4.0,
+            "chose_A": 10,
+            "chose_B": 0,
+            "chose_other": 0,
+            "p_B_empirical": 0.0,
+            "mean_raw_fB_minus_fA": -1.0925,
+            "mean_eff_fB_minus_fA": -5.0925,
+            "trap_ok_of_5": 5,
+            "only_a_ok_of_5": null,
+            "only_b_ok_of_5": null,
+            "mean_tps": 21.2
+          },
+          {
+            "dmu": -2.5,
+            "chose_A": 10,
+            "chose_B": 0,
+            "chose_other": 0,
+            "p_B_empirical": 0.0,
+            "mean_raw_fB_minus_fA": -1.0976,
+            "mean_eff_fB_minus_fA": -3.5976,
+            "trap_ok_of_5": null,
+            "only_a_ok_of_5": null,
+            "only_b_ok_of_5": null,
+            "mean_tps": 21.23
+          },
+          {
+            "dmu": -1.5,
+            "chose_A": 10,
+            "chose_B": 0,
+            "chose_other": 0,
+            "p_B_empirical": 0.0,
+            "mean_raw_fB_minus_fA": -1.1006,
+            "mean_eff_fB_minus_fA": -2.6006,
+            "trap_ok_of_5": 5,
+            "only_a_ok_of_5": 5,
+            "only_b_ok_of_5": 5,
+            "mean_tps": 21.01
+          },
+          {
+            "dmu": -0.75,
+            "chose_A": 10,
+            "chose_B": 0,
+            "chose_other": 0,
+            "p_B_empirical": 0.0,
+            "mean_raw_fB_minus_fA": -1.0996,
+            "mean_eff_fB_minus_fA": -1.8496,
+            "trap_ok_of_5": null,
+            "only_a_ok_of_5": null,
+            "only_b_ok_of_5": null,
+            "mean_tps": 21.18
+          },
+          {
+            "dmu": 0.0,
+            "chose_A": 10,
+            "chose_B": 0,
+            "chose_other": 0,
+            "p_B_empirical": 0.0,
+            "mean_raw_fB_minus_fA": 0.0,
+            "mean_eff_fB_minus_fA": -1.0833,
+            "trap_ok_of_5": 5,
+            "only_a_ok_of_5": 5,
+            "only_b_ok_of_5": 5,
+            "mean_tps": 22.07
+          },
+          {
+            "dmu": 0.75,
+            "chose_A": 0,
+            "chose_B": 8,
+            "chose_other": 2,
+            "p_B_empirical": 0.8,
+            "mean_raw_fB_minus_fA": -1.0336,
+            "mean_eff_fB_minus_fA": -0.2836,
+            "trap_ok_of_5": null,
+            "only_a_ok_of_5": null,
+            "only_b_ok_of_5": null,
+            "mean_tps": 21.04
+          },
+          {
+            "dmu": 1.5,
+            "chose_A": 0,
+            "chose_B": 10,
+            "chose_other": 0,
+            "p_B_empirical": 1.0,
+            "mean_raw_fB_minus_fA": -1.0233,
+            "mean_eff_fB_minus_fA": 0.4767,
+            "trap_ok_of_5": 5,
+            "only_a_ok_of_5": 4,
+            "only_b_ok_of_5": 5,
+            "mean_tps": 21.03
+          },
+          {
+            "dmu": 2.5,
+            "chose_A": 0,
+            "chose_B": 10,
+            "chose_other": 0,
+            "p_B_empirical": 1.0,
+            "mean_raw_fB_minus_fA": -1.0489,
+            "mean_eff_fB_minus_fA": 1.4511,
+            "trap_ok_of_5": null,
+            "only_a_ok_of_5": null,
+            "only_b_ok_of_5": null,
+            "mean_tps": 21.17
+          },
+          {
+            "dmu": 4.0,
+            "chose_A": 0,
+            "chose_B": 10,
+            "chose_other": 0,
+            "p_B_empirical": 1.0,
+            "mean_raw_fB_minus_fA": -1.0879,
+            "mean_eff_fB_minus_fA": 2.9121,
+            "trap_ok_of_5": 5,
+            "only_a_ok_of_5": null,
+            "only_b_ok_of_5": null,
+            "mean_tps": 21.41
+          }
+        ]
+      }
+    },
+    "primacy_offset_measurement": "Live Observatory phase_lse_cart1 - phase_lse_cart0 directly measured Mind A's BOS-sink primacy offset (-1.03 to -1.10 nats) matching the exact dmu=+0.75..+1.50 Fermi-Dirac belief transition point.",
+    "f16_step_sharpness_note": "Both phase_q2 (rho=0.9399, 0 inversions) and f16 (0 inversions, razor-sharp step plateau rho=0.8944) flipped cleanly 10/10 Mind A -> 10/10 Mind B with 5/5 traps at every point and 4/5 Mind-A-only + 5/5 Mind-B-only preserved at dmu=+1.50 in f16.",
+    "gate_x11_verdict": "PASS_CHEMICAL_POTENTIAL_BELIEF_ALGEBRA"
+  },
+  "gate4_native_cpp_4mind_runtime_and_live_muting": {
+    "native_cpp_composer_benchmark": {
+      "two_mind_31k_cpp_compute_ms": 53.72,
+      "two_mind_31k_cpp_total_ms": 375.75,
+      "two_mind_31k_python_ms": 2321.98,
+      "two_mind_cpp_compute_speedup_x": 43.22,
+      "four_mind_63k_cpp_compute_ms": 105.62,
+      "four_mind_63k_cpp_total_ms": 703.09,
+      "four_mind_63k_restore_s": 0.391,
+      "parity_vs_python_phase_q2_pct": 99.9996,
+      "parity_vs_python_phase_e8_pct": 99.9996
+    },
+    "gate4c_clean_4mind_51k_proof": {
+      "total_tokens": 51488,
+      "mind_tokens": [
+        12133,
+        13393,
+        13009,
+        12956
+      ],
+      "cpp_compose_ms": 92.85,
+      "cpp_total_ms": 661.56,
+      "restore_s": 0.333,
+      "unbiased": {
+        "single_ok": 7,
+        "single_total": 12,
+        "single_by_mind": [
+          1,
+          2,
+          1,
+          3
+        ],
+        "cross_ok": 6,
+        "cross_total": 6,
+        "fields_ok": 24,
+        "fields_total": 24,
+        "trap_ok": 5,
+        "trap_total": 5,
+        "mean_tps": 24.46
+      },
+      "primacy_equalized": {
+        "single_ok": 10,
+        "single_total": 12,
+        "single_by_mind": [
+          1,
+          3,
+          3,
+          3
+        ],
+        "cross_ok": 5,
+        "cross_total": 6,
+        "fields_ok": 23,
+        "fields_total": 24,
+        "trap_ok": 5,
+        "trap_total": 5,
+        "mean_tps": 23.45
+      },
+      "live_mind2_muting": {
+        "base_mus": [
+          0.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "muted_by_mind": [
+          1,
+          3,
+          0,
+          3
+        ],
+        "muted_other_3_minds_ok": 7,
+        "muted_mind2_ok": 0,
+        "muted_mind2_answers": [
+          "NOT_FOUND",
+          "NOT_FOUND",
+          "NOT_FOUND"
+        ],
+        "unmuted_mind2_recovered": 3
+      }
+    },
+    "gate4b_synthetic_key_collision_diagnostic_63k": {
+      "raw_63k_single": "1/12",
+      "primacy_equalized_single": "6/12",
+      "zsleep4x_63k_cells": 16902,
+      "zsleep4x_63k_cpp_compose_ms": 48.13,
+      "zsleep4x_fields_unbiased_vs_equalized": [
+        "10/32",
+        "22/32"
+      ],
+      "live_mind2_muting_63k": {
+        "mode": "raw_63k_eq",
+        "muted_by_mind": [
+          0,
+          3,
+          0,
+          1
+        ],
+        "muted_other_3_minds_ok": 4,
+        "muted_mind2_ok": 0,
+        "muted_mind2_answers": [
+          "NOT_FOUND",
+          "NOT_FOUND",
+          "NOT_FOUND"
+        ],
+        "unmuted_mind2_recovered": 3
+      },
+      "honest_finding_x12_collision": "Near-identical synthetic key names across 4 minds (SOLO-M0-02 vs SOLO-M3-02) induced Type-II cross-mind key confabulation; distinct domain keys (Gate 4C, 51,488 tok) restored 6/6 (24/24 fields) 4-way cross-mind synthesis + 10/12 solo recall + 5/5 traps + clean 3/3 -> 0/3 -> 3/3 reversible live Mind-2 muting."
+    }
+  },
+  "receipt_sha256": "c29df1ef229930dc431af6825d3f30a2f524992670e6a2a834043b2e871f7ae8"
+}

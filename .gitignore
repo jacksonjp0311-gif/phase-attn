@@ -10,3 +10,5 @@ rust/target/
 .DS_Store
 Thumbs.db
 benchmarks/v10_runs/
+benchmarks/v11_runs/
+benchmarks/v12_runs/

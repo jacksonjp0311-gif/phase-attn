@@ -293,3 +293,144 @@ def simulate_moe_router_thermodynamics(
         "base_margin_k_to_k1": round(base_margin, 5),
         "sweep": sweep,
     }
+
+
+def compute_spearman_rho(x: list[float] | np.ndarray, y: list[float] | np.ndarray) -> float:
+    """Exact rank-based Spearman correlation coefficient (handles ties via average rank)."""
+    a = np.asarray(x, dtype=np.float64)
+    b = np.asarray(y, dtype=np.float64)
+    if a.size != b.size or a.size < 2:
+        return 0.0
+
+    def _avg_ranks(v: np.ndarray) -> np.ndarray:
+        order = np.argsort(v, kind="mergesort")
+        sv = v[order]
+        rk = np.empty(v.size, dtype=np.float64)
+        i = 0
+        while i < v.size:
+            j = i + 1
+            while j < v.size and sv[j] == sv[i]:
+                j += 1
+            rk[order[i:j]] = 0.5 * (i + 1 + j)
+            i = j
+        return rk
+
+    ra = _avg_ranks(a)
+    rb = _avg_ranks(b)
+    da = ra - np.mean(ra)
+    db = rb - np.mean(rb)
+    denom = float(np.sqrt(np.sum(da * da) * np.sum(db * db)))
+    if denom < 1e-12:
+        return 0.0
+    return float(np.sum(da * db) / denom)
+
+
+def extract_cartridge_lse(records: list[dict[str, Any]], step_index: int = 0) -> dict[str, Any]:
+    """Extract live per-cartridge free energy F_k(q) from `phase_lse_cart<k>_l<il>` Observatory records."""
+    lse_steps = sorted({int(r.get("step", 0)) for r in records if r.get("kind") == "lse"})
+    if not lse_steps or step_index >= len(lse_steps):
+        return {}
+    target_step = lse_steps[step_index]
+    cart_raw: dict[int, dict[int, float]] = {}
+    cart_eff: dict[int, dict[int, float]] = {}
+    front: dict[int, float] = {}
+    for rec in records:
+        if rec.get("kind") != "lse" or int(rec.get("step", -1)) != target_step:
+            continue
+        name = str(rec.get("name", ""))
+        layer = int(rec.get("layer", _extract_layer(name)))
+        mean_v = float(rec.get("mean", 0.0))
+        if name.startswith("phase_lse_f_"):
+            front[layer] = mean_v
+            continue
+        m_raw = re.match(r"^phase_lse_cart(\d+)_raw_l(\d+)$", name)
+        if m_raw:
+            cart_raw.setdefault(int(m_raw.group(1)), {})[int(m_raw.group(2))] = mean_v
+            continue
+        m_eff = re.match(r"^phase_lse_cart(\d+)_l(\d+)$", name)
+        if m_eff:
+            cart_eff.setdefault(int(m_eff.group(1)), {})[int(m_eff.group(2))] = mean_v
+
+    out: dict[str, Any] = {"step": target_step, "raw_by_cart": {}, "eff_by_cart": {}}
+    for ci in sorted(cart_raw.keys()):
+        vals = list(cart_raw[ci].values())
+        out["raw_by_cart"][str(ci)] = {
+            "mean": round(float(np.mean(vals)), 5) if vals else 0.0,
+            "layers": {str(k): round(v, 5) for k, v in sorted(cart_raw[ci].items())},
+        }
+    for ci in sorted(cart_eff.keys()):
+        vals = list(cart_eff[ci].values())
+        out["eff_by_cart"][str(ci)] = {
+            "mean": round(float(np.mean(vals)), 5) if vals else 0.0,
+            "layers": {str(k): round(v, 5) for k, v in sorted(cart_eff[ci].items())},
+        }
+    if 0 in cart_raw and 1 in cart_raw:
+        common = sorted(set(cart_raw[0].keys()) & set(cart_raw[1].keys()))
+        if common:
+            diffs_raw = [cart_raw[1][ly] - cart_raw[0][ly] for ly in common]
+            out["raw_f1_minus_f0_mean"] = round(float(np.mean(diffs_raw)), 5)
+            out["raw_f1_minus_f0_by_layer"] = {str(ly): round(cart_raw[1][ly] - cart_raw[0][ly], 5) for ly in common}
+    if 0 in cart_eff and 1 in cart_eff:
+        common = sorted(set(cart_eff[0].keys()) & set(cart_eff[1].keys()))
+        if common:
+            diffs_eff = [cart_eff[1][ly] - cart_eff[0][ly] for ly in common]
+            mean_deff = float(np.mean(diffs_eff))
+            out["eff_f1_minus_f0_mean"] = round(mean_deff, 5)
+            out["predicted_p_cart1"] = round(1.0 / (1.0 + math.exp(-max(-30.0, min(30.0, mean_deff)))), 5)
+    return out
+
+
+class PreSpeechInterruptController:
+    """PhaseAttn v11.0 Causal Pre-Speech Cognitive Interrupt Controller.
+
+    Inspects strictly pre-decision telemetry (df_mean, layer-specific df, and MoE router entropy H)
+    BEFORE Token #0 is sampled and decides whether to:
+      - 'confident_trap':     Fast System-1 refusal (no interrupt)
+      - 'confident_grounded': Fast System-1 direct recall (no interrupt)
+      - 'twilight_interrupt': Borderline spin-glass melting zone -> trigger cognitive rescue
+                              (inverse-temperature cooling beta > 1 OR System-2 reasoning budget)
+    """
+
+    def __init__(
+        self,
+        df_trap_ceiling: float = 0.05,
+        df_confident_floor: float = 0.45,
+        moe_entropy_alarm: float = 4.205,
+        require_non_trap_for_moe: bool = True,
+    ) -> None:
+        self.df_trap_ceiling = float(df_trap_ceiling)
+        self.df_confident_floor = float(df_confident_floor)
+        self.moe_entropy_alarm = float(moe_entropy_alarm)
+        self.require_non_trap_for_moe = bool(require_non_trap_for_moe)
+
+    def classify(self, pre_telemetry: dict[str, Any]) -> dict[str, Any]:
+        df_m = float(pre_telemetry.get("df_mean", 0.0))
+        moe_h = float(pre_telemetry.get("moe_H_mean", 0.0))
+        reasons: list[str] = []
+
+        if df_m <= self.df_trap_ceiling:
+            state = "confident_trap"
+            interrupt = False
+        else:
+            in_df_twilight = df_m < self.df_confident_floor
+            in_moe_alarm = (moe_h >= self.moe_entropy_alarm) and (
+                (not self.require_non_trap_for_moe) or (df_m > self.df_trap_ceiling)
+            )
+            if in_df_twilight:
+                reasons.append(f"df_mean({df_m:+.4f})<{self.df_confident_floor:+.4f}")
+            if in_moe_alarm:
+                reasons.append(f"moe_H({moe_h:.4f})>={self.moe_entropy_alarm:.4f}")
+            if reasons:
+                state = "twilight_interrupt"
+                interrupt = True
+            else:
+                state = "confident_grounded"
+                interrupt = False
+
+        return {
+            "state": state,
+            "interrupt": interrupt,
+            "reasons": reasons,
+            "df_mean": round(df_m, 5),
+            "moe_H_mean": round(moe_h, 5),
+        }

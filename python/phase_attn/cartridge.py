@@ -134,6 +134,7 @@ def shift_gemma4_swa_rope_blocks(
     delta_pos: int,
     head_dim_swa: int = 256,
     freq_base_swa: float = 10_000.0,
+    is_hadamard: bool = True,
 ) -> bytes:
     """Apply exact Law I U(1) full-256 NeoX RoPE phase shift +delta_pos to Gemma 4 SWA keys."""
     if delta_pos == 0 or n_cells == 0:
@@ -162,9 +163,12 @@ def shift_gemma4_swa_rope_blocks(
     else:
         kh = dequantize_phase_e8(arr)
 
-    # Unmix H64 across all 4 x 64-dim blocks per 256-dim SWA head
+    # Unmix H64 across all 4 x 64-dim blocks per 256-dim SWA head when Hadamard-rotated
     n_h64 = head_dim_swa // 64
-    k_primal = (kh.reshape(n_cells, n_head_kv, n_h64, 64) @ H64).reshape(n_cells, n_head_kv, head_dim_swa)
+    if is_hadamard:
+        k_primal = (kh.reshape(n_cells, n_head_kv, n_h64, 64) @ H64).reshape(n_cells, n_head_kv, head_dim_swa)
+    else:
+        k_primal = kh
 
     # Exact NeoX full-256 U(1) RoPE phase rotation by +delta_pos
     half = head_dim_swa // 2  # 128
@@ -177,15 +181,18 @@ def shift_gemma4_swa_rope_blocks(
     x1 = k_primal[:, :, half:]
     k_rot = np.concatenate([x0 * cos_t - x1 * sin_t, x0 * sin_t + x1 * cos_t], axis=-1)
 
-    # Re-apply H64 and repack
-    k_h64 = (k_rot.reshape(n_cells, n_head_kv, n_h64, 64) @ H64).reshape(n_cells, n_head_kv, head_dim_swa)
+    # Re-apply H64 if Hadamard-rotated and repack
+    if is_hadamard:
+        k_out = (k_rot.reshape(n_cells, n_head_kv, n_h64, 64) @ H64).reshape(n_cells, n_head_kv, head_dim_swa)
+    else:
+        k_out = k_rot
     if k_type == GGML_TYPE_F16:
-        return np.ascontiguousarray(k_h64.astype(np.float16)).tobytes()
+        return np.ascontiguousarray(k_out.astype(np.float16)).tobytes()
     if k_type == GGML_TYPE_PHASE_Q3:
-        return quantize_phase_q3(k_h64).tobytes()
+        return quantize_phase_q3(k_out).tobytes()
     if k_type == GGML_TYPE_PHASE_Q2:
-        return quantize_phase_q2(k_h64).tobytes()
-    return quantize_phase_e8(k_h64).tobytes()
+        return quantize_phase_q2(k_out).tobytes()
+    return quantize_phase_e8(k_out).tobytes()
 
 
 def dequantize_phase_q2(raw: np.ndarray) -> np.ndarray:
@@ -265,6 +272,7 @@ def shift_gemma4_keqv_rope_blocks(
     freq_base: float = 1_000_000.0,
     rope_dim_full: int = 512,
     rope_rot_dims: int = 128,
+    is_hadamard: bool = True,
 ) -> bytes:
     """Apply exact Law I U(1) RoPE phase shift +delta_pos to K_rope(128) of Gemma 4 K=V rows.
 
@@ -291,10 +299,14 @@ def shift_gemma4_keqv_rope_blocks(
     else:
         raise ValueError(f"Unsupported GGML key type {k_type} for Gemma 4 K=V RoPE shift")
 
-    # 1. Unmix exact Sylvester H64 on the two 64-dim halves [K_rope_lo(64), K_rope_hi(64)]
+    # 1. Unmix exact Sylvester H64 on the two 64-dim halves [K_rope_lo(64), K_rope_hi(64)] if Hadamard-mixed
     half = rope_rot_dims // 2  # 64
-    k_lo = k_rot_h64[:, :, :half] @ H64  # H64^T == H64
-    k_hi = k_rot_h64[:, :, half:] @ H64
+    if is_hadamard:
+        k_lo = k_rot_h64[:, :, :half] @ H64  # H64^T == H64
+        k_hi = k_rot_h64[:, :, half:] @ H64
+    else:
+        k_lo = k_rot_h64[:, :, :half]
+        k_hi = k_rot_h64[:, :, half:]
 
     # 2. Exact NeoX Proportional U(1) RoPE phase shift by +delta_pos
     j = np.arange(half, dtype=np.float64)
@@ -305,8 +317,11 @@ def shift_gemma4_keqv_rope_blocks(
     k_lo_new = k_lo * cos_t - k_hi * sin_t
     k_hi_new = k_lo * sin_t + k_hi * cos_t
 
-    # 3. Re-apply exact Sylvester H64 and repack ONLY the 128-dim K_rope prefix
-    k_rot_new = np.concatenate([k_lo_new @ H64, k_hi_new @ H64], axis=-1)
+    # 3. Re-apply exact Sylvester H64 if Hadamard-mixed and repack ONLY the 128-dim K_rope prefix
+    if is_hadamard:
+        k_rot_new = np.concatenate([k_lo_new @ H64, k_hi_new @ H64], axis=-1)
+    else:
+        k_rot_new = np.concatenate([k_lo_new, k_hi_new], axis=-1)
     if k_type == GGML_TYPE_F16:
         arr[:, :, :rope_nbytes] = np.ascontiguousarray(k_rot_new.astype(np.float16)).view(np.uint8)
     elif k_type == GGML_TYPE_PHASE_Q2:
@@ -493,11 +508,19 @@ def compose_gemma4_cartridges(
     seq_ab = np.concatenate([a_base.seq_ids, b_base.seq_ids]).astype(np.int32)
 
     k_layers_ab: list[tuple[int, int, bytes]] = []
+    base_is_h64 = (a_base.n_rot_k == 64)
     for (kt_a, ks_a, kd_a), (kt_b, ks_b, kd_b) in zip(a_base.k_layers, b_base.k_layers):
         assert kt_a == kt_b and ks_a == ks_b
         if mode == "gauge_shift":
             kd_b_use = shift_gemma4_keqv_rope_blocks(
-                kd_b, n_b, kt_b, ks_b, delta_pos=delta_pos, n_head_kv=n_head_kv, freq_base=freq_base
+                kd_b,
+                n_b,
+                kt_b,
+                ks_b,
+                delta_pos=delta_pos,
+                n_head_kv=n_head_kv,
+                freq_base=freq_base,
+                is_hadamard=base_is_h64,
             )
         else:
             kd_b_use = kd_b
@@ -523,6 +546,7 @@ def compose_gemma4_cartridges(
 
     swa_b = slot_b.kv_swa
     swa_shift = len(tokens_ab) - len(slot_b.tokens)
+    swa_is_h64 = (swa_b.n_rot_k == 64)
     if clear_swa:
         # Exact Law I U(1) RoPE phase rotation on the tiny <=1024-cell SWA tail (freq_base_swa=10,000, dim=256)
         # keeps all 25 local SWA layers 100% phase-coherent at pos = len(tokens_ab) while preserving valid pos_min!
@@ -530,8 +554,10 @@ def compose_gemma4_cartridges(
             (
                 kt,
                 ks,
-                shift_gemma4_swa_rope_blocks(kd, swa_b.cell_count, kt, ks, delta_pos=swa_shift)
-                if (swa_b.n_rot_k == 64 and swa_shift != 0 and swa_b.cell_count > 0)
+                shift_gemma4_swa_rope_blocks(
+                    kd, swa_b.cell_count, kt, ks, delta_pos=swa_shift, is_hadamard=swa_is_h64
+                )
+                if (swa_shift != 0 and swa_b.cell_count > 0)
                 else kd,
             )
             for (kt, ks, kd) in swa_b.k_layers
