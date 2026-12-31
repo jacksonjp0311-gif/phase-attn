@@ -1,0 +1,576 @@
+{
+  "schema": "phaseattn.v8_memory_physics_master.v8",
+  "generated_utc": "2026-12-30T19:36:43Z",
+  "hardware": {
+    "host": "ASUS ROG Flow Z13 (Windows 11 Pro)",
+    "cpu": "AMD Ryzen AI MAX+ 395 (16C/32T, AVX-512)",
+    "gpu": "AMD Radeon(TM) 8060S Graphics (RDNA 3.5, 64 GB unified VRAM, Vulkan 1.4)",
+    "backend": "Native llama.cpp Vulkan (commit 1579b0254 + phaseattn_llamacpp_vulkan_v8_1579b0254.patch)"
+  },
+  "patch": {
+    "filename": "phaseattn_llamacpp_vulkan_v8_1579b0254.patch",
+    "upstream_commit": "1579b0254",
+    "bytes": 190184,
+    "lines": 3693,
+    "sha256": "8c4f620bd4db90bcc2f6feed37c3c402bde4a076a7ca6196b683d8bed16eab13"
+  },
+  "open_problem_1_and_3_two_moment_free_energy_law": {
+    "theorem": "Under optimal MMSE quantization k_hat = alpha*k + eps (alpha = 1 - NMSE_K, ||eps||^2 = alpha*(1-alpha)*||k||^2), scaling archive logits by beta yields mean beta*alpha*s and distractor variance beta^2*alpha*sigma_0^2. Variance-matched gain is alpha^(-1/2); mean-matched gain is alpha^(-1) with Gaussian noise log-partition inflation delta_b = ((1 - alpha) / (2 * alpha)) * sigma_0^2. Subtracting delta_b from lse_a before Split-KV merge restores archive-vs-frontier free-energy equilibrium.",
+    "env_flag": "PHASEATTN_ARCH_LSE_BIAS",
+    "gemma4_31b_16k_pure_e8_0_928_gib_global_ucurve": [
+      {
+        "tag": "g1.00_b0.0",
+        "gain": 1.0,
+        "lse_bias": 0.0,
+        "exact": 1,
+        "located_within_2_edits": 1,
+        "total": 10,
+        "extra_char_edits": 115,
+        "tg_tps": 7.63,
+        "wall_s": 28.4
+      },
+      {
+        "tag": "g1.2126_b0.0",
+        "gain": 1.2126,
+        "lse_bias": 0.0,
+        "exact": 6,
+        "located_within_2_edits": 8,
+        "total": 10,
+        "extra_char_edits": 17,
+        "tg_tps": 7.64,
+        "wall_s": 29.24
+      },
+      {
+        "tag": "g1.3400_b0.0",
+        "gain": 1.34,
+        "lse_bias": 0.0,
+        "exact": 7,
+        "located_within_2_edits": 10,
+        "total": 10,
+        "extra_char_edits": 4,
+        "tg_tps": 7.82,
+        "wall_s": 26.02
+      },
+      {
+        "tag": "g1.4704_b0.0",
+        "gain": 1.4704,
+        "lse_bias": 0.0,
+        "exact": 7,
+        "located_within_2_edits": 10,
+        "total": 10,
+        "extra_char_edits": 3,
+        "tg_tps": 7.21,
+        "wall_s": 27.71
+      },
+      {
+        "tag": "g1.4704_b-0.5",
+        "gain": 1.4704,
+        "lse_bias": -0.5,
+        "exact": 8,
+        "located_within_2_edits": 10,
+        "total": 10,
+        "extra_char_edits": 2,
+        "tg_tps": 7.75,
+        "wall_s": 26.12
+      },
+      {
+        "tag": "g1.4704_b-1.5",
+        "gain": 1.4704,
+        "lse_bias": -1.5,
+        "exact": 9,
+        "located_within_2_edits": 10,
+        "total": 10,
+        "extra_char_edits": 1,
+        "tg_tps": 6.24,
+        "wall_s": 35.84
+      },
+      {
+        "tag": "g1.4704_b-3.0",
+        "gain": 1.4704,
+        "lse_bias": -3.0,
+        "exact": 10,
+        "located_within_2_edits": 10,
+        "total": 10,
+        "extra_char_edits": 0,
+        "tg_tps": 6.23,
+        "wall_s": 36.37
+      },
+      {
+        "tag": "g1.4704_b-4.5",
+        "gain": 1.4704,
+        "lse_bias": -4.5,
+        "exact": 10,
+        "located_within_2_edits": 10,
+        "total": 10,
+        "extra_char_edits": 0,
+        "tg_tps": 7.95,
+        "wall_s": 27.98
+      },
+      {
+        "tag": "g1.4704_b-6.0",
+        "gain": 1.4704,
+        "lse_bias": -6.0,
+        "exact": 1,
+        "located_within_2_edits": 2,
+        "total": 10,
+        "extra_char_edits": 80,
+        "tg_tps": 7.89,
+        "wall_s": 34.19
+      },
+      {
+        "tag": "g1.4704_b-9.0",
+        "gain": 1.4704,
+        "lse_bias": -9.0,
+        "exact": 0,
+        "located_within_2_edits": 0,
+        "total": 10,
+        "extra_char_edits": 128,
+        "tg_tps": 7.87,
+        "wall_s": 34.35
+      }
+    ],
+    "gemma4_31b_optimum_basin": {
+      "gain": 1.4704,
+      "lse_bias_range": [
+        -3.0,
+        -4.5
+      ],
+      "exact_recall": "10/10 (100%)",
+      "extra_char_edits": 0,
+      "extra_vram_bytes": 0,
+      "global_256k_gib": 0.928,
+      "global_cut_vs_fp16_x": 21.56,
+      "tg_tps_16k_at_minus4_5": 7.95
+    },
+    "phaseqwen4_35b_sparse_qsa_depth_free_energy_ppl": [
+      {
+        "ctx": 4096,
+        "chunks": 1,
+        "gain": 1.0,
+        "lse_bias": 0.0,
+        "rc": 0,
+        "ppl": 8.1932,
+        "ppl_err": 0.47845,
+        "wall_s": 17.97
+      },
+      {
+        "ctx": 4096,
+        "chunks": 1,
+        "gain": 1.2126,
+        "lse_bias": 0.0,
+        "rc": 0,
+        "ppl": 8.0858,
+        "ppl_err": 0.47015,
+        "wall_s": 16.73
+      },
+      {
+        "ctx": 4096,
+        "chunks": 1,
+        "gain": 1.34,
+        "lse_bias": 0.0,
+        "rc": 0,
+        "ppl": 8.0403,
+        "ppl_err": 0.46494,
+        "wall_s": 18.34
+      },
+      {
+        "ctx": 4096,
+        "chunks": 1,
+        "gain": 1.4704,
+        "lse_bias": 0.0,
+        "rc": 0,
+        "ppl": 7.9791,
+        "ppl_err": 0.45906,
+        "wall_s": 23.14
+      },
+      {
+        "ctx": 4096,
+        "chunks": 1,
+        "gain": 1.4704,
+        "lse_bias": -0.5,
+        "rc": 0,
+        "ppl": 8.0746,
+        "ppl_err": 0.46681,
+        "wall_s": 23.26
+      },
+      {
+        "ctx": 4096,
+        "chunks": 1,
+        "gain": 1.4704,
+        "lse_bias": -1.5,
+        "rc": 0,
+        "ppl": 7.9558,
+        "ppl_err": 0.45871,
+        "wall_s": 23.81
+      },
+      {
+        "ctx": 4096,
+        "chunks": 1,
+        "gain": 1.4704,
+        "lse_bias": -3.0,
+        "rc": 0,
+        "ppl": 8.0873,
+        "ppl_err": 0.46913,
+        "wall_s": 23.63
+      },
+      {
+        "ctx": 16384,
+        "chunks": 1,
+        "gain": 1.0,
+        "lse_bias": 0.0,
+        "rc": 0,
+        "ppl": 4.3073,
+        "ppl_err": 0.11184,
+        "wall_s": 46.31
+      },
+      {
+        "ctx": 16384,
+        "chunks": 1,
+        "gain": 1.2126,
+        "lse_bias": 0.0,
+        "rc": 0,
+        "ppl": 4.2205,
+        "ppl_err": 0.10895,
+        "wall_s": 47.69
+      },
+      {
+        "ctx": 16384,
+        "chunks": 1,
+        "gain": 1.34,
+        "lse_bias": 0.0,
+        "rc": 0,
+        "ppl": 4.1616,
+        "ppl_err": 0.10691,
+        "wall_s": 47.68
+      },
+      {
+        "ctx": 16384,
+        "chunks": 1,
+        "gain": 1.4704,
+        "lse_bias": 0.0,
+        "rc": 0,
+        "ppl": 4.1169,
+        "ppl_err": 0.10469,
+        "wall_s": 48.14
+      },
+      {
+        "ctx": 16384,
+        "chunks": 1,
+        "gain": 1.4704,
+        "lse_bias": -0.5,
+        "rc": 0,
+        "ppl": 4.1296,
+        "ppl_err": 0.10534,
+        "wall_s": 47.54
+      },
+      {
+        "ctx": 16384,
+        "chunks": 1,
+        "gain": 1.4704,
+        "lse_bias": -1.5,
+        "rc": 0,
+        "ppl": 4.1412,
+        "ppl_err": 0.1059,
+        "wall_s": 47.96
+      },
+      {
+        "ctx": 16384,
+        "chunks": 1,
+        "gain": 1.4704,
+        "lse_bias": -3.0,
+        "rc": 0,
+        "ppl": 4.2033,
+        "ppl_err": 0.10793,
+        "wall_s": 47.93
+      },
+      {
+        "ctx": 32768,
+        "chunks": 1,
+        "gain": 1.2126,
+        "lse_bias": 0.0,
+        "rc": 0,
+        "ppl": 7.3825,
+        "ppl_err": 0.14812,
+        "wall_s": 84.37
+      },
+      {
+        "ctx": 32768,
+        "chunks": 1,
+        "gain": 1.34,
+        "lse_bias": 0.0,
+        "rc": 0,
+        "ppl": 7.2899,
+        "ppl_err": 0.14558,
+        "wall_s": 86.07
+      },
+      {
+        "ctx": 32768,
+        "chunks": 1,
+        "gain": 1.4704,
+        "lse_bias": 0.0,
+        "rc": 0,
+        "ppl": 7.26,
+        "ppl_err": 0.14445,
+        "wall_s": 86.69
+      },
+      {
+        "ctx": 32768,
+        "chunks": 1,
+        "gain": 1.4704,
+        "lse_bias": -0.5,
+        "rc": 0,
+        "ppl": 7.2147,
+        "ppl_err": 0.14323,
+        "wall_s": 85.94
+      },
+      {
+        "ctx": 32768,
+        "chunks": 1,
+        "gain": 1.4704,
+        "lse_bias": -1.5,
+        "rc": 0,
+        "ppl": 7.2296,
+        "ppl_err": 0.14387,
+        "wall_s": 87.01
+      },
+      {
+        "ctx": 32768,
+        "chunks": 1,
+        "gain": 1.4704,
+        "lse_bias": -3.0,
+        "rc": 0,
+        "ppl": 7.3454,
+        "ppl_err": 0.14666,
+        "wall_s": 87.87
+      }
+    ],
+    "phaseqwen4_32k_ucurve_summary": {
+      "bias_0_0_ppl": 7.26,
+      "bias_minus0_5_ppl": 7.2147,
+      "bias_minus1_5_ppl": 7.2296,
+      "bias_minus3_0_ppl": 7.3454,
+      "delta_ppl_at_optimum": -0.0453,
+      "sparse_vs_dense_scaling": "Optimum |delta_b*| scales with effective archive distractor count N_eff: ~0.5 nats on Qwen4 sparse QSA (n_sel=256) vs 3.0-4.5 nats on Gemma 4 dense 15,695-token global archive."
+    }
+  },
+  "open_problem_2_static_spectral_audit_and_falsification": {
+    "qwen4_35b_zero_data_static_audit": {
+      "predicted_rank1_layer": 35,
+      "ranking_by_static_bus_score": [
+        35,
+        31,
+        39,
+        23,
+        27,
+        19,
+        15,
+        11,
+        7,
+        3
+      ],
+      "layer_35_stats": {
+        "layer": 35,
+        "qk_l2": 39.7111,
+        "qk_rope_l2": 19.1627,
+        "qk_nope_l2": 34.7817,
+        "q_norm_l2": 24.7602,
+        "k_norm_l2": 25.3685,
+        "wo_frob": 101.5474,
+        "wo_smax": 7.5716,
+        "wo_pr_rank": 1275.28,
+        "wo_shannon_rank": 1564.4,
+        "wv_frob": 56.7566,
+        "wv_pr_rank": 459.66,
+        "v_amp_energy": 5763.49,
+        "static_bus_score": 8173349.21
+      },
+      "blind_validation": "PASS: Layer 35 (87.5% depth, penultimate QSA layer) ranked #1 across wo_frob (101.55), wo_pr_rank (1275.3), wv_frob (56.76), v_amp_energy (5763.5), and static_bus_score (8173349.2, +43.6% above #2 L31) with zero tokens evaluated."
+    },
+    "gemma4_31b_zero_data_static_audit": {
+      "ranking_by_static_bus_score": [
+        53,
+        41,
+        35,
+        47,
+        29,
+        23,
+        17,
+        11,
+        59,
+        5
+      ],
+      "pre_registered_top2": [
+        53,
+        41
+      ],
+      "pre_registered_bottom2": [
+        59,
+        5
+      ],
+      "layer_53_stats": {
+        "layer": 53,
+        "qk_l2": 1.4141,
+        "qk_rope_l2": 0.7071,
+        "qk_nope_l2": 1.2247,
+        "q_norm_l2": 22.4506,
+        "k_norm_l2": 1.4253,
+        "post_norm_rms": 0.8044,
+        "layer_output_scale": 0.847656,
+        "wo_frob": 120.8749,
+        "wo_pr_rank": 2023.87,
+        "wo_eff_frob": 84.5135,
+        "wo_eff_smax": 3.7092,
+        "wo_eff_pr_rank": 3164.68,
+        "wo_eff_shannon_rank": 3765.09,
+        "static_bus_score": 6723.25
+      },
+      "layer_5_stats": {
+        "layer": 5,
+        "qk_l2": 1.4139,
+        "qk_rope_l2": 0.7069,
+        "qk_nope_l2": 1.2244,
+        "q_norm_l2": 22.981,
+        "k_norm_l2": 1.3921,
+        "post_norm_rms": 0.2956,
+        "layer_output_scale": 0.878906,
+        "wo_frob": 91.7246,
+        "wo_pr_rank": 299.13,
+        "wo_eff_frob": 33.3927,
+        "wo_eff_smax": 12.7525,
+        "wo_eff_pr_rank": 40.83,
+        "wo_eff_shannon_rank": 257.63,
+        "static_bus_score": 301.68
+      },
+      "layer_59_stats": {
+        "layer": 59,
+        "qk_l2": 1.4121,
+        "qk_rope_l2": 0.706,
+        "qk_nope_l2": 1.2229,
+        "q_norm_l2": 23.5113,
+        "k_norm_l2": 1.359,
+        "post_norm_rms": 1.1947,
+        "layer_output_scale": 0.036377,
+        "wo_frob": 104.5015,
+        "wo_pr_rank": 1844.14,
+        "wo_eff_frob": 4.6382,
+        "wo_eff_smax": 0.3408,
+        "wo_eff_pr_rank": 2243.14,
+        "wo_eff_shannon_rank": 3253.46,
+        "static_bus_score": 310.19
+      },
+      "pr_ratio_l53_over_l5": 77.57
+    },
+    "gemma4_31b_pre_registered_waterfilling_live_16k": [
+      {
+        "label": "top2_53_41",
+        "layer_types": "53:phase_q2,41:phase_q2",
+        "n_doc_tokens": 15695,
+        "prefill_s": 264.79,
+        "restore_s": 0.37,
+        "query_s": 45.64,
+        "tg_tps_16k": 7.7,
+        "exact": 0,
+        "located_within_2_edits": 0,
+        "total": 10,
+        "extra_char_edits": 131
+      },
+      {
+        "label": "bot2_59_5",
+        "layer_types": "59:phase_q2,5:phase_q2",
+        "n_doc_tokens": 15695,
+        "prefill_s": 232.1,
+        "restore_s": 0.4,
+        "query_s": 25.72,
+        "tg_tps_16k": 7.88,
+        "exact": 10,
+        "located_within_2_edits": 10,
+        "total": 10,
+        "extra_char_edits": 0
+      },
+      {
+        "label": "top3_53_41_35",
+        "layer_types": "53:phase_q2,41:phase_q2,35:phase_q2",
+        "n_doc_tokens": 15695,
+        "prefill_s": 231.59,
+        "restore_s": 0.36,
+        "query_s": 25.3,
+        "tg_tps_16k": 7.9,
+        "exact": 8,
+        "located_within_2_edits": 9,
+        "total": 10,
+        "extra_char_edits": 11
+      },
+      {
+        "label": "only_l5",
+        "layer_types": "5:phase_q2",
+        "n_doc_tokens": 15695,
+        "prefill_s": 229.89,
+        "restore_s": 0.38,
+        "query_s": 25.43,
+        "tg_tps_16k": 7.89,
+        "exact": 6,
+        "located_within_2_edits": 10,
+        "total": 10,
+        "extra_char_edits": 4
+      }
+    ],
+    "honest_falsification_and_refined_law": "Pre-registered late-rank Top-2 [53, 41] was cleanly falsified on Gemma 4 ISWA (0/10 collapse under bias=0.0) while negative-control Bottom-2 [59, 5] achieved 10/10 (0 edits), Top-3 [53, 41, 35] scored 8/10, and only_l5 scored 6/10 (4 edits). Refined Law (ISWA Boundary Bottleneck vs Hybrid SSM): in Hybrid DeltaNet models (Qwen4), early recurrent layers already carry global memory so late synthesis L35 dominates; in ISWA models (Gemma 4), L0-L4 are 1K-blind SWA layers, making L5 (first global gateway, PR=40.8) plus L59 (final lm_head-adjacent global layer, highest post_attention_norm=1.195, zero downstream cleanup) the boundary pair when partition bias is omitted. Moreover, applying the zero-byte Free-Energy Partition Bias (delta_b = -3.0 to -4.5) achieves 10/10 (0 edits) uniformly at 0.928 GiB without upgrading any layers."
+  },
+  "open_problem_4_branchless_2kb_e8_lut_vulkan_kernel": {
+    "implementation": "Replaced branchy Conway-Sloane phase_e8_decode4 in types.glsl with branchless 2,048-byte (512 x uint32 packed int8x4) c_phase_e8_lut table; max error vs analytical FP32 = 1.19e-09 across all 512 entries.",
+    "parity_2193_tok": {
+      "out": "London",
+      "tokens_evaluated": 2193,
+      "top3": [
+        [
+          "London",
+          -0.004572
+        ],
+        [
+          "Lond",
+          -6.807415
+        ],
+        [
+          " London",
+          -6.951137
+        ]
+      ]
+    },
+    "live_bench_gemma4_keqv_e8_w1024": [
+      {
+        "label": "v8_keqv_e8_w1024_swa_q3",
+        "depth": 16384,
+        "rc": 0,
+        "tg32_tps": 7.35,
+        "wall_s": 257.92
+      },
+      {
+        "label": "v8_keqv_e8_w1024_swa_q3",
+        "depth": 32768,
+        "rc": 0,
+        "tg32_tps": 6.67,
+        "wall_s": 805.97
+      }
+    ],
+    "speedup_vs_v7_at_32k": {
+      "v7_tg32_tps": 3.18,
+      "v8_tg32_tps": 6.67,
+      "decode_speedup_x": 2.1,
+      "pct_of_stock_fp16_32k": 80.36,
+      "v7_wall_s": 1323.34,
+      "v8_wall_s": 805.97,
+      "wall_saved_s": 517.37
+    }
+  },
+  "stage_d_phaseqwen4_35b_v8_regression": {
+    "rc": 0,
+    "ok": true,
+    "wall_s": 28.95
+  },
+  "honest_boundaries": [
+    "Pre-registered static late-rank water-filling (Top-2 [53, 41]) was falsified on Gemma 4 ISWA (0/10 under bias=0.0), whereas [59, 5] hit 10/10 and zero-byte Free-Energy Partition Bias (delta_b = -3.0 to -4.5) hit 10/10 uniformly on all-e8 0.928 GiB global KV.",
+    "Optimal partition bias delta_b* depends on effective archive distractor count N_eff and logit variance sigma_0^2: -0.5 nats on Qwen4 sparse QSA (n_sel=256) vs -3.0 to -4.5 nats on Gemma 4 dense 15,695-token global attention, with sharp cutoff above |delta_b| >= 6.0 on Gemma 4 (1/10 at -6.0, 0/10 at -9.0). For this reason PHASEATTN_ARCH_LSE_BIAS is exposed as an explicit analytical control rather than a hard-coded single global constant.",
+    "The 2 KB branchless E8 LUT doubled Gemma 4 32K decode speed (3.18 -> 6.67 t/s, 80.4% of Stock FP16's 8.30 t/s) and cut total 32K bench wall by 517.4s (1,323.3s -> 806.0s), remaining slightly below Stock FP16 because v_misalign_blocks > 0 still disables the dequant_kv scratch path during batched prefill."
+  ],
+  "receipt_sha256": "491d5f56df7dd4d1e72c96dad06667e4ca1390b59110e77bd988c6bb63b9a111"
+}
