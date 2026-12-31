@@ -1,8 +1,9 @@
-# PhaseAttn v9.0 Native `llama.cpp` Vulkan KV Cache Patch (`Phase Memory Physics`: 3-Tier Fractal Memory + Zero-Flag REM-Thermometer + `Gemma 4 26B-A4B` / `31B` + `Qwen4-35B-A3B`)
+# PhaseAttn v10.0 Native `llama.cpp` Vulkan KV Cache Patch (`The Physics of Intelligence`: Observatory + Multi-Cartridge + L4 Sleep + 3-Tier Fractal + Zero-Flag REM-Thermometer)
 
-This directory contains the self-contained patch against upstream `ggml-org/llama.cpp` (`commit 1579b0254`) implementing **PhaseAttn Engine v9.0** across CPU (`ggml-base`/`ggml-cpu`) and GPU (`ggml-vulkan`):
+This directory contains the self-contained patch against upstream `ggml-org/llama.cpp` (`commit 1579b0254`) implementing **PhaseAttn Engine v10.0** (`phaseattn_llamacpp_vulkan_v10_1579b0254.patch`, `4,346` lines) across CPU (`ggml-base`/`ggml-cpu`) and GPU (`ggml-vulkan`):
 
-- **NEW in v9.0 - Zero-Flag REM-Thermometer Self-Calibration (Default ON):** Uses the exact FP16 working frontier as a live per-head thermometer ($\phi_f(h) = \text{LSE}_f(h) - \ln(n_{\text{front}})$) to detect anti-aligned negative-cone heads ($\phi_f < 1.0$) and self-calibrate archive chemical potential automatically in 4 tiny GPU ops (`delta_b_auto(h) = -clamp(eta * [1.5 + sqrt(2*ln(N_eff)) * ReLU(1.8 - phi_f(h))], 0, 4.8)`):
+- **NEW in v10.0 - Thermodynamic Intelligence Observatory (`PHASEATTN_DIAG_FILE=<path>`, `PHASEATTN_DIAG_MOE=1`, `PHASEATTN_FP16_LSE_BIAS`):** Structured zero-overhead-when-off NDJSON per-step telemetry capturing exact decode-step `phase_lse_*` tensors and MoE router softmax entropy/margins (`ffn_moe_logits-*`), powering Gate 1 (`1.0000` causal pre-decision AUROC in pure FP16), Gate 2 (Composable Multi-Cartridge `.phasepkt` minds: `10/10` single + `10/10` 4-field cross-brain synthesis in `1.90s`), and Gate 3 (Live GPU L4 "Sleep": `10/10` at `8x` & `~88.6x` combined with E8). See [physics_of_intelligence_monograph.pdf](../paper/physics_of_intelligence_monograph.pdf) and Receipt #13 (`942be23667dd00d9...`).
+- **v9.0 - Zero-Flag REM-Thermometer Self-Calibration (Default ON):** Uses the exact FP16 working frontier as a live per-head thermometer ($\phi_f(h) = \text{LSE}_f(h) - \ln(n_{\text{front}})$) to detect anti-aligned negative-cone heads ($\phi_f < 1.0$) and self-calibrate archive chemical potential automatically in 4 tiny GPU ops (`delta_b_auto(h) = -clamp(eta * [1.5 + sqrt(2*ln(N_eff)) * ReLU(1.8 - phi_f(h))], 0, 4.8)`):
   - **`Gemma 4 31B`** (`16K` pure `0.928 GiB` global E8): **`10/10` (`0` edits, `8.54-8.72 t/s`)** with zero manual bias flags.
   - **`Gemma 4 26B-A4B`** (`16K/32K/64K` pure `0.226 GiB` global E8): **`30/30` (`100%`, `0` edits)** at `25.2-32.0 t/s`.
   - **`PhaseQwen4-35B-A3B`** (`32K` sparse QSA WT-2 PPL): **`7.2148` PPL** (`0.0001` from manual oracle `7.2147`).
@@ -12,13 +13,13 @@ This directory contains the self-contained patch against upstream `ggml-org/llam
 - **Branchless `2 KB` Packed `int8x4` $E_8$ Vulkan LUT (`types.glsl`):** `2,048`-byte L0 constant-cache table (`max_err = 1.19e-09`), `2.10x` 32K decode speedup (`3.18 -> 6.67 t/s` on 31B), underpinned by exact `H64` $\subset$ $E_8$ Sylvester-Gosset symmetry (`64/64` rows map onto exact Type-B $E_8$ roots).
 - **Breakthrough #6 & #7 Preserved:** Gemma 4 Algebraic `K=V` Fusion (`PHASEATTN_GEMMA4_KEQV=1`, `1.60x` lossless pre-quant cut), Post-Restore Token-#1 Partial FP16 Frontier, `PHASEATTN_SWA_TYPE=phase_q3`, `Qwen4` 8x Compact QSA Indexer (`PHASEATTN_COMPACT_IDX=1`), `PHASEATTN_WATERFILL=qwen4_l35`, `PHASEATTN_V_MEAN_FILE`, KV-invariant LoRA hot-swap, and NVIDIA Vulkan coopmat2 guard.
 
-## Apply & Build (Recommended v9.0 Patch)
+## Apply & Build (Recommended v10.0 Patch)
 
 ```bash
 git clone https://github.com/ggml-org/llama.cpp.git phase-attn-llamacpp
 cd phase-attn-llamacpp
 git checkout 1579b0254
-git apply /path/to/phase-attn/llamacpp/phaseattn_llamacpp_vulkan_v9_1579b0254.patch
+git apply /path/to/phase-attn/llamacpp/phaseattn_llamacpp_vulkan_v10_1579b0254.patch
 
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DGGML_VULKAN=ON
 cmake --build build --target llama-server llama-cli llama-completion llama-perplexity llama-bench -j
