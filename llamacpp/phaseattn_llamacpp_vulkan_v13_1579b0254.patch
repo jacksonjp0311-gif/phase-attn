@@ -4436,7 +4436,7 @@ index e88a12e..14d3b09 100644
      }
  
      ggml_tensor * q = q_cur;
-@@ -1001,10 +1018,166 @@ ggml_tensor * llama_model_qwen4exp::graph::build_attn_qsa(
+@@ -1001,10 +1018,194 @@ ggml_tensor * llama_model_qwen4exp::graph::build_attn_qsa(
      // the selection replaces the kq_mask: split it into the streams of the K view
      const int64_t n_stream = k->ne[3];
      GGML_ASSERT(sel->ne[0] == k->ne[2] && sel->ne[1] % n_stream == 0);
@@ -4460,28 +4460,56 @@ index e88a12e..14d3b09 100644
 +        //   Pass 1: Compressed Archive [0 .. f0 - 1] -> (O_arch, LSE_arch)
 +        //   Pass 2: Exact FP16 Working-Memory Frontier [f0 .. n_kv - 1] in ring [0 .. W - 1] -> (O_front, LSE_front)
 +        //   Fusion: [w_a, w_f] = softmax([LSE_arch, LSE_front]); O = w_a * O_arch + w_f * O_front (bit-exact!)
-+        const uint32_t W  = mctx_cur->get_frontier_size();
-+        const uint32_t f0 = inp->frontier_f0;
-+        const uint32_t r0 = f0 % W;
++        const uint32_t W        = mctx_cur->get_frontier_size();
++        const uint32_t n_kv_tot = (uint32_t) k->ne[2];
++        const uint32_t f0       = inp->frontier_f0;
++        const uint32_t n_front  = n_kv_tot - f0;
++        const uint32_t r0       = f0 % W;
 +
-+        ggml_tensor * k_a = mctx_cur->get_k_range(ctx0, il, f0);
-+        ggml_tensor * v_a = mctx_cur->get_v_range(ctx0, il, f0);
-+        ggml_tensor * k_f = mctx_cur->get_k_front(ctx0, il, W);
-+        ggml_tensor * v_f = mctx_cur->get_v_front(ctx0, il, W);
++        ggml_tensor * k_a     = mctx_cur->get_k_range(ctx0, il, f0);
++        ggml_tensor * v_a     = mctx_cur->get_v_range(ctx0, il, f0);
++        ggml_tensor * k_f_all = mctx_cur->get_k_front(ctx0, il, W);
++        ggml_tensor * v_f_all = mctx_cur->get_v_front(ctx0, il, W);
++        ggml_tensor * k_f     = k_f_all;
++        ggml_tensor * v_f     = v_f_all;
 +
 +        ggml_tensor * sel_a_2d = ggml_cont(ctx0, ggml_view_2d(ctx0, sel, f0, n_tokens, sel->nb[1], 0));
 +        ggml_tensor * sel_a    = ggml_reshape_4d(ctx0, sel_a_2d, f0, n_tokens, 1, 1);
 +
 +        ggml_tensor * sel_f_2d = nullptr;
-+        if (r0 == 0) {
-+            sel_f_2d = ggml_cont(ctx0, ggml_view_2d(ctx0, sel, W, n_tokens, sel->nb[1], (size_t) f0 * sel->nb[0]));
++        if (n_front == W) {
++            if (r0 == 0) {
++                sel_f_2d = ggml_cont(ctx0, ggml_view_2d(ctx0, sel, W, n_tokens, sel->nb[1], (size_t) f0 * sel->nb[0]));
++            } else {
++                const uint32_t k1 = W - r0;
++                ggml_tensor * s_lo = ggml_cont(ctx0, ggml_view_2d(ctx0, sel, r0, n_tokens, sel->nb[1], (size_t) (f0 + k1) * sel->nb[0]));
++                ggml_tensor * s_hi = ggml_cont(ctx0, ggml_view_2d(ctx0, sel, k1, n_tokens, sel->nb[1], (size_t) f0 * sel->nb[0]));
++                sel_f_2d = ggml_concat(ctx0, s_lo, s_hi, 0);
++            }
 +        } else {
-+            const uint32_t k1 = W - r0;
-+            ggml_tensor * s_lo = ggml_cont(ctx0, ggml_view_2d(ctx0, sel, r0, n_tokens, sel->nb[1], (size_t) (f0 + k1) * sel->nb[0]));
-+            ggml_tensor * s_hi = ggml_cont(ctx0, ggml_view_2d(ctx0, sel, k1, n_tokens, sel->nb[1], (size_t) f0 * sel->nb[0]));
-+            sel_f_2d = ggml_concat(ctx0, s_lo, s_hi, 0);
++            // Partial FP16 working-memory frontier (e.g. post-restore or slot LCP shrink): cells [f0 .. n_kv_tot - 1]
++            if (r0 + n_front <= W) {
++                k_f = ggml_cont(ctx0, ggml_view_4d(ctx0, k_f_all, k_f_all->ne[0], k_f_all->ne[1], n_front, 1,
++                        k_f_all->nb[1], k_f_all->nb[2], k_f_all->nb[3], (size_t) r0 * k_f_all->nb[2]));
++                v_f = ggml_cont(ctx0, ggml_view_4d(ctx0, v_f_all, v_f_all->ne[0], v_f_all->ne[1], n_front, 1,
++                        v_f_all->nb[1], v_f_all->nb[2], v_f_all->nb[3], (size_t) r0 * v_f_all->nb[2]));
++            } else {
++                const uint32_t k1 = W - r0;
++                const uint32_t k2 = n_front - k1;
++                ggml_tensor * k_hi = ggml_cont(ctx0, ggml_view_4d(ctx0, k_f_all, k_f_all->ne[0], k_f_all->ne[1], k1, 1,
++                        k_f_all->nb[1], k_f_all->nb[2], k_f_all->nb[3], (size_t) r0 * k_f_all->nb[2]));
++                ggml_tensor * k_lo = ggml_cont(ctx0, ggml_view_4d(ctx0, k_f_all, k_f_all->ne[0], k_f_all->ne[1], k2, 1,
++                        k_f_all->nb[1], k_f_all->nb[2], k_f_all->nb[3], 0));
++                k_f = ggml_concat(ctx0, k_hi, k_lo, 2);
++                ggml_tensor * v_hi = ggml_cont(ctx0, ggml_view_4d(ctx0, v_f_all, v_f_all->ne[0], v_f_all->ne[1], k1, 1,
++                        v_f_all->nb[1], v_f_all->nb[2], v_f_all->nb[3], (size_t) r0 * v_f_all->nb[2]));
++                ggml_tensor * v_lo = ggml_cont(ctx0, ggml_view_4d(ctx0, v_f_all, v_f_all->ne[0], v_f_all->ne[1], k2, 1,
++                        v_f_all->nb[1], v_f_all->nb[2], v_f_all->nb[3], 0));
++                v_f = ggml_concat(ctx0, v_hi, v_lo, 2);
++            }
++            sel_f_2d = ggml_cont(ctx0, ggml_view_2d(ctx0, sel, n_front, n_tokens, sel->nb[1], (size_t) f0 * sel->nb[0]));
 +        }
-+        ggml_tensor * sel_f = ggml_reshape_4d(ctx0, sel_f_2d, W, n_tokens, 1, 1);
++        ggml_tensor * sel_f = ggml_reshape_4d(ctx0, sel_f_2d, n_front, n_tokens, 1, 1);
 +
 +        const int64_t D  = q->ne[0];
 +        const int64_t Hq = q->ne[1];
@@ -4572,7 +4600,7 @@ index e88a12e..14d3b09 100644
 +                    const float base_pen = 1.5f * eta;
 +                    if (n_tokens == 1) {
 +                        const uint32_t n_eff = (uint32_t) std::max<int64_t>(2, std::min<int64_t>(n_sel, (int64_t) f0));
-+                        const float ln_nf = logf((float) std::max<uint32_t>(1u, W));
++                        const float ln_nf = logf((float) std::max<uint32_t>(1u, n_front));
 +                        const float rem_s = sqrtf(2.0f * logf((float) n_eff));
 +                        ggml_tensor * t_def  = ggml_scale_bias(ctx0, lse_f, -1.0f, 1.8f + ln_nf);
 +                        ggml_tensor * t_cone = ggml_relu(ctx0, t_def);
@@ -4606,7 +4634,7 @@ index e88a12e..14d3b09 100644
      cb(cur, "kqv_out", il);
  
      // the rotation is its own inverse, so undo it on the value side of the output
-@@ -1012,6 +1185,11 @@ ggml_tensor * llama_model_qwen4exp::graph::build_attn_qsa(
+@@ -1012,6 +1213,11 @@ ggml_tensor * llama_model_qwen4exp::graph::build_attn_qsa(
          cur = llama_mul_mat_hadamard(ctx0, cur, inp->self_v_rot[il]);
      }
  
