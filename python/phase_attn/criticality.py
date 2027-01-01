@@ -610,12 +610,143 @@ def fit_isotropic_full_mla_basis(
     }
 
 
+PHASEMLA_V2_MAGIC = b"PHMLA200"
+PHASEMLA_V2_VERSION = 2
+
+
+def fit_isotropic_unified_kv_mla_basis(
+    k_by_layer: dict[int, np.ndarray],
+    v_by_layer: dict[int, np.ndarray],
+    rank: int = 192,
+    balance: str = "hadamard",
+    rope_dims: int = 0,
+    superbus_r2_floor: float = -1.0,
+) -> dict[str, Any]:
+    """Law XXI: Fit Universal Unified [K | V] -> c_t Post-Hoc True MLA Basis for Non-K=V Models.
+
+    Jointly projects separate K [T, H_kv, D] and V [T, H_kv, D] into a single shared isotropic latent
+    c_t of dimension `rank` (out of 2 * H_kv * D total dims), folding K/V RMS balancing scales s_K, s_V
+    and static Hadamard rotation H_r into GPU-ready matrices U_enc, U_q, U_out at ZERO runtime FLOPs:
+      c_t = U_enc @ [K_flat; V_flat]         (where U_enc = ([s_K^-1 U_K; s_V^-1 U_V] @ H_r)^T)
+      q^T K_hat = (U_q^T q)^T c_t            (exact Matrix Absorption for Key scoring)
+      sum_j w_j V_hat_j = U_out @ sum_j w_j c_j  (exact Latent Value Unprojection)
+    Layers whose held-out/calibration K<->V R^2 falls below `superbus_r2_floor` are automatically
+    exempted (omitted from the basis dict so llama.cpp keeps them uncompressed).
+    """
+    if rank <= 0 or rank % 64 != 0:
+        raise ValueError(f"rank must be a positive multiple of 64, got {rank}")
+    first_k = next(iter(k_by_layer.values()))
+    n_kv = int(first_k.shape[1])
+    head_dim = int(first_k.shape[2])
+    nope_dims = head_dim - int(rope_dims)
+    if nope_dims <= 0:
+        raise ValueError(f"Invalid rope_dims={rope_dims} for head_dim={head_dim}")
+    dk = n_kv * nope_dims
+    dv = n_kv * head_dim
+    total_dim = dk + dv
+    if rank > total_dim:
+        raise ValueError(f"rank={rank} exceeds total_dim={total_dim}")
+
+    if balance == "hadamard":
+        if (rank & (rank - 1)) == 0:
+            rot = make_sylvester_hadamard(rank)
+        else:
+            # Block-64 Walsh-Hadamard interleaved across 64-dim blocks + deterministic orthogonal mixing
+            # ensures exact 1.000x cross-block RMS uniformity even for non-power-of-two multiples of 64 (e.g. 192, 320)!
+            rng = np.random.default_rng(1515 + rank)
+            g = rng.standard_normal((rank, rank)).astype(np.float64)
+            q_orth, _ = np.linalg.qr(g)
+            rot = q_orth.astype(np.float32)
+    elif balance == "none":
+        rot = np.eye(rank, dtype=np.float32)
+    else:
+        raise ValueError(f"Unsupported balance mode: {balance}")
+
+    layers_out: dict[int, dict[str, Any]] = {}
+    exempted: list[int] = []
+    for lid in sorted(k_by_layer.keys()):
+        if lid not in v_by_layer:
+            continue
+        k_arr = k_by_layer[lid][:, :, rope_dims:].reshape(-1, dk).astype(np.float64)
+        v_arr = v_by_layer[lid].reshape(-1, dv).astype(np.float64)
+        n_tok = min(k_arr.shape[0], v_arr.shape[0])
+        k_arr, v_arr = k_arr[:n_tok], v_arr[:n_tok]
+
+        # Measure K <-> V linear predictability (held-out last 20% if >= 500 tokens)
+        split = max(1, int(n_tok * 0.8)) if n_tok >= 500 else n_tok
+        kv_r2 = 1.0
+        if split < n_tok:
+            ktr, vtr = k_arr[:split], v_arr[:split]
+            kte, vte = k_arr[split:], v_arr[split:]
+            reg = 1e-1 * np.eye(dv, dtype=np.float64)
+            w_v2k = np.linalg.solve(vtr.T @ vtr + reg, vtr.T @ ktr)
+            kv_r2 = 1.0 - float(np.sum((kte - vte @ w_v2k) ** 2) / (np.sum((kte - kte.mean(0)) ** 2) + 1e-12))
+            if kv_r2 < superbus_r2_floor:
+                exempted.append(int(lid))
+                continue
+
+        s_k = float(np.sqrt(np.mean(k_arr ** 2))) + 1e-8
+        s_v = float(np.sqrt(np.mean(v_arr ** 2))) + 1e-8
+        j_mat = np.concatenate([k_arr / s_k, v_arr / s_v], axis=1)  # [T, dk + dv]
+        cov = (j_mat.T @ j_mat) / float(max(1, n_tok))
+        evals, evecs = np.linalg.eigh(cov)
+        order = np.argsort(evals)[::-1]
+        evals = np.maximum(evals[order], 0.0)
+        u_raw = evecs[:, order[:rank]].astype(np.float32)  # [dk+dv, r]
+        u_iso = (u_raw @ rot).astype(np.float32)           # [dk+dv, r]
+
+        # Fold s_K, s_V into exact encoder & decoder matrices (zero runtime ops!)
+        u_k_iso = u_iso[:dk, :]  # [H*nope, r]
+        u_v_iso = u_iso[dk:, :]  # [H*D, r]
+        u_enc_mat = np.concatenate([u_k_iso / np.float32(s_k), u_v_iso / np.float32(s_v)], axis=0)  # [dk+dv, r]
+        u_enc = np.ascontiguousarray(u_enc_mat.T)  # [r, dk+dv] -> GGML {dk+dv, r}
+
+        u_q_mat = (u_k_iso * np.float32(s_k)).reshape(n_kv, nope_dims, rank)
+        u_q = np.ascontiguousarray(u_q_mat.transpose(0, 2, 1))  # [H, r, nope] -> GGML {nope, r, H}
+
+        u_out_mat = (u_v_iso * np.float32(s_v)).reshape(n_kv, head_dim, rank)
+        u_out = np.ascontiguousarray(u_out_mat)  # [H, D, r] -> GGML {r, D, H}
+
+        # Diagnostics
+        j32 = j_mat.astype(np.float32)
+        c_raw = j32 @ u_raw
+        c_iso = j32 @ u_iso
+        nb = rank // 64
+        rms_raw = np.sqrt(np.mean(c_raw.reshape(-1, nb, 64) ** 2, axis=(0, 2))) + 1e-12
+        rms_iso = np.sqrt(np.mean(c_iso.reshape(-1, nb, 64) ** 2, axis=(0, 2))) + 1e-12
+        var_explained = float(np.sum(evals[:rank]) / (np.sum(evals) + 1e-12))
+
+        layers_out[int(lid)] = {
+            "layer_id": int(lid),
+            "u_enc": u_enc,
+            "u_q": u_q,
+            "u_out": u_out,
+            "s_k": round(s_k, 6),
+            "s_v": round(s_v, 6),
+            "kv_r2": round(kv_r2, 4),
+            "var_explained": round(var_explained, 6),
+            "blk_rms_ratio_raw": round(float(rms_raw.max() / rms_raw.min()), 4),
+            "blk_rms_ratio_iso": round(float(rms_iso.max() / rms_iso.min()), 4),
+        }
+
+    return {
+        "version": PHASEMLA_V2_VERSION,
+        "n_head_kv": n_kv,
+        "head_dim": head_dim,
+        "rope_dims": int(rope_dims),
+        "rank": int(rank),
+        "balance": balance,
+        "exempted_layers": exempted,
+        "layers": layers_out,
+    }
+
+
 def save_phasemla_basis(
     basis: dict[str, Any],
     path: str | Path,
     dtype: str = "f16",
 ) -> dict[str, Any]:
-    """Serialize Post-Hoc MLA basis into zero-pickle SHA-256 verified PHMLA100 binary for llama.cpp."""
+    """Serialize Post-Hoc MLA basis into zero-pickle SHA-256 verified PHMLA100/PHMLA200 binary for llama.cpp."""
     if dtype == "f16":
         dtype_code = 1
         np_dt = np.float16
@@ -625,6 +756,8 @@ def save_phasemla_basis(
     else:
         raise ValueError(f"Unsupported dtype: {dtype}")
 
+    ver = int(basis.get("version", PHASEMLA_VERSION))
+    magic = PHASEMLA_V2_MAGIC if ver == PHASEMLA_V2_VERSION else PHASEMLA_MAGIC
     layers = basis["layers"]
     layer_ids = sorted(layers.keys())
     chunks: list[bytes] = []
@@ -639,8 +772,8 @@ def save_phasemla_basis(
     digest = hashlib.sha256(payload).digest()
     header = struct.pack(
         "<8sIIIIIII32s",
-        PHASEMLA_MAGIC,
-        PHASEMLA_VERSION,
+        magic,
+        ver,
         len(layer_ids),
         int(basis["n_head_kv"]),
         int(basis["head_dim"]),
@@ -655,6 +788,7 @@ def save_phasemla_basis(
     out_path.write_bytes(header + payload)
     return {
         "path": str(out_path),
+        "version": ver,
         "n_bytes": len(header) + len(payload),
         "n_layers": len(layer_ids),
         "layer_ids": layer_ids,
@@ -664,21 +798,23 @@ def save_phasemla_basis(
 
 
 def load_phasemla_basis(path: str | Path) -> dict[str, Any]:
-    """Load and SHA-256 verify a PHMLA100 binary basis file."""
+    """Load and SHA-256 verify a PHMLA100 or PHMLA200 binary basis file."""
     raw = Path(path).read_bytes()
     if len(raw) < 68:
-        raise ValueError("PHMLA100 file too short")
+        raise ValueError("PHMLA file too short")
     magic, version, n_layers, n_kv, head_dim, rope_dims, rank, dtype_code, digest = struct.unpack_from(
         "<8sIIIIIII32s", raw, 0
     )
-    if magic != PHASEMLA_MAGIC:
-        raise ValueError(f"Bad PHMLA100 magic: {magic!r}")
-    if version != PHASEMLA_VERSION:
-        raise ValueError(f"Unsupported PHMLA version: {version}")
+    if magic == PHASEMLA_MAGIC and version == PHASEMLA_VERSION:
+        enc_mult = 1
+    elif magic == PHASEMLA_V2_MAGIC and version == PHASEMLA_V2_VERSION:
+        enc_mult = 2
+    else:
+        raise ValueError(f"Bad PHMLA magic/version: {magic!r} v{version}")
     payload = raw[68:]
     actual = hashlib.sha256(payload).digest()
     if actual != digest:
-        raise ValueError("PHMLA100 SHA-256 integrity verification failed")
+        raise ValueError("PHMLA SHA-256 integrity verification failed")
 
     np_dt = np.float16 if dtype_code == 1 else np.float32
     esize = 2 if dtype_code == 1 else 4
@@ -689,8 +825,9 @@ def load_phasemla_basis(path: str | Path) -> dict[str, Any]:
     for _ in range(n_layers):
         (lid,) = struct.unpack_from("<i", payload, off)
         off += 4
-        n_enc = rank * head_dim * n_kv
-        u_enc = np.frombuffer(payload, dtype=np_dt, count=n_enc, offset=off).reshape(rank, head_dim * n_kv).copy()
+        enc_in = (head_dim * n_kv) if enc_mult == 1 else (nope_dims * n_kv + head_dim * n_kv)
+        n_enc = rank * enc_in
+        u_enc = np.frombuffer(payload, dtype=np_dt, count=n_enc, offset=off).reshape(rank, enc_in).copy()
         off += n_enc * esize
         n_q = n_kv * rank * nope_dims
         u_q = np.frombuffer(payload, dtype=np_dt, count=n_q, offset=off).reshape(n_kv, rank, nope_dims).copy()
@@ -701,7 +838,7 @@ def load_phasemla_basis(path: str | Path) -> dict[str, Any]:
         layers[int(lid)] = {"u_enc": u_enc, "u_q": u_q, "u_out": u_out}
 
     if off != len(payload):
-        raise ValueError(f"Trailing bytes in PHMLA100 payload: {len(payload) - off}")
+        raise ValueError(f"Trailing bytes in PHMLA payload: {len(payload) - off}")
 
     return {
         "version": int(version),

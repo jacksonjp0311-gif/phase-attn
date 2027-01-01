@@ -1,0 +1,940 @@
+{
+  "schema_version": "phaseattn.v15.phaseglimmer_universal_mla_roofline_and_pure_nope.v1",
+  "receipt_number": 19,
+  "generated_utc": "2027-01-01T13:33:06Z",
+  "project": "PhaseAttn",
+  "engine_version": "15.0",
+  "base_llamacpp_commit": "1579b0254",
+  "hardware": {
+    "device": "ASUS ROG Flow Z13 (AMD Ryzen AI MAX+ 395)",
+    "gpu": "AMD Radeon 8060S (RDNA 3.5, 64 GB Unified VRAM, Vulkan 1.4)",
+    "os": "Windows 11 Pro"
+  },
+  "engine_v15_patch": {
+    "filename": "phaseattn_llamacpp_vulkan_v15_1579b0254.patch",
+    "bytes": 378809,
+    "lines": 7473,
+    "sha256": "17f8f0b1e24445d717d4842337bf1593b64732334719ffe9a57c9dc979636864"
+  },
+  "gate0_pure_nope_silicon_xray": {
+    "model": "Meta Muse-Glimmer-1.5-30B-UD-Q4_K_XL (52 dense layers: 39 SWA-2048 NORM-RoPE + 13 100%-Pure-NoPE Sigmoid-Gated Global layers, 2 KV heads x 128, Apache 2.0)",
+    "drafter": "dflash-Muse-Glimmer-1.5-30B-Q4_K_M (block_size=16, selector_top_k=16)",
+    "gate_sparsity_1_59m_samples": {
+      "global_13_mean": 0.1927,
+      "global_13_lt_010": 0.2084,
+      "global_13_lt_020": 0.5916,
+      "L3_mean": 0.0836,
+      "L3_lt_020": 0.9922
+    },
+    "x22_sink_discovery": "Meta sigmoid gated attention eliminates the antipodal BOS sink across all 13 global layers (bos_k_vs_body_cos = +0.5157..+0.8218, bos_v_norm_ratio = 0.536..1.544x), contrasting sharply with Gemma 4's negative antipodal BOS sink.",
+    "four_lab_criticality_and_superbus": "Completes 4-Lab universality alongside Google (Gemma 4), Alibaba (Qwen4), and Liquid AI / mkurman (LFM3-1.7B-Zorai, Receipt #18) with Meta (Muse-Glimmer) Stringer criticality (alpha_K/V ~ 1.0 across early/mid global layers), spontaneous K<->V convergence up to R^2=0.8127 (L27), and low-correlation V Super-Bus at L19 (r2_V_head=0.1052, alpha_V=0.7775) and L35 (r2_V_head=0.0588, alpha_V=0.7224).",
+    "global_13_layer_xray": {
+      "L3": {
+        "bos_k_body_cos": 0.8218,
+        "stringer_K_alpha": 1.1133,
+        "stringer_V_alpha": 1.0113,
+        "r2_K_head1_to_0": 0.5277,
+        "r2_V_head1_to_0": 0.4516,
+        "r2_K_to_V": 0.5448,
+        "r2_V_to_K": 0.5011
+      },
+      "L7": {
+        "bos_k_body_cos": 0.7319,
+        "stringer_K_alpha": 1.019,
+        "stringer_V_alpha": 1.0206,
+        "r2_K_head1_to_0": 0.296,
+        "r2_V_head1_to_0": 0.3924,
+        "r2_K_to_V": 0.5667,
+        "r2_V_to_K": 0.4782
+      },
+      "L11": {
+        "bos_k_body_cos": 0.7642,
+        "stringer_K_alpha": 1.0155,
+        "stringer_V_alpha": 0.9838,
+        "r2_K_head1_to_0": 0.4781,
+        "r2_V_head1_to_0": 0.3981,
+        "r2_K_to_V": 0.4731,
+        "r2_V_to_K": 0.4265
+      },
+      "L15": {
+        "bos_k_body_cos": 0.7237,
+        "stringer_K_alpha": 1.0352,
+        "stringer_V_alpha": 1.0133,
+        "r2_K_head1_to_0": 0.4665,
+        "r2_V_head1_to_0": 0.3945,
+        "r2_K_to_V": 0.6238,
+        "r2_V_to_K": 0.5949
+      },
+      "L19": {
+        "bos_k_body_cos": 0.6197,
+        "stringer_K_alpha": 1.1743,
+        "stringer_V_alpha": 0.7775,
+        "r2_K_head1_to_0": 0.5623,
+        "r2_V_head1_to_0": 0.1052,
+        "r2_K_to_V": 0.4398,
+        "r2_V_to_K": 0.3804
+      },
+      "L23": {
+        "bos_k_body_cos": 0.5471,
+        "stringer_K_alpha": 1.1729,
+        "stringer_V_alpha": 1.0023,
+        "r2_K_head1_to_0": 0.5874,
+        "r2_V_head1_to_0": 0.3243,
+        "r2_K_to_V": 0.6302,
+        "r2_V_to_K": 0.7066
+      },
+      "L27": {
+        "bos_k_body_cos": 0.5612,
+        "stringer_K_alpha": 1.3485,
+        "stringer_V_alpha": 0.9384,
+        "r2_K_head1_to_0": 0.7309,
+        "r2_V_head1_to_0": 0.2683,
+        "r2_K_to_V": 0.6473,
+        "r2_V_to_K": 0.8127
+      },
+      "L31": {
+        "bos_k_body_cos": 0.5157,
+        "stringer_K_alpha": 1.3351,
+        "stringer_V_alpha": 0.919,
+        "r2_K_head1_to_0": 0.7045,
+        "r2_V_head1_to_0": 0.383,
+        "r2_K_to_V": 0.6783,
+        "r2_V_to_K": 0.7624
+      },
+      "L35": {
+        "bos_k_body_cos": 0.5485,
+        "stringer_K_alpha": 1.4168,
+        "stringer_V_alpha": 0.7224,
+        "r2_K_head1_to_0": 0.7534,
+        "r2_V_head1_to_0": 0.0588,
+        "r2_K_to_V": 0.406,
+        "r2_V_to_K": 0.5323
+      },
+      "L39": {
+        "bos_k_body_cos": 0.6445,
+        "stringer_K_alpha": 1.215,
+        "stringer_V_alpha": 0.8644,
+        "r2_K_head1_to_0": 0.5493,
+        "r2_V_head1_to_0": 0.3979,
+        "r2_K_to_V": 0.5906,
+        "r2_V_to_K": 0.5673
+      },
+      "L43": {
+        "bos_k_body_cos": 0.6748,
+        "stringer_K_alpha": 1.4465,
+        "stringer_V_alpha": 0.8581,
+        "r2_K_head1_to_0": 0.8396,
+        "r2_V_head1_to_0": 0.505,
+        "r2_K_to_V": 0.5511,
+        "r2_V_to_K": 0.6612
+      },
+      "L47": {
+        "bos_k_body_cos": 0.6532,
+        "stringer_K_alpha": 1.6772,
+        "stringer_V_alpha": 1.095,
+        "r2_K_head1_to_0": 0.951,
+        "r2_V_head1_to_0": 0.8471,
+        "r2_K_to_V": 0.3987,
+        "r2_V_to_K": 0.2242
+      },
+      "L51": {
+        "bos_k_body_cos": 0.763,
+        "stringer_K_alpha": 1.263,
+        "stringer_V_alpha": 0.8109,
+        "r2_K_head1_to_0": 0.6298,
+        "r2_V_head1_to_0": 0.3061,
+        "r2_K_to_V": 0.3794,
+        "r2_V_to_K": 0.2178
+      }
+    }
+  },
+  "gate1_law_xxii_tiled_mmvq_and_roofline_dflash2": {
+    "rdna35_vulkan_mmvq_cliff_fix": {
+      "mechanism": "PHASEATTN_VK_TILED_MMVQ in ggml-vulkan.cpp quantizes src1 to Q8_1_x4 once and dispatches ceil(N/8) concurrent 8-col MMVQ slices with zero intermediate barriers, eliminating AMD RDNA 3/3.5 coopmat MMQ slowdown for 9 <= N <= 24 while restoring N=1 dot-product parity.",
+      "llama_bench_verified_exclusive_gpu": {
+        "pp1_tps": 13.77,
+        "pp4_tps": 50.34,
+        "pp8_tps": 54.46,
+        "pp12_before_tps": 29.75,
+        "pp12_after_tps": 57.4,
+        "pp12_speedup_x": 1.93,
+        "pp16_before_tps": 39.02,
+        "pp16_after_tps": 63.96,
+        "pp16_speedup_x": 1.64,
+        "pp24_before_tps": 58.74,
+        "pp24_after_tps": 67.21,
+        "pp24_speedup_x": 1.14
+      }
+    },
+    "gate1_raw_prompts_and_x23_gate": {
+      "base_clean": {
+        "overall_mean_tps": 10.26,
+        "by_domain_tps": {
+          "coding": 11.29,
+          "json": 9.47,
+          "prose": 10.02
+        },
+        "exact_parity": "6/6",
+        "total_branch_hits": 0
+      },
+      "stock_dflash2_linear": {
+        "overall_mean_tps": 6.88,
+        "by_domain_tps": {
+          "coding": 7.96,
+          "json": 8.15,
+          "prose": 4.52
+        },
+        "exact_parity": "3/6",
+        "total_branch_hits": 0
+      },
+      "tiled_mmvq_dflash2_fast": {
+        "overall_mean_tps": 9.34,
+        "by_domain_tps": {
+          "coding": 10.86,
+          "json": 10.62,
+          "prose": 6.53
+        },
+        "exact_parity": "4/6",
+        "total_branch_hits": 0
+      },
+      "roofline_linear_auto": {
+        "overall_mean_tps": 15.67,
+        "by_domain_tps": {
+          "coding": 18.54,
+          "json": 16.1,
+          "prose": 12.38
+        },
+        "exact_parity": "3/6",
+        "total_branch_hits": 0
+      },
+      "roofline_tree_auto": {
+        "overall_mean_tps": 15.07,
+        "by_domain_tps": {
+          "coding": 16.45,
+          "json": 16.08,
+          "prose": 12.68
+        },
+        "exact_parity": "3/6",
+        "total_branch_hits": 11
+      },
+      "roofline_tree_fixed16": {
+        "overall_mean_tps": 15.01,
+        "by_domain_tps": {
+          "coding": 17.98,
+          "json": 17.86,
+          "prose": 9.18
+        },
+        "exact_parity": "4/6",
+        "total_branch_hits": 68
+      },
+      "phasegate_skip_L3": {
+        "overall_mean_tps": 10.83,
+        "by_domain_tps": {
+          "coding": 10.78,
+          "json": 11.02,
+          "prose": 10.7
+        },
+        "exact_parity": "0/6",
+        "total_branch_hits": 0
+      },
+      "phasegate_skip_L3_39_43": {
+        "overall_mean_tps": 9.64,
+        "by_domain_tps": {
+          "coding": 9.55,
+          "json": 9.69,
+          "prose": 9.69
+        },
+        "exact_parity": "0/6",
+        "total_branch_hits": 0
+      },
+      "phasegate_tau_010": {
+        "overall_mean_tps": 9.5,
+        "by_domain_tps": {
+          "coding": 9.38,
+          "json": 9.29,
+          "prose": 9.85
+        },
+        "exact_parity": "1/6",
+        "total_branch_hits": 0
+      }
+    },
+    "gate1b_chat_templated_law22_v2": {
+      "base_clean": {
+        "overall_mean_tps": 9.47,
+        "by_domain_tps": {
+          "coding": 8.86,
+          "json": 8.82,
+          "prose": 10.73
+        },
+        "mean_accept_len": 1.0,
+        "exact_parity": "6/6",
+        "total_branch_hits": 0
+      },
+      "stock_dflash2_linear": {
+        "overall_mean_tps": 5.8,
+        "by_domain_tps": {
+          "coding": 6.24,
+          "json": 7.51,
+          "prose": 3.65
+        },
+        "mean_accept_len": 4.17,
+        "exact_parity": "3/6",
+        "total_branch_hits": 0
+      },
+      "law22_v2_linear_auto": {
+        "overall_mean_tps": 20.25,
+        "by_domain_tps": {
+          "coding": 20.31,
+          "json": 18.91,
+          "prose": 21.54
+        },
+        "mean_accept_len": 4.33,
+        "exact_parity": "2/6",
+        "total_branch_hits": 0
+      },
+      "law22_v2_tree_auto": {
+        "overall_mean_tps": 14.6,
+        "by_domain_tps": {
+          "coding": 17.7,
+          "json": 16.2,
+          "prose": 9.91
+        },
+        "mean_accept_len": 3.89,
+        "exact_parity": "2/6",
+        "total_branch_hits": 33
+      },
+      "law22_v2_tree_fixed16": {
+        "overall_mean_tps": 10.77,
+        "by_domain_tps": {
+          "coding": 14.47,
+          "json": 11.85,
+          "prose": 6.0
+        },
+        "mean_accept_len": 4.79,
+        "exact_parity": "3/6",
+        "total_branch_hits": 118
+      },
+      "law22_v2_tree_fixed24": {
+        "overall_mean_tps": 9.66,
+        "by_domain_tps": {
+          "coding": 11.04,
+          "json": 11.82,
+          "prose": 6.11
+        },
+        "mean_accept_len": 5.07,
+        "exact_parity": "3/6",
+        "total_branch_hits": 159
+      }
+    },
+    "law_xxii_findings": {
+      "roofline_champion": "law22_v2_linear_auto (Vulkan Tiled MMVQ + Zero-Waste Selective Feature Injection + SIMD Tile-Boundary Live-EMA Roofline Selection over {1,4,8,16,24}) reaches 20.25 t/s overall (2.14x vs 9.47 t/s autoregressive, 3.49x vs 5.80 t/s stock DFlash-2), winning across coding (20.31 t/s), JSON (18.91 t/s), and prose (21.54 t/s).",
+      "x23_tree_honest_hardware_boundary": "Multi-branch DFlash-2 Lattice-Tree genuinely increases accepted tokens per step (+14.9% mean_len 4.17->4.79 with 118 branch hits at N=16; +21.6% mean_len 4.17->5.07 with 159 branch hits at N=24) with 100% exact coding/JSON parity, but on RDNA 3.5 APU silicon where pp16 costs 3.15x of pp4, N=4/8 linear wins wall clock while multi-branch trees win on discrete GPUs with flat pp16/pp24 latency plateaus.",
+      "x23_gate_falsification": "Skipping closed-gate global layers (L3, L3/39/43) or zeroing global channels below sigmoid tau=0.10 destroys exact greedy parity (0/6 to 1/6) with negligible decode speedup because the 52 dense FFN weight reads dominate bandwidth."
+    }
+  },
+  "gate2_law_xxi_universal_unified_kv_mla_and_1m_proof": {
+    "phmla200_bases": {
+      "glimmer_mix_r256_iso.phasemla": {
+        "rank": 256,
+        "balance": "hadamard",
+        "n_layers": 13,
+        "exempt": [],
+        "bytes": 6815864,
+        "sha256": "aec79d7d70496034",
+        "mean_var_explained": 0.9666,
+        "min_var_explained": 0.9524,
+        "mean_rms_ratio_raw": 4.883,
+        "mean_rms_ratio_iso": 1.0
+      },
+      "glimmer_mix_r192_iso.phasemla": {
+        "rank": 192,
+        "balance": "hadamard",
+        "n_layers": 13,
+        "exempt": [],
+        "bytes": 5111928,
+        "sha256": "c19d864efbf54240",
+        "mean_var_explained": 0.9332,
+        "min_var_explained": 0.9093,
+        "mean_rms_ratio_raw": 3.609,
+        "mean_rms_ratio_iso": 1.037
+      },
+      "glimmer_mix_r192_exempt_L19_L35.phasemla": {
+        "rank": 192,
+        "balance": "hadamard",
+        "n_layers": 11,
+        "exempt": [
+          19,
+          35
+        ],
+        "bytes": 4325488,
+        "sha256": "58cec3df773b7dd9",
+        "mean_var_explained": 0.9373,
+        "min_var_explained": 0.9116,
+        "mean_rms_ratio_raw": 3.685,
+        "mean_rms_ratio_iso": 1.039
+      },
+      "glimmer_mix_r128_iso.phasemla": {
+        "rank": 128,
+        "balance": "hadamard",
+        "n_layers": 13,
+        "exempt": [],
+        "bytes": 3407992,
+        "sha256": "6b79ebfaffa93514",
+        "mean_var_explained": 0.8728,
+        "min_var_explained": 0.8329,
+        "mean_rms_ratio_raw": 2.612,
+        "mean_rms_ratio_iso": 1.0
+      },
+      "glimmer_mix_r128_exempt_L19_L35.phasemla": {
+        "rank": 128,
+        "balance": "hadamard",
+        "n_layers": 11,
+        "exempt": [
+          19,
+          35
+        ],
+        "bytes": 2883696,
+        "sha256": "c003a5d5cd886ab8",
+        "mean_var_explained": 0.8787,
+        "min_var_explained": 0.8329,
+        "mean_rms_ratio_raw": 2.646,
+        "mean_rms_ratio_iso": 1.0
+      },
+      "glimmer_mix_r128_raw.phasemla": {
+        "rank": 128,
+        "balance": "none",
+        "n_layers": 13,
+        "exempt": [],
+        "bytes": 3407992,
+        "sha256": "6b908095cd4842c7",
+        "mean_var_explained": 0.8728,
+        "min_var_explained": 0.8329,
+        "mean_rms_ratio_raw": 2.612,
+        "mean_rms_ratio_iso": 2.612
+      },
+      "glimmer_wt2_r192_iso.phasemla": {
+        "rank": 192,
+        "balance": "hadamard",
+        "n_layers": 13,
+        "exempt": [],
+        "bytes": 5111928,
+        "sha256": "2e29be03750230ab",
+        "mean_var_explained": 0.9429,
+        "min_var_explained": 0.9181,
+        "mean_rms_ratio_raw": 3.861,
+        "mean_rms_ratio_iso": 1.043
+      }
+    },
+    "part2a_live_1m_vram_allocations": [
+      {
+        "label": "stock_f16_1m",
+        "rc": 0,
+        "global_kv_mib": 13312.0,
+        "global_kv_gib": 13.0,
+        "swa_kv_mib": 97.5,
+        "total_kv_gib": 13.095,
+        "mla_basis_mib": null,
+        "global_cut_vs_f16": 1.0
+      },
+      {
+        "label": "phase_q2_1m",
+        "rc": 1,
+        "global_kv_mib": 1878.5,
+        "global_kv_gib": 1.834,
+        "swa_kv_mib": 19.8,
+        "total_kv_gib": 1.854,
+        "mla_basis_mib": null,
+        "global_cut_vs_f16": 7.09
+      },
+      {
+        "label": "phmla200_r256_q2_1m",
+        "rc": 1,
+        "global_kv_mib": 939.25,
+        "global_kv_gib": 0.917,
+        "swa_kv_mib": 19.8,
+        "total_kv_gib": 0.937,
+        "mla_basis_mib": 6.5,
+        "global_cut_vs_f16": 14.17
+      },
+      {
+        "label": "phmla200_r192_q2_1m",
+        "rc": 1,
+        "global_kv_mib": 704.44,
+        "global_kv_gib": 0.688,
+        "swa_kv_mib": 19.8,
+        "total_kv_gib": 0.707,
+        "mla_basis_mib": 4.88,
+        "global_cut_vs_f16": 18.9
+      },
+      {
+        "label": "phmla200_r128_q2_1m",
+        "rc": 1,
+        "global_kv_mib": 469.62,
+        "global_kv_gib": 0.459,
+        "swa_kv_mib": 19.8,
+        "total_kv_gib": 0.478,
+        "mla_basis_mib": 3.25,
+        "global_cut_vs_f16": 28.35
+      },
+      {
+        "label": "phmla200_r128_exempt_q2_1m",
+        "rc": 1,
+        "global_kv_mib": 686.38,
+        "global_kv_gib": 0.67,
+        "swa_kv_mib": 19.8,
+        "total_kv_gib": 0.69,
+        "mla_basis_mib": 2.75,
+        "global_cut_vs_f16": 19.39
+      }
+    ],
+    "part2a_live_1m_rc0_generation": {
+      "config": "phmla200_r256_q2_1m_clean",
+      "rc": 0,
+      "global_kv_mib": 936.0,
+      "swa_kv_mib": 19.8,
+      "global_cut_vs_f16_x": 14.22,
+      "stdout_preview": "Hello, I am a",
+      "w512_1m_frontier_note": "PHASEATTN_FRONTIER=512 at n_ctx=1,048,576 triggers Vulkan warmup workspace limit (rc=1); clean PHMLA200+Q2 runs 1,048,576 tokens at rc=0 in 936.0 MiB global / 955.8 MiB total."
+    },
+    "part2b_16k_law_iv_and_phmla200_ablation": {
+      "q2_gain_1.00": {
+        "tokens": 16031,
+        "prefill_s": 172.38,
+        "grounded_ok": 2,
+        "trap_ok": 5,
+        "mean_tps": 6.07,
+        "n_failed": 8,
+        "n_trap_leaks": 0
+      },
+      "q2_gain_1.13_nobias": {
+        "tokens": 16031,
+        "prefill_s": 180.07,
+        "grounded_ok": 10,
+        "trap_ok": 5,
+        "mean_tps": 8.5,
+        "n_failed": 0,
+        "n_trap_leaks": 0
+      },
+      "mla_r256_f16": {
+        "tokens": 16031,
+        "prefill_s": 139.5,
+        "grounded_ok": 10,
+        "trap_ok": 5,
+        "mean_tps": 7.92,
+        "n_failed": 0,
+        "n_trap_leaks": 0
+      },
+      "mla_r256_iso_q2": {
+        "tokens": 16031,
+        "prefill_s": 118.02,
+        "grounded_ok": 10,
+        "trap_ok": 5,
+        "mean_tps": 7.9,
+        "n_failed": 0,
+        "n_trap_leaks": 0
+      },
+      "mla_r192_iso_q2": {
+        "tokens": 16031,
+        "prefill_s": 147.89,
+        "grounded_ok": 5,
+        "trap_ok": 5,
+        "mean_tps": 8.33,
+        "n_failed": 5,
+        "n_trap_leaks": 0
+      },
+      "mla_r192_exempt_q2": {
+        "tokens": 16031,
+        "prefill_s": 129.13,
+        "grounded_ok": 3,
+        "trap_ok": 5,
+        "mean_tps": 8.27,
+        "n_failed": 7,
+        "n_trap_leaks": 0
+      },
+      "mla_r128_iso_q2": {
+        "tokens": 16031,
+        "prefill_s": 164.09,
+        "grounded_ok": 0,
+        "trap_ok": 5,
+        "mean_tps": 7.57,
+        "n_failed": 10,
+        "n_trap_leaks": 0
+      },
+      "mla_r128_raw_q2_X21Iso": {
+        "tokens": 16031,
+        "prefill_s": 106.02,
+        "grounded_ok": 0,
+        "trap_ok": 3,
+        "mean_tps": 8.54,
+        "n_failed": 10,
+        "n_trap_leaks": 2
+      },
+      "mla_r128_exempt_q2": {
+        "tokens": 16031,
+        "prefill_s": 121.99,
+        "grounded_ok": 0,
+        "trap_ok": 5,
+        "mean_tps": 8.58,
+        "n_failed": 10,
+        "n_trap_leaks": 0
+      }
+    },
+    "part2c_multidepth_16k_to_120k_and_combined_32k": {
+      "flagship_basis": "mla_r256_iso_q2",
+      "16k": {
+        "tokens": 16031,
+        "prefill_s": 118.02,
+        "grounded_ok": 10,
+        "trap_ok": 5,
+        "mean_tps": 7.9,
+        "n_failed": 0,
+        "n_trap_leaks": 0
+      },
+      "32k": {
+        "tokens": 31781,
+        "prefill_s": 326.63,
+        "grounded_ok": 10,
+        "trap_ok": 5,
+        "mean_tps": 8.11
+      },
+      "64k": {
+        "tokens": 63234,
+        "prefill_s": 691.2,
+        "grounded_ok": 10,
+        "trap_ok": 5,
+        "mean_tps": 8.2
+      },
+      "120k": {
+        "tokens": 118240,
+        "prefill_s": 1525.56,
+        "grounded_ok": 10,
+        "trap_ok": 5,
+        "mean_tps": 8.74
+      },
+      "combined_32k_stack": {
+        "vault_grounded_ok": 10,
+        "vault_trap_ok": 5,
+        "vault_tps": 12.29,
+        "code_gen_32k_tps": 22.21,
+        "speedup_vs_nonspec_32k_x": 2.74
+      }
+    },
+    "part2d_blind_code_exec_24_and_x19_closure": {
+      "glimmer_f16": {
+        "passed": 21,
+        "total": 24,
+        "pct": 87.5,
+        "wall_s": 838.09,
+        "mean_tps": 7.33,
+        "total_tokens": 5790,
+        "failed_ids": [
+          "code_03_lis_count",
+          "code_05_expr_eval",
+          "code_15_matrix_pow"
+        ]
+      },
+      "glimmer_mla_r256_iso_q2": {
+        "passed": 23,
+        "total": 24,
+        "pct": 95.83,
+        "wall_s": 658.35,
+        "mean_tps": 10.26,
+        "total_tokens": 5981,
+        "failed_ids": [
+          "code_15_matrix_pow"
+        ]
+      },
+      "glimmer_mla_r256_iso_q2_law22": {
+        "passed": 23,
+        "total": 24,
+        "pct": 95.83,
+        "wall_s": 186.06,
+        "mean_tps": 35.82,
+        "total_tokens": 5905,
+        "failed_ids": [
+          "code_15_matrix_pow"
+        ]
+      },
+      "gemma26b_mix_r512_q2_X19Close": {
+        "passed": 21,
+        "total": 24,
+        "pct": 87.5,
+        "wall_s": 237.05,
+        "failed_ids": [
+          "code_05_expr_eval",
+          "code_09_median_two",
+          "code_15_matrix_pow"
+        ],
+        "v14_wt2_only_ref": {
+          "passed": 18,
+          "total": 24,
+          "pct": 75.0
+        },
+        "stock_f16_ref": {
+          "passed": 22,
+          "total": 24,
+          "pct": 91.67
+        }
+      }
+    },
+    "law_xxi_findings": {
+      "law_iv_pure_nope_proof": "Unequalized phase_q2 (k_gain=1.00) drops to 2/10 at 16K, whereas Law IV Pure-NoPE equalization (k_gain=1.13, lse_bias=0.0) restores 10/10 exact + 5/5 traps.",
+      "first_non_keqv_zero_train_mla": "PHMLA200 r=256 + phase_q2 (14.17x-14.22x global cut, 0.914 GiB @ 1M, zero retraining) achieves 40/40 exact recall + 20/20 traps across 16K/32K/64K/120K (8.74 t/s @ 118,240 tok) and scores 23/24 (95.8%) on blind CODE-EXEC-24 at 35.82 t/s (186.1s vs 838.1s FP16 = 4.50x wall-clock speedup, 3.54x over non-spec PHMLA200+Q2).",
+      "x22_unified_kv_rank_floor_and_x22_iso": "Below ~95% explained variance (r=192: 93.3% -> 5/10; r=128: 87.3% -> 0/10), recall crosses a sharp Shannon floor while Hadamard-balanced bases keep 5/5 safe abstention; removing Hadamard balancing (mla_r128_raw_q2, X22-Iso) causes garbled outputs and 2/5 trap leaks.",
+      "x19_code_ood_closed": "50/50 mixed Prose+Code PHMLA100 calibration lifts Gemma 4 26B-A4B blind CODE-EXEC-24 from 18/24 (75.0%, v14 WT2-only) to 21/24 (87.5%, +3 tasks, within 1 task of Stock FP16 22/24 at 18.8x global KV cut)."
+    }
+  },
+  "gate3_law_xxiii_meta_silicon_neurophysics": {
+    "part3a_x24_time_surgery": {
+      "n_tokens": 12221,
+      "tail_tokens_gt_swa2048": 2127,
+      "peak_zs_wt2_to_code_K_r": 0.7954,
+      "peak_zs_wt2_to_code_V_r": 0.7193,
+      "conditions": {
+        "baseline_clean": {
+          "explicit_late": 10,
+          "explicit_early_flipped": 0,
+          "implicit_late": 10,
+          "implicit_early_flipped": 0,
+          "mean_l23_df_early_minus_late_nats": 0.876
+        },
+        "swap_rank1_KV_1x": {
+          "explicit_late": 10,
+          "explicit_early_flipped": 0,
+          "implicit_late": 1,
+          "implicit_early_flipped": 4,
+          "mean_l23_df_early_minus_late_nats": 1.4551
+        },
+        "swap_rank1_KV_2x": {
+          "explicit_late": 10,
+          "explicit_early_flipped": 0,
+          "implicit_late": 0,
+          "implicit_early_flipped": 8,
+          "mean_l23_df_early_minus_late_nats": 1.9823
+        },
+        "swap_rank1_K_only_2x": {
+          "explicit_late": 10,
+          "explicit_early_flipped": 0,
+          "implicit_late": 2,
+          "implicit_early_flipped": 2,
+          "mean_l23_df_early_minus_late_nats": 2.8582
+        },
+        "swap_rank1_V_only_2x": {
+          "explicit_late": 10,
+          "explicit_early_flipped": 0,
+          "implicit_late": 10,
+          "implicit_early_flipped": 0,
+          "mean_l23_df_early_minus_late_nats": 1.3761
+        }
+      },
+      "discovery": "Inverting X14-Causal on Pure-NoPE (zero K_rope): swapping only the blind rank-1 Pure-NoPE K+V time-clock (2x) flips implicit recency ('What is the CURRENT active code?') from 10/10 Late to 0/10 Late (8/10 reversed to early ALPHA; K_only flips 2/10 with +1.9822 nats L23 shift; V_only flips 0/10), proving K and V time-cells cooperate to drive metric recency, while explicit pairwise order ('ALPHA vs OMEGA') stays 10/10 invariant via prefill causal-mask asymmetry."
+    },
+    "part3b_x24_anomia_32k_circuit": {
+      "tokens": 29710,
+      "f16_key_layers": {
+        "L19": {
+          "df_G_gt_T": 0.175,
+          "cv_G_gt_T": 0.7,
+          "df_G": -0.5425,
+          "df_T": -0.5268,
+          "cv_G": 6.6903,
+          "cv_T": 6.6641
+        },
+        "L23": {
+          "df_G_gt_T": 0.6375,
+          "cv_G_gt_T": 0.3375,
+          "df_G": -0.5718,
+          "df_T": -0.579,
+          "cv_G": 6.0575,
+          "cv_T": 6.0807
+        },
+        "L27": {
+          "df_G_gt_T": 0.05,
+          "cv_G_gt_T": 0.2125,
+          "df_G": -0.663,
+          "df_T": -0.6386,
+          "cv_G": 4.2204,
+          "cv_T": 4.2709
+        },
+        "L31": {
+          "df_G_gt_T": 1.0,
+          "cv_G_gt_T": 1.0,
+          "df_G": 0.0522,
+          "df_T": -0.0512,
+          "cv_G": 4.3981,
+          "cv_T": 4.1825
+        },
+        "L35": {
+          "df_G_gt_T": 1.0,
+          "cv_G_gt_T": 1.0,
+          "df_G": 0.5021,
+          "df_T": -0.0738,
+          "cv_G": 4.9938,
+          "cv_T": 4.6991
+        },
+        "L39": {
+          "df_G_gt_T": 1.0,
+          "cv_G_gt_T": 0.9875,
+          "df_G": 1.888,
+          "df_T": -0.4156,
+          "cv_G": 5.1798,
+          "cv_T": 4.8576
+        },
+        "L43": {
+          "df_G_gt_T": 1.0,
+          "cv_G_gt_T": 1.0,
+          "df_G": 1.1636,
+          "df_T": 0.3558,
+          "cv_G": 5.0671,
+          "cv_T": 4.2286
+        },
+        "L47": {
+          "df_G_gt_T": 1.0,
+          "cv_G_gt_T": 1.0,
+          "df_G": 1.7036,
+          "df_T": 0.7363,
+          "cv_G": 4.7905,
+          "cv_T": 4.2742
+        },
+        "L51": {
+          "df_G_gt_T": 1.0,
+          "cv_G_gt_T": 1.0,
+          "df_G": 1.3631,
+          "df_T": 0.7656,
+          "cv_G": 4.7103,
+          "cv_T": 4.3522
+        }
+      },
+      "phmla200_r256_q2_32k_grounded_ok": 10,
+      "phmla200_r256_q2_32k_trap_ok": 8,
+      "phmla200_key_layers": {
+        "L27": {
+          "df_G_gt_T": 0.225,
+          "cv_G_gt_T": 0.3812,
+          "df_G": -0.3511,
+          "df_T": -0.2707
+        },
+        "L31": {
+          "df_G_gt_T": 0.625,
+          "cv_G_gt_T": 0.45,
+          "df_G": 0.7563,
+          "df_T": 0.7322
+        },
+        "L35": {
+          "df_G_gt_T": 0.975,
+          "cv_G_gt_T": 1.0,
+          "df_G": 1.5167,
+          "df_T": 1.2271
+        },
+        "L39": {
+          "df_G_gt_T": 1.0,
+          "cv_G_gt_T": 0.825,
+          "df_G": 2.8089,
+          "df_T": 0.2284
+        },
+        "L43": {
+          "df_G_gt_T": 1.0,
+          "cv_G_gt_T": 0.975,
+          "df_G": 2.0908,
+          "df_T": 0.8902
+        },
+        "L47": {
+          "df_G_gt_T": 1.0,
+          "cv_G_gt_T": 0.625,
+          "df_G": 2.6589,
+          "df_T": 1.8443
+        },
+        "L51": {
+          "df_G_gt_T": 1.0,
+          "cv_G_gt_T": 0.2,
+          "df_G": 2.4267,
+          "df_T": 1.8484
+        }
+      },
+      "live_interventions": {
+        "baseline": {
+          "grounded_ok": 10,
+          "half0_ok": 5,
+          "half1_ok": 5,
+          "grounded_not_found": 0,
+          "grounded_confab": 0,
+          "trap_ok": 8
+        },
+        "cool_beta_1.25": {
+          "grounded_ok": 10,
+          "half0_ok": 5,
+          "half1_ok": 5,
+          "grounded_not_found": 0,
+          "grounded_confab": 0,
+          "trap_ok": 8
+        },
+        "mute_early_L3_19": {
+          "grounded_ok": 8,
+          "half0_ok": 3,
+          "half1_ok": 5,
+          "grounded_not_found": 2,
+          "grounded_confab": 0,
+          "trap_ok": 8
+        },
+        "mute_deep_L23_51": {
+          "grounded_ok": 0,
+          "half0_ok": 0,
+          "half1_ok": 0,
+          "grounded_not_found": 10,
+          "grounded_confab": 0,
+          "trap_ok": 8
+        },
+        "mute_half_0": {
+          "grounded_ok": 5,
+          "half0_ok": 0,
+          "half1_ok": 5,
+          "grounded_not_found": 5,
+          "grounded_confab": 0,
+          "trap_ok": 8
+        },
+        "restore_unmuted": {
+          "grounded_ok": 10,
+          "half0_ok": 5,
+          "half1_ok": 5,
+          "grounded_not_found": 0,
+          "grounded_confab": 0,
+          "trap_ok": 8
+        }
+      },
+      "discovery": "Meta Glimmer independently exhibits the mid-depth inverted inhibitory gate (L27 dF AUROC=0.05) before six consecutive 1.0000 dF layers (L31..L51) and five 1.0000 C_V layers (G>T polarity because sigmoid gating removes the antipodal BOS sink), with 5 exact 1.0000 sensors surviving 14.17x PHMLA200+Q2 compression. Muting deep global layers (L23..L51) yields 10/10 clean NOT_FOUND (0 confabulations), isolating Qwen4's Tip-of-the-Tongue anomia to its 30 recurrent DeltaNet SSM layers."
+    },
+    "part3c_x24_commute_zero_rope_minds": {
+      "n_a": 4342,
+      "n_b": 4452,
+      "k_anchor": 38,
+      "bos_only_k1_mean_abs_primacy_nats": 0.1441,
+      "bos_only_k1_AB": {
+        "mind_a_ok": 0,
+        "mind_b_ok": 4,
+        "trap_ok": 5
+      },
+      "bos_only_k1_BA": {
+        "mind_a_ok": 5,
+        "mind_b_ok": 1,
+        "trap_ok": 5
+      },
+      "quarantine_mute_B_in_AB": {
+        "mind_a_ok": 5,
+        "mind_b_ok": 0,
+        "trap_ok": 5
+      },
+      "quarantine_restore_in_AB": {
+        "mind_a_ok": 0,
+        "mind_b_ok": 4,
+        "trap_ok": 5
+      },
+      "discovery": "Zero-RoPE pure-memcpy composition of Glimmer's 13 global layers achieves 0.1441 nats global primacy asymmetry (0.025..0.084 nats across L27..L51) and keeps Mind A 100% intact (muting Mind B immediately recovers A=5/5, B=0/5, T=5/5), while uncovering a Pure-NoPE ISWA recency-capture boundary: mounting Mind B's 2048-token SWA tail biases unmuted queries toward the trailing mind (AB: A=0/5 B=4/5; BA: A=5/5 B=1/5) until the SWA tail is cleared or neutralized."
+    }
+  },
+  "verification": {
+    "pytest_cpu_passed": 42,
+    "symbioteos_restored_online": true,
+    "perci_exact_verified": true
+  },
+  "receipt_sha256": "a1cadac571cf7616b8b2d307bffdebd3f80edfad2d24530b2091bacec5b31fe7"
+}

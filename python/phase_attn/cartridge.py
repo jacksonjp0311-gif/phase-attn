@@ -597,6 +597,109 @@ def compose_gemma4_cartridges(
     )
 
 
+def shift_swa_rope_norm_f16(
+    k_bytes: bytes,
+    n_cells: int,
+    k_size_row: int,
+    delta_pos: int,
+    n_head_kv: int = 2,
+    head_dim: int = 128,
+    freq_base: float = 500_000.0,
+) -> bytes:
+    """Apply exact LLAMA_ROPE_TYPE_NORM (consecutive pairs 2j, 2j+1) U(1) RoPE phase shift on FP16 SWA keys."""
+    if delta_pos == 0 or n_cells == 0:
+        return k_bytes
+    assert k_size_row == n_head_kv * head_dim * 2
+    arr = np.frombuffer(k_bytes, dtype=np.float16).reshape(n_cells, n_head_kv, head_dim).astype(np.float32).copy()
+    j = np.arange(head_dim // 2, dtype=np.float64)
+    inv_freq = freq_base ** (-2.0 * j / float(head_dim))
+    theta = float(delta_pos) * inv_freq
+    c = np.cos(theta).astype(np.float32)[None, None, :]
+    s = np.sin(theta).astype(np.float32)[None, None, :]
+    x0 = arr[:, :, 0::2].copy()
+    x1 = arr[:, :, 1::2].copy()
+    arr[:, :, 0::2] = x0 * c - x1 * s
+    arr[:, :, 1::2] = x0 * s + x1 * c
+    return arr.astype(np.float16).tobytes()
+
+
+def compose_pure_nope_iswa_cartridges(
+    slot_a: ISWASlotState,
+    slot_b: ISWASlotState,
+    skip_b_prefix: int = 32,
+    n_head_kv: int = 2,
+    head_dim: int = 128,
+    swa_freq_base: float = 500_000.0,
+) -> ISWASlotState:
+    """Compose two frozen Pure-NoPE ISWA cartridges (e.g., Meta Muse-Glimmer) with ZERO global RoPE rotation.
+
+    All global layers (100% Pure NoPE) are concatenated via pure byte memcpy; only the tiny SWA tail
+    (<= n_swa cells) receives an exact LLAMA_ROPE_TYPE_NORM U(1) RoPE phase shift.
+    """
+    a_base = slot_a.kv_base
+    b_base = _slice_kv_block(slot_b.kv_base, skip_b_prefix)
+    assert a_base.n_layer == b_base.n_layer
+
+    n_a = a_base.cell_count
+    n_b = b_base.cell_count
+    delta_pos = n_a - skip_b_prefix
+
+    tokens_ab = list(slot_a.tokens) + list(slot_b.tokens[skip_b_prefix:])
+    pos_ab = np.concatenate([a_base.pos, b_base.pos + delta_pos]).astype(np.int32)
+    seq_ab = np.concatenate([a_base.seq_ids, b_base.seq_ids]).astype(np.int32)
+
+    k_layers_ab = [(kt_a, ks_a, kd_a + kd_b) for (kt_a, ks_a, kd_a), (_, _, kd_b) in zip(a_base.k_layers, b_base.k_layers)]
+    v_layers_ab = [(vt_a, vs_a, vd_a + vd_b) for (vt_a, vs_a, vd_a), (_, _, vd_b) in zip(a_base.v_layers, b_base.v_layers)]
+
+    kv_base_ab = KVCacheBlock(
+        n_stream=a_base.n_stream,
+        cell_count=n_a + n_b,
+        pos=pos_ab,
+        seq_ids=seq_ab,
+        v_trans=a_base.v_trans,
+        n_layer=a_base.n_layer,
+        n_rot_k=a_base.n_rot_k,
+        n_rot_v=a_base.n_rot_v,
+        k_layers=k_layers_ab,
+        v_layers=v_layers_ab,
+    )
+
+    swa_b = slot_b.kv_swa
+    swa_shift = len(tokens_ab) - len(slot_b.tokens)
+    swa_k_shifted = [
+        (
+            kt,
+            ks,
+            shift_swa_rope_norm_f16(
+                kd, swa_b.cell_count, ks, delta_pos=swa_shift, n_head_kv=n_head_kv, head_dim=head_dim, freq_base=swa_freq_base
+            )
+            if (swa_shift != 0 and swa_b.cell_count > 0 and kt == GGML_TYPE_F16)
+            else kd,
+        )
+        for (kt, ks, kd) in swa_b.k_layers
+    ]
+    kv_swa_ab = KVCacheBlock(
+        n_stream=swa_b.n_stream,
+        cell_count=swa_b.cell_count,
+        pos=(swa_b.pos + swa_shift).astype(np.int32),
+        seq_ids=swa_b.seq_ids.copy(),
+        v_trans=swa_b.v_trans,
+        n_layer=swa_b.n_layer,
+        n_rot_k=swa_b.n_rot_k,
+        n_rot_v=swa_b.n_rot_v,
+        k_layers=swa_k_shifted,
+        v_layers=list(swa_b.v_layers),
+    )
+
+    return ISWASlotState(
+        magic=slot_a.magic,
+        version=slot_a.version,
+        tokens=tokens_ab,
+        kv_base=kv_base_ab,
+        kv_swa=kv_swa_ab,
+    )
+
+
 def pack_phasepkt_cartridge(raw_slot: bytes, meta: dict[str, Any], level: int = 3) -> tuple[bytes, str]:
     """Wrap raw slot bytes into a signed zero-pickle SHA-256 PHPKT6MC cartridge."""
     comp = zlib.compress(raw_slot, level=level)

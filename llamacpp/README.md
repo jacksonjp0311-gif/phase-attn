@@ -1,8 +1,14 @@
-# PhaseAttn v14.0 Native `llama.cpp` Vulkan KV Cache Patch (`The Physics of Intelligence`: Laws I-XX, Live Zero-Decompression Post-Hoc MLA, & Cross-Family `Qwen4-35B` Causal Steering)
+# PhaseAttn v15.0 Native `llama.cpp` Vulkan KV Cache Patch (`The Physics of Intelligence`: Laws I-XXIII, Universal Non-`K=V` `PHMLA200`, Vulkan Tiled `MMVQ`, & Roofline `DFlash-2`)
 
-This directory contains the self-contained patch against upstream `ggml-org/llama.cpp` (`commit 1579b0254`) implementing **PhaseAttn Engine v14.0** (`phaseattn_llamacpp_vulkan_v14_1579b0254.patch`, `6,107` lines) across CPU (`ggml-base`/`ggml-cpu`) and GPU (`ggml-vulkan`):
+This directory contains the self-contained patch against upstream `ggml-org/llama.cpp` (`commit 1579b0254`) implementing **PhaseAttn Engine v15.0** (`phaseattn_llamacpp_vulkan_v15_1579b0254.patch`, `7,473` lines, `378,809` bytes) across CPU (`ggml-base`/`ggml-cpu`) and GPU (`ggml-vulkan`):
 
-- **NEW in v14.0 - Live Zero-Decompression Matrix-Absorbed Vulkan Post-Hoc MLA (`PHASEATTN_MLA_BASIS=<path.phasemla>`) & `Qwen4` Live Thermodynamic Steering (`PHASEATTN_LIVE_CTRL`):**
+- **NEW in v15.0 (`PhaseGlimmer`) - Universal Non-`K=V` Unified `[K|V]` True MLA (`PHMLA200`), Vulkan Tiled `MMVQ`, SIMD Tile-Boundary Live-EMA Roofline `DFlash-2`, & Pure-NoPE Live Steering:**
+  - **Universal Non-`K=V` `PHMLA200` Codec (`PHASEATTN_MLA_BASIS=<path.phasemla>`):** Extends zero-decompression Matrix-Absorbed Vulkan FlashAttention to standard transformers with independent `W_K` and `W_V` (`Meta Muse-Glimmer-1.5-30B` 13 Pure-NoPE global layers) by jointly projecting `[K | V] -> c_t` (`r=256`, offline static `H_r` balancing) with separate absorbed query/output maps `U_q, U_out`. Cuts **`1,048,576`-token (`1M`) global KV `14.22x` (`13.000 GiB -> 0.914 GiB` glb / `0.933 GiB` tot, live `rc=0`)**, holds **`40/40` exact recall + `20/20` traps across `16K..120K` (`8.74 t/s` @ `118.2K`)**, and scores **`23/24` (`95.8%`) on blind `CODE-EXEC-24`** (beating Stock FP16 `21/24`).
+  - **Vulkan Tiled `MMVQ` (`PHASEATTN_VK_TILED_MMVQ=24` in `ggml-vulkan.cpp`):** Fixes the AMD RDNA 3/3.5 `9 <= N <= 24` `coopmat MMQ` slowdown cliff by quantizing `src1` to `Q8_1_x4` once and dispatching `ceil(N/8)` concurrent 8-col `MMVQ` slices with zero intermediate barriers (`llama-bench` **`pp12: 29.75 -> 57.40 t/s` `1.93x`**, **`pp16: 39.02 -> 63.96 t/s` `1.64x`**, `pp24: 58.74 -> 67.21 t/s` `1.14x`), restoring `N=1` dot-product parity.
+  - **Law XXII Zero-Waste Selective Feature Injection & SIMD Tile-Boundary Live-EMA Roofline `DFlash-2` (`PHASEATTN_DFLASH_TREE=auto`, `PHASEATTN_DFLASH_LINEAR_AUTO=1`):** Replaces stock fixed-`N=16` drafting (`5.80 t/s`, `0.61x` slower than base `9.47 t/s`) with live-EMA tile-boundary roofline selection over `{1, 4, 8, 16, 24}` plus multi-branch Lattice-Tree support (`+21.6%` accepted length, `159` branch hits @ `N=24`), hitting **`20.25 t/s` chat (`3.49x` vs stock `DFlash-2`)**, **`22.21 t/s` at `32K` depth** (`10/10 + 5/5`), and **`35.82 t/s` across blind `CODE-EXEC-24` (`186.1s` vs `838.1s` FP16 = `4.50x` wall speedup, identical `23/24`)**.
+  - **Universal `arch_mu` + `arch_mu_layers` Live Control (`llama-graph.cpp`):** Enables zero-restart layer-selective archive muting and cooling on pure-attention ISWA models (`Muse-Glimmer-30B` `29.7K`: `L27 dF=0.05` -> `L31..L51 dF=1.00`, 5 exact `1.0000` sensors surviving `14.17x` `PHMLA200+Q2`, `10/10` clean `NOT_FOUND` on deep mute). Backed by Receipt #19 (`a1cadac571cf7616...`) and 11-page Monograph v6.
+- **v14.1 (`PhaseLFM3-1.7B-Zorai`) - `hybrid_iswa` Graph Wiring Fix (`src/llama-graph.cpp`, included in unified v15.0 patch):** Wires Biphasic Frontier, 3-Tier L2 mid-ring, REM-Thermometer, and `PHASEATTN_DIAG_CV` handles into `llm_graph_input_mem_hybrid_iswa`, unlocking full `256K` edge agents on Liquid AI / `@mkurman88`'s backprop-free `LFM3-1.7B-Zorai` (`1.297 GiB` total on `Q4_K_M`, `103.2 t/s` @ `32K`, `10/10` @ `128K`, `9/10` @ `237.7K`, `16/16` 34K tools, `1.0000` `L22` `C_V`). Backed by Receipt #18 (`320706a3609106fe...`) and [`unifiedenergy11/PhaseLFM3-1.7B-Zorai`](https://huggingface.co/unifiedenergy11/PhaseLFM3-1.7B-Zorai).
+- **v14.0 - Live Zero-Decompression Matrix-Absorbed Vulkan Post-Hoc MLA (`PHASEATTN_MLA_BASIS=<path.phasemla>`) & `Qwen4` Live Thermodynamic Steering (`PHASEATTN_LIVE_CTRL`):**
   - Adds hybrid-broadcast Vulkan FlashAttention (`HSK=640`: `128` per-head `K_rope` + `512` broadcast shared latent `c_t` via `mla_rope_dims` in `op_params[6]` and `mask_n_head_log2` bits `25..31`; `HSV=512` head-broadcast `nb[1]=0`) with offline static Hadamard balancing (`U_r @ H_512`, `7.715x -> 1.000x` RMS, 0 extra runtime FLOPs). On `Gemma 4 31B`: **`4.00x` Pure-FP16 Live MLA (`5.00 GiB` @ 256K) runs `+10.3%` faster than Stock FP16 at 32K (`8.57` vs `7.77 t/s`, `10/10 + 5/5`)**, and **`28.05x` `ISO-MLA + phase_q2` (`0.713 GiB` global / `0.951 GiB` total @ 256K) hits `9/10` (`10/10` ci) + `5/5` traps while beating Stock FP16 32K speed (`7.80` vs `7.77 t/s`)**. On `Gemma 4 26B-A4B`: `18.70x` (`0.267 GiB` global) holds `40/40` traps across `16K..120K`, and Parseval Zero-Decompression Latent RG Sleep hits **`134.0x` global cut (`9/10 + 5/5 @ 27.12 t/s`)**.
   - Adds zero-overhead `PHASEATTN_LIVE_CTRL` (`fp16_k_gain`, `arch_mu`, `qsa_layers`) inside `src/models/qwen4exp.cpp`, enabling live 32K causal dissection on Alibaba `Qwen4-35B-A3B` (`beta=1.25` cooling `10/10 + 8/8`, all-10 QSA mute `0/10` proving 30 DeltaNet SSM layers hold `0/10` verbatim recall, deep-5 `L23..L39` mute inducing Tip-of-the-Tongue Anomia, and zero-restart recovery). Backed by Receipt #17 (`5b37305922267515...`) and 10-page Monograph v5.
 - **v13.0 - Cross-Family Specific-Heat `C_V` & Single-Pass 16-Sector Per-Head Telemetry (`PHASEATTN_DIAG_CV=1` on both `Gemma 4` and `Qwen4-35B-A3B`):** Adds native `PHASEATTN_DIAG_CV=1` across all 10 QSA global attention layers of `qwen4exp.cpp` plus single-pass joint `C_V` + 16-sector per-head spatial telemetry in `llama-graph.cpp` (`n_q == 1`, zero overhead when off). Backed by Receipt #16 (`b0875855aa25e8ca...`).
@@ -18,19 +24,36 @@ This directory contains the self-contained patch against upstream `ggml-org/llam
 - **Branchless `2 KB` Packed `int8x4` $E_8$ Vulkan LUT (`types.glsl`):** `2,048`-byte L0 constant-cache table (`max_err = 1.19e-09`), `2.10x` 32K decode speedup (`3.18 -> 6.67 t/s` on 31B), underpinned by exact `H64` $\subset$ $E_8$ Sylvester-Gosset symmetry (`64/64` rows map onto exact Type-B $E_8$ roots).
 - **Breakthrough #6 & #7 Preserved:** Gemma 4 Algebraic `K=V` Fusion (`PHASEATTN_GEMMA4_KEQV=1`, `1.60x` lossless pre-quant cut), Post-Restore Token-#1 Partial FP16 Frontier, `PHASEATTN_SWA_TYPE=phase_q3`, `Qwen4` 8x Compact QSA Indexer (`PHASEATTN_COMPACT_IDX=1`), `PHASEATTN_WATERFILL=qwen4_l35`, `PHASEATTN_V_MEAN_FILE`, KV-invariant LoRA hot-swap, and NVIDIA Vulkan coopmat2 guard.
 
-## Apply & Build (Recommended v14.0 Patch)
+## Apply & Build (Recommended v15.0 Patch)
 
 ```bash
 git clone https://github.com/ggml-org/llama.cpp.git phase-attn-llamacpp
 cd phase-attn-llamacpp
 git checkout 1579b0254
-git apply /path/to/phase-attn/llamacpp/phaseattn_llamacpp_vulkan_v14_1579b0254.patch
+git apply /path/to/phase-attn/llamacpp/phaseattn_llamacpp_vulkan_v15_1579b0254.patch
 
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DGGML_VULKAN=ON
 cmake --build build --target llama-server llama-cli llama-completion llama-perplexity llama-bench phaseattn-compose -j
 ```
 
-## NEW: Live Zero-Decompression Post-Hoc MLA Flags (`Gemma 4 31B` & `26B-A4B`, v14.0)
+## NEW: `PhaseGlimmer` 30B Full Stack (`PHMLA200` + Tiled `MMVQ` + Law XXII `DFlash-2`, v15.0)
+
+All-in-One Model, `glimmer_mix_r256_iso.phasemla` Basis, & Receipt #19: [`unifiedenergy11/PhaseGlimmer-30B`](https://huggingface.co/unifiedenergy11/PhaseGlimmer-30B)
+
+```bash
+# Meta Muse-Glimmer-1.5-30B Full Stack (14.22x Non-K=V PHMLA200 + Q2 + Tiled MMVQ + Roofline DFlash-2 -> 35.8 t/s CODE-24!):
+PHASEATTN_MLA_BASIS=./glimmer_mix_r256_iso.phasemla PHASEATTN_ARCH_K_GAIN=1.13 PHASEATTN_ARCH_LSE_BIAS=0.0 \
+  PHASEATTN_VK_TILED_MMVQ=24 PHASEATTN_DFLASH_TREE=auto PHASEATTN_DFLASH_LINEAR_AUTO=1 \
+  llama-server -m Muse-Glimmer-1.5-30B-UD-Q4_K_XL.gguf --spec-type draft-dflash2 \
+  --spec-draft-model dflash-Muse-Glimmer-1.5-30B-Q4_K_M.gguf --spec-draft-n-max 15 --kv-unified \
+  -c 131072 -fa on -ngl 99 -ctk phase_q2 -ctv phase_q2
+
+# Live 1,048,576-Token (1M) Global KV Proof in 0.914 GiB (14.22x cut vs 13.00 GiB FP16, rc=0):
+PHASEATTN_MLA_BASIS=./glimmer_mix_r256_iso.phasemla PHASEATTN_ARCH_K_GAIN=1.13 PHASEATTN_ARCH_LSE_BIAS=0.0 \
+  llama-completion -m Muse-Glimmer-1.5-30B-UD-Q4_K_XL.gguf -c 1048576 -fa on -ngl 99 -ctk phase_q2 -ctv phase_q2 -n 16 -p "Hello"
+```
+
+## Live Zero-Decompression Post-Hoc MLA Flags (`Gemma 4 31B` & `26B-A4B`, v14.0)
 
 ```bash
 # Gemma 4 31B Live 28.05x ISO-MLA + phase_q2 (0.713 GiB global / 0.951 GiB total @ 256K, beats FP16 @ 32K!):
