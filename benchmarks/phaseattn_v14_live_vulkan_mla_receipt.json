@@ -1,0 +1,751 @@
+{
+  "schema_version": "phaseattn.v14.live_vulkan_mla_and_qwen4_circuit.v1",
+  "receipt_number": 17,
+  "generated_utc": "2027-01-01T05:41:35Z",
+  "project": "PhaseAttn",
+  "engine_version": "14.0",
+  "base_llamacpp_commit": "1579b0254",
+  "hardware": {
+    "device": "ASUS ROG Flow Z13 (AMD Ryzen AI MAX+ 395)",
+    "gpu": "AMD Radeon 8060S (RDNA 3.5, 64 GB Unified VRAM, Vulkan 1.4)",
+    "os": "Windows 11 Pro"
+  },
+  "engine_v14_patch": {
+    "filename": "phaseattn_llamacpp_vulkan_v14_1579b0254.patch",
+    "bytes": 308024,
+    "lines": 6107,
+    "sha256": "8c62a24f4c6ef56e98036b33382bde1155ed6dcfd3be6fc32871130278f5ff91"
+  },
+  "gate0_live_vulkan_mla_engine_and_codec": {
+    "pytest_passed": 39,
+    "phasemla_format": "PHMLA100 zero-pickle 68-byte header + SHA-256 verified payload (extract_natural_vcur_from_keqv_slot, fit_isotropic_full_mla_basis, save_phasemla_basis, load_phasemla_basis)",
+    "vulkan_kernel_architecture": "Zero-decompression Matrix-Absorbed FlashAttention (HSK=640=128 per-head K_rope + 512 broadcast c_t via mla_rope_dims in op_params[6] and mask_n_head_log2 bits 25..31; HSV=512 head-broadcast nb[1]=0; H_512 statically fused into U_mla offline; zero runtime FLOPs overhead)",
+    "qwen4_qsa_live_ctrl": "src/models/qwen4exp.cpp supports zero-overhead PHASEATTN_LIVE_CTRL (fp16_k_gain, arch_mu, qsa_layers) for real-time cross-family causal circuit interventions without server restart",
+    "calibration_bases_zero_shot_wt2": {
+      "gemma31b_r512_iso": {
+        "n_layers": 10,
+        "n_bytes": 57671788,
+        "payload_sha256": "483c03a858c7d7de35df87c7801a622848d73ff2515977f2d4d6ef6cdc2a0796",
+        "mean_var_explained": 0.9538,
+        "mean_blk_rms_ratio": 1.0,
+        "calibration_seconds": 11.55
+      },
+      "gemma31b_r512_raw": {
+        "n_layers": 10,
+        "n_bytes": 57671788,
+        "payload_sha256": "50c2c169225d275a1242fc39e68714ebfa0ed652affbcaab3a540b34e91d77a3",
+        "mean_var_explained": 0.9538,
+        "mean_blk_rms_ratio": 7.7152,
+        "calibration_seconds": 11.83
+      },
+      "gemma26b_r512_iso": {
+        "n_layers": 5,
+        "n_bytes": 14418008,
+        "payload_sha256": "2c3002dee7ea57e8e1d96097a9ad53d96d48eae19ecfe8ec7a3998902531a5ec",
+        "mean_var_explained": 0.9677,
+        "mean_blk_rms_ratio": 1.0,
+        "calibration_seconds": 1.36
+      }
+    },
+    "parity_checks": {
+      "cpu_vs_gpu_1k_exact_match": true,
+      "f16_vs_f16_w512_exact_match": true,
+      "live_31b_mla_q2_w512_archive_recall": "MLA-7742-COBALT-99 (exact past frontier)"
+    }
+  },
+  "gate1_law_xix_live_vulkan_mla_gemma4_31b": {
+    "model": "Gemma 4 31B Dense (Q4_K_M, zero retraining, WikiText-2 basis)",
+    "part1a_256k_live_vram": [
+      {
+        "label": "live_mla_r512_f16",
+        "rc": 0,
+        "global_kv_mib": 5120.0,
+        "global_kv_gib": 5.0,
+        "swa_kv_mib": 1200.0,
+        "total_kv_gib": 6.172,
+        "mla_basis_mib": 55.0,
+        "global_cut_vs_f16": 4.0,
+        "total_cut_vs_f16": 3.43
+      },
+      {
+        "label": "live_mla_r512_iso_q2_w512",
+        "rc": 0,
+        "global_kv_mib": 730.0,
+        "global_kv_gib": 0.713,
+        "swa_kv_mib": 243.75,
+        "total_kv_gib": 0.951,
+        "mla_basis_mib": 55.0,
+        "global_cut_vs_f16": 28.05,
+        "total_cut_vs_f16": 22.26
+      },
+      {
+        "label": "live_mla_r512_iso_e8_w1024",
+        "rc": 0,
+        "global_kv_mib": 380.0,
+        "global_kv_gib": 0.371,
+        "swa_kv_mib": 243.75,
+        "total_kv_gib": 0.609,
+        "mla_basis_mib": 55.0,
+        "global_cut_vs_f16": 53.89,
+        "total_cut_vs_f16": 34.77
+      }
+    ],
+    "part1b_live_14k_vault": {
+      "baseline_keqv_f16": {
+        "tokens": 14127,
+        "prefill_s": 169.3,
+        "grounded_ok": 10,
+        "grounded_total": 10,
+        "trap_ok": 5,
+        "trap_total": 5,
+        "mean_tps": 8.99,
+        "n_failed": 0,
+        "n_trap_leaks": 0,
+        "first_failure": null
+      },
+      "live_mla_r512_f16": {
+        "tokens": 14127,
+        "prefill_s": 178.68,
+        "grounded_ok": 10,
+        "grounded_total": 10,
+        "trap_ok": 5,
+        "trap_total": 5,
+        "mean_tps": 8.92,
+        "n_failed": 0,
+        "n_trap_leaks": 0,
+        "first_failure": null
+      },
+      "live_mla_r512_iso_q2_w512": {
+        "tokens": 14127,
+        "prefill_s": 174.49,
+        "grounded_ok": 9,
+        "grounded_total": 10,
+        "trap_ok": 5,
+        "trap_total": 5,
+        "mean_tps": 8.51,
+        "n_failed": 1,
+        "n_trap_leaks": 0,
+        "first_failure": {
+          "id": "fact_01",
+          "got": "V14-4370-Beryl-21",
+          "exp": "V14-4370-BERYL-21"
+        }
+      },
+      "live_mla_r512_raw_q2_w512": {
+        "tokens": 14127,
+        "prefill_s": 173.35,
+        "grounded_ok": 5,
+        "grounded_total": 10,
+        "trap_ok": 0,
+        "trap_total": 5,
+        "mean_tps": 8.63,
+        "n_failed": 5,
+        "n_trap_leaks": 5,
+        "first_failure": {
+          "id": "fact_03",
+          "got": "V14-4805-NEON- lL67/L10S/L1",
+          "exp": "V14-4805-NEON-67"
+        }
+      },
+      "live_mla_r512_iso_e8_w1024": {
+        "tokens": 14127,
+        "prefill_s": 147.66,
+        "grounded_ok": 3,
+        "grounded_total": 10,
+        "trap_ok": 3,
+        "trap_total": 5,
+        "mean_tps": 8.35,
+        "n_failed": 7,
+        "n_trap_leaks": 2,
+        "first_failure": {
+          "id": "fact_00",
+          "got": "",
+          "exp": "V14-3277-TITAN-95"
+        }
+      }
+    },
+    "part1c_llama_bench_decode": [
+      {
+        "depth": 16384,
+        "label": "stock_f16",
+        "rc": 0,
+        "tg32_tps": 8.8,
+        "wall_s": 240.09
+      },
+      {
+        "depth": 16384,
+        "label": "live_mla_r512_f16",
+        "rc": 0,
+        "tg32_tps": 9.14,
+        "wall_s": 246.47
+      },
+      {
+        "depth": 16384,
+        "label": "live_mla_r512_iso_q2_w512",
+        "rc": 0,
+        "tg32_tps": 7.93,
+        "wall_s": 232.89
+      },
+      {
+        "depth": 16384,
+        "label": "live_mla_r512_iso_e8_w1024",
+        "rc": 0,
+        "tg32_tps": 7.91,
+        "wall_s": 194.85
+      },
+      {
+        "depth": 32768,
+        "label": "stock_f16",
+        "rc": 0,
+        "tg32_tps": 7.77,
+        "wall_s": 762.51
+      },
+      {
+        "depth": 32768,
+        "label": "live_mla_r512_f16",
+        "rc": 0,
+        "tg32_tps": 8.57,
+        "wall_s": 783.4
+      },
+      {
+        "depth": 32768,
+        "label": "live_mla_r512_iso_q2_w512",
+        "rc": 0,
+        "tg32_tps": 7.8,
+        "wall_s": 745.59
+      },
+      {
+        "depth": 32768,
+        "label": "live_mla_r512_iso_e8_w1024",
+        "rc": 0,
+        "tg32_tps": 7.79,
+        "wall_s": 627.25
+      }
+    ],
+    "part1d_code_exec_24": {
+      "label": "live_mla_r512_iso_q2_w512",
+      "passed": 19,
+      "total": 24,
+      "pct": 79.17,
+      "wall_s": 810.89,
+      "failed_ids": [
+        "code_05_expr_eval",
+        "code_07_dijkstra_k",
+        "code_09_median_two",
+        "code_13_kmp_count",
+        "code_15_matrix_pow"
+      ],
+      "stock_f16_v7_ref": {
+        "passed": 22,
+        "total": 24,
+        "pct": 91.67,
+        "wall_s": 611.28
+      }
+    },
+    "law_xix_findings": {
+      "pure_fp16_4x_mla_speedup_32k_pct": 10.3,
+      "iso_q2_beats_stock_fp16_at_32k": "7.80 t/s (745.6s) vs 7.77 t/s (762.5s) at 28.05x smaller global KV (0.713 GiB vs 20.00 GiB @ 256K; 0.951 GiB total = 22.26x cut)",
+      "iso_q2_dominates_v8_1bit_e8": "0.713 GiB global KV (vs 0.928 GiB v8 non-MLA E8) with 9/10 exact (10/10 case-insensitive: Beryl vs BERYL) + 5/5 traps",
+      "x19_iso_causal_ablation": "Static Hadamard balancing U_r @ H_512 collapses block-RMS imbalance 7.715x -> 1.000x at zero runtime FLOPs and lifts live 31B MLA+Q2 from 5/10 + 0/5 traps (all 5 looped 'a a a') to 9/10 (10/10 ci) + 5/5 traps",
+      "x19_floor_honest_boundary": "53.89x global cut (MLA+E8, 0.371 GiB glb / 0.609 GiB tot @ 256K, 0.28 bpe) hits Shannon bit-rate floor at 3/10 grounded + 3/5 traps",
+      "x19_code_ood_honest_boundary": "Pure WikiText-2 prose basis (0 code tokens seen) scores 19/24 (79.17%) on blind Python CODE-EXEC-24 vs 22/24 (91.67%) Stock FP16 (-3 tasks), establishing that mixed prose+code calibration or higher rank is required for OOD code parity"
+    }
+  },
+  "gate2_law_xix_live_vulkan_mla_gemma4_26b_120k_and_134x_sleep": {
+    "model": "Gemma 4 26B-A4B MoE (UD-Q4_K_M, zero retraining, WikiText-2 basis)",
+    "part2a_256k_live_vram": [
+      {
+        "label": "live_mla_r512_f16",
+        "rc": 0,
+        "global_kv_mib": 1920.0,
+        "global_kv_gib": 1.875,
+        "swa_kv_mib": 300.0,
+        "total_kv_gib": 2.168,
+        "mla_basis_mib": 13.75,
+        "global_cut_vs_f16": 2.67,
+        "total_cut_vs_f16": 2.44
+      },
+      {
+        "label": "live_mla_r512_iso_q2_w512",
+        "rc": 0,
+        "global_kv_mib": 273.75,
+        "global_kv_gib": 0.267,
+        "swa_kv_mib": 60.94,
+        "total_kv_gib": 0.327,
+        "mla_basis_mib": 13.75,
+        "global_cut_vs_f16": 18.7,
+        "total_cut_vs_f16": 16.19
+      },
+      {
+        "label": "live_mla_r512_iso_e8_w1024",
+        "rc": 0,
+        "global_kv_mib": 142.5,
+        "global_kv_gib": 0.139,
+        "swa_kv_mib": 60.94,
+        "total_kv_gib": 0.199,
+        "mla_basis_mib": 13.75,
+        "global_cut_vs_f16": 35.93,
+        "total_cut_vs_f16": 26.6
+      }
+    ],
+    "part2b_llama_bench_decode": [
+      {
+        "depth": 16384,
+        "label": "stock_f16",
+        "rc": 0,
+        "tg32_tps": 33.6,
+        "wall_s": 55.41
+      },
+      {
+        "depth": 16384,
+        "label": "live_mla_r512_f16",
+        "rc": 0,
+        "tg32_tps": 32.65,
+        "wall_s": 55.89
+      },
+      {
+        "depth": 16384,
+        "label": "live_mla_r512_iso_q2_w512",
+        "rc": 0,
+        "tg32_tps": 23.68,
+        "wall_s": 55.72
+      },
+      {
+        "depth": 16384,
+        "label": "live_mla_r512_iso_e8_w1024",
+        "rc": 0,
+        "tg32_tps": 24.24,
+        "wall_s": 45.59
+      },
+      {
+        "depth": 32768,
+        "label": "stock_f16",
+        "rc": 0,
+        "tg32_tps": 31.29,
+        "wall_s": 180.52
+      },
+      {
+        "depth": 32768,
+        "label": "live_mla_r512_f16",
+        "rc": 0,
+        "tg32_tps": 31.22,
+        "wall_s": 179.14
+      },
+      {
+        "depth": 32768,
+        "label": "live_mla_r512_iso_q2_w512",
+        "rc": 0,
+        "tg32_tps": 26.94,
+        "wall_s": 172.61
+      },
+      {
+        "depth": 32768,
+        "label": "live_mla_r512_iso_e8_w1024",
+        "rc": 0,
+        "tg32_tps": 27.29,
+        "wall_s": 130.85
+      }
+    ],
+    "part2c_multidepth_q2": {
+      "16k": {
+        "tokens": 15417,
+        "prefill_s": 44.53,
+        "grounded_ok": 10,
+        "trap_ok": 5,
+        "mean_tps": 28.44
+      },
+      "32k": {
+        "tokens": 30467,
+        "prefill_s": 143.82,
+        "grounded_ok": 10,
+        "trap_ok": 5,
+        "mean_tps": 27.09
+      },
+      "64k": {
+        "tokens": 60525,
+        "prefill_s": 522.76,
+        "grounded_ok": 8,
+        "trap_ok": 5,
+        "mean_tps": 23.49
+      },
+      "120k": {
+        "tokens": 113275,
+        "prefill_s": 1763.27,
+        "grounded_ok": 8,
+        "trap_ok": 5,
+        "mean_tps": 18.85
+      }
+    },
+    "part2c_multidepth_e8": {
+      "16k": {
+        "tokens": 15417,
+        "prefill_s": 36.05,
+        "grounded_ok": 9,
+        "trap_ok": 5,
+        "mean_tps": 28.17
+      },
+      "32k": {
+        "tokens": 30467,
+        "prefill_s": 108.44,
+        "grounded_ok": 4,
+        "trap_ok": 5,
+        "mean_tps": 27.07
+      }
+    },
+    "part2e_zero_decompression_latent_rg_sleep_32k": {
+      "q2_sleep_4x": {
+        "n_in": 30532,
+        "n_out": 8065,
+        "sleep_ratio_x": 3.79,
+        "effective_global_cut_x": 71.9,
+        "restore_s": 0.075,
+        "grounded_ok": 9,
+        "trap_ok": 5,
+        "mean_tps": 27.29
+      },
+      "q2_sleep_8x": {
+        "n_in": 30532,
+        "n_out": 4320,
+        "sleep_ratio_x": 7.07,
+        "effective_global_cut_x": 134.0,
+        "restore_s": 0.063,
+        "grounded_ok": 9,
+        "trap_ok": 5,
+        "mean_tps": 27.12
+      }
+    },
+    "part2d_code_exec_24": {
+      "label": "live_mla_r512_iso_q2_w512",
+      "passed": 18,
+      "total": 24,
+      "pct": 75.0,
+      "wall_s": 181.88,
+      "failed_ids": [
+        "code_05_expr_eval",
+        "code_08_lru_cache",
+        "code_09_median_two",
+        "code_15_matrix_pow",
+        "code_20_word_ladder",
+        "code_24_roman_conv"
+      ],
+      "stock_f16_v9_ref": {
+        "passed": 22,
+        "total": 24,
+        "pct": 91.67,
+        "wall_s": 228.42
+      }
+    },
+    "key_findings": {
+      "trap_resistance_all_8_runs": "40/40 (100.0% across 16K, 32K, 64K, 120K, 4x/8x Latent Sleep, and E8)",
+      "zero_decompression_parseval_latent_sleep": "Because U_r_iso is orthonormal, Parseval's theorem lets Z-Score RG Sleep run directly in the 512-d compressed latent space (0.063s restore): 4x sleep hits 71.9x global cut (9/10 + 5/5 @ 27.29 t/s) and 8x sleep hits 134.0x global KV compression (9/10 + 5/5 @ 27.12 t/s)!",
+      "x19_floor_26b_depth_boundary": "35.93x MLA+E8 (0.139 GiB glb / 0.199 GiB tot @ 256K) holds 9/10 + 5/5 at 16K (28.17 t/s) and transitions to 4/10 + 5/5 at 32K",
+      "x19_code_ood_26b": "Pure WikiText-2 basis scores 18/24 (75.0%) in 181.88s (-46.5s faster wall clock) vs 22/24 (228.42s) FP16"
+    }
+  },
+  "gate3_law_xx_qwen4_35b_two_stage_circuit_and_l35_superbus": {
+    "model": "Alibaba Qwen4-35B-A3B (Q4_K_M, 30 Gated DeltaNet SSM + 10 QSA Partial-RoPE global layers)",
+    "part3a_32k_cross_precision_ei_circuit": {
+      "qwen4_32k_f16": {
+        "tokens": 31070,
+        "prefill_s": 45.26,
+        "grounded_ok": 10,
+        "trap_ok": 8,
+        "key_layer_aurocs": {
+          "15": {
+            "df_G_gt_T": 0.0,
+            "cv_T_gt_G": 0.05,
+            "df_G": -0.7443,
+            "df_T": -0.5239,
+            "cv_G": 4.8899,
+            "cv_T": 4.8136
+          },
+          "19": {
+            "df_G_gt_T": 0.975,
+            "cv_T_gt_G": 0.0,
+            "df_G": -0.5902,
+            "df_T": -0.8072,
+            "cv_G": 2.7938,
+            "cv_T": 2.3988
+          },
+          "23": {
+            "df_G_gt_T": 1.0,
+            "cv_T_gt_G": 0.8,
+            "df_G": -0.4659,
+            "df_T": -2.1778,
+            "cv_G": 2.8784,
+            "cv_T": 2.9713
+          },
+          "27": {
+            "df_G_gt_T": 1.0,
+            "cv_T_gt_G": 0.5875,
+            "df_G": 1.4309,
+            "df_T": -1.7142,
+            "cv_G": 3.3011,
+            "cv_T": 3.358
+          },
+          "31": {
+            "df_G_gt_T": 1.0,
+            "cv_T_gt_G": 0.1125,
+            "df_G": 1.224,
+            "df_T": -0.823,
+            "cv_G": 3.2904,
+            "cv_T": 2.8549
+          },
+          "35": {
+            "df_G_gt_T": 1.0,
+            "cv_T_gt_G": 0.05,
+            "df_G": 1.3733,
+            "df_T": 0.3315,
+            "cv_G": 2.257,
+            "cv_T": 2.096
+          },
+          "39": {
+            "df_G_gt_T": 1.0,
+            "cv_T_gt_G": 1.0,
+            "df_G": 0.5043,
+            "df_T": -1.1109,
+            "cv_G": 3.9607,
+            "cv_T": 4.6208
+          }
+        }
+      },
+      "qwen4_32k_q2e8_w512": {
+        "tokens": 31070,
+        "prefill_s": 49.49,
+        "grounded_ok": 10,
+        "trap_ok": 8,
+        "key_layer_aurocs": {
+          "15": {
+            "df_G_gt_T": 0.0,
+            "cv_T_gt_G": 0.5375,
+            "df_G": -1.054,
+            "df_T": -0.8308,
+            "cv_G": 4.808,
+            "cv_T": 4.8092
+          },
+          "19": {
+            "df_G_gt_T": 0.65,
+            "cv_T_gt_G": 0.0,
+            "df_G": -0.3765,
+            "df_T": -0.4555,
+            "cv_G": 2.2977,
+            "cv_T": 2.1141
+          },
+          "23": {
+            "df_G_gt_T": 1.0,
+            "cv_T_gt_G": 0.525,
+            "df_G": -0.3586,
+            "df_T": -2.0379,
+            "cv_G": 2.9861,
+            "cv_T": 2.861
+          },
+          "27": {
+            "df_G_gt_T": 1.0,
+            "cv_T_gt_G": 0.0125,
+            "df_G": 1.2645,
+            "df_T": -1.3798,
+            "cv_G": 3.4983,
+            "cv_T": 3.0421
+          },
+          "31": {
+            "df_G_gt_T": 1.0,
+            "cv_T_gt_G": 0.0,
+            "df_G": 1.5762,
+            "df_T": -0.2299,
+            "cv_G": 3.3241,
+            "cv_T": 2.5985
+          },
+          "35": {
+            "df_G_gt_T": 1.0,
+            "cv_T_gt_G": 0.0125,
+            "df_G": 1.7613,
+            "df_T": 0.4866,
+            "cv_G": 2.3972,
+            "cv_T": 2.1385
+          },
+          "39": {
+            "df_G_gt_T": 1.0,
+            "cv_T_gt_G": 1.0,
+            "df_G": 0.5192,
+            "df_T": -0.8176,
+            "cv_G": 3.7324,
+            "cv_T": 4.7369
+          }
+        }
+      }
+    },
+    "part3a_live_32k_causal_steering_x20_steer": {
+      "baseline_beta_1.00": {
+        "ctrl": "fp16_k_gain=1.0 arch_mu=0.0",
+        "grounded_ok": 10,
+        "grounded_not_found": 0,
+        "trap_ok": 8,
+        "l27_df_G": 1.4309,
+        "l27_df_T": -1.7142,
+        "l39_cv_G": 3.9607,
+        "l39_cv_T": 4.6208,
+        "sample_outputs": null
+      },
+      "cool_beta_1.25": {
+        "ctrl": "fp16_k_gain=1.25 arch_mu=0.0",
+        "grounded_ok": 10,
+        "grounded_not_found": 0,
+        "trap_ok": 8,
+        "l27_df_G": 3.0283,
+        "l27_df_T": 1.5413,
+        "l39_cv_G": 3.8645,
+        "l39_cv_T": 4.7983,
+        "sample_outputs": null
+      },
+      "mute_all10_qsa_mu_m12": {
+        "ctrl": "fp16_k_gain=1.0 arch_mu=-12.0",
+        "grounded_ok": 0,
+        "grounded_not_found": 10,
+        "trap_ok": 8,
+        "l27_df_G": -0.7839,
+        "l27_df_T": -1.1144,
+        "l39_cv_G": 3.5896,
+        "l39_cv_T": 3.5269,
+        "sample_outputs": null
+      },
+      "mute_L35_only_mu_m12": {
+        "ctrl": "fp16_k_gain=1.0 arch_mu=-12.0 qsa_layers=35",
+        "grounded_ok": 10,
+        "grounded_not_found": 0,
+        "trap_ok": 8,
+        "l27_df_G": 1.4199,
+        "l27_df_T": -1.7142,
+        "l39_cv_G": 3.7884,
+        "l39_cv_T": 4.6045,
+        "sample_outputs": null
+      },
+      "mute_deep5_L23_39_mu_m12": {
+        "ctrl": "fp16_k_gain=1.0 arch_mu=-12.0 qsa_layers=23,27,31,35,39",
+        "grounded_ok": 0,
+        "grounded_not_found": 0,
+        "trap_ok": 8,
+        "l27_df_G": 1.9796,
+        "l27_df_T": -1.5616,
+        "l39_cv_G": 3.41,
+        "l39_cv_T": 4.4735,
+        "sample_outputs": [
+          "**SECTOR-500** -> `**SECTOR-500**`",
+          "511-ALPHA",
+          "**SECTOR-522** appears in the dossie",
+          "**SECTOR-533** appears in the dossie"
+        ]
+      },
+      "restore_unmuted": {
+        "ctrl": "fp16_k_gain=1.0 arch_mu=0.0",
+        "grounded_ok": 10,
+        "grounded_not_found": 0,
+        "trap_ok": 8,
+        "l27_df_G": 1.4194,
+        "l27_df_T": -1.7142,
+        "l39_cv_G": 3.9733,
+        "l39_cv_T": 4.6208,
+        "sample_outputs": null
+      }
+    },
+    "part3b_selective_mla_l35_superbus_x20_superbus": {
+      "vault_tokens": 8988,
+      "configs": {
+        "baseline_f16": {
+          "rank": 512,
+          "mode": "f16",
+          "exempt_layers": [],
+          "grounded_ok": 10,
+          "trap_ok": 5,
+          "mean_rel_l2": 0.0,
+          "l35_rel_l2": 0.0
+        },
+        "mla_all10_r256": {
+          "rank": 256,
+          "mode": "joint",
+          "exempt_layers": [],
+          "grounded_ok": 10,
+          "trap_ok": 5,
+          "mean_rel_l2": 0.3266,
+          "l35_rel_l2": 0.5732
+        },
+        "mla_protect_L35_r256": {
+          "rank": 256,
+          "mode": "joint",
+          "exempt_layers": [
+            35
+          ],
+          "grounded_ok": 10,
+          "trap_ok": 5,
+          "mean_rel_l2": 0.2992,
+          "l35_rel_l2": 0.0
+        },
+        "perhead_all10_r256": {
+          "rank": 256,
+          "mode": "perhead",
+          "exempt_layers": [],
+          "grounded_ok": 10,
+          "trap_ok": 5,
+          "mean_rel_l2": 0.4206,
+          "l35_rel_l2": 0.6196
+        },
+        "mla_all10_r192": {
+          "rank": 192,
+          "mode": "joint",
+          "exempt_layers": [],
+          "grounded_ok": 10,
+          "trap_ok": 5,
+          "mean_rel_l2": 0.41,
+          "l35_rel_l2": 0.6685
+        },
+        "mla_protect_L35_r192": {
+          "rank": 192,
+          "mode": "joint",
+          "exempt_layers": [
+            35
+          ],
+          "grounded_ok": 10,
+          "trap_ok": 5,
+          "mean_rel_l2": 0.3812,
+          "l35_rel_l2": 0.0
+        },
+        "mla_all10_r128": {
+          "rank": 128,
+          "mode": "joint",
+          "exempt_layers": [],
+          "grounded_ok": 8,
+          "trap_ok": 5,
+          "mean_rel_l2": 0.5014,
+          "l35_rel_l2": 0.7661
+        },
+        "mla_protect_L35_r128": {
+          "rank": 128,
+          "mode": "joint",
+          "exempt_layers": [
+            35
+          ],
+          "grounded_ok": 10,
+          "trap_ok": 5,
+          "mean_rel_l2": 0.4719,
+          "l35_rel_l2": 0.0
+        },
+        "perhead_all10_r128": {
+          "rank": 128,
+          "mode": "perhead",
+          "exempt_layers": [],
+          "grounded_ok": 2,
+          "trap_ok": 5,
+          "mean_rel_l2": 0.5758,
+          "l35_rel_l2": 0.7942
+        }
+      }
+    },
+    "law_xx_discoveries": {
+      "cross_precision_32k_ei_invariance": "At 31,070 tokens, BOTH pure FP16 and 9.5x-compressed 1.69b phase_q2/e8 hit 10/10 grounded + 8/8 traps with SEVEN exact 1.0000 pre-speech AUROC sensors before Token #0: L15 dF(T>G)=1.00, L19 C_V(G>T)=1.00, L23/L27/L31/L35/L39 dF(G>T)=1.00, and L39 C_V(T>G)=1.00.",
+      "qsa_vs_deltanet_causality": "Muting all 10 QSA archive layers (arch_mu=-12.0) while leaving all 30 Gated DeltaNet SSM layers untouched drops 32K verbatim recall 10/10 -> 0/10 (10/10 NOT_FOUND, L39 C_V chasm collapses 3.59 vs 3.53), proving 100% of long-range verbatim recall flows causally through the 10 QSA attention layers.",
+      "causal_tip_of_the_tongue_anomia_dissection": "Muting ONLY the 5 deep retrieval QSA layers (L23..L39) while keeping early QSA (L3..L19) + DeltaNet alive preserves 8/8 trap refusal AND triggers 0/10 NOT_FOUND on grounded queries: Qwen4 literally states '**SECTOR-522** appears in the dossier' and confabulates fake codes, causally dissecting Stage-1 Presence Detection (L3..L19) from Stage-2 Verbatim Value Readout (L23..L39)!",
+      "reversible_cooling_and_recovery": "Inverse-temperature cooling (beta=1.25) preserves 10/10 grounded + 8/8 traps (0 trap leaks), boosts L27 dF (+1.43 -> +3.03), and widens the L39 C_V chasm (+0.66 -> +0.93); resetting arch_mu=0.0 restores 10/10 + 8/8 instantaneously with zero server restart.",
+      "x20_superbus_cross_family_mla_proof": "At 4.0x V compression (r=128/512, calibrated blind on 8K WikiText-2), equal-budget independent per-head SVD collapses to 2/10 (rel_l2=0.5758), all-10 joint MLA hits 8/10 (L35 error=0.7661 because CrossHeadR2=0.063), and exempting ONLY the L35 orthogonal Super-Bus restores 10/10 exact + 5/5 traps (3.33x net V cut)."
+    }
+  },
+  "receipt_sha256": "5b3730592226751508746434025736efefc6bd52d5aba66db519bab48f6e927e"
+}

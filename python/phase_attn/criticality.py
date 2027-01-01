@@ -10,13 +10,19 @@ Zero-retraining mathematical primitives excavated from pure-FP16 Gemma 4 (26B/31
 
 from __future__ import annotations
 
+import hashlib
 import math
+import struct
+from pathlib import Path
 from typing import Any
 
 import numpy as np
 
-from .cartridge import GGML_TYPE_F16, ISWASlotState, KVCacheBlock
+from .cartridge import GGML_TYPE_F16, ISWASlotState, KVCacheBlock, make_sylvester_hadamard
 from .neurophysics import unpack_keqv_vnope
+
+PHASEMLA_MAGIC = b"PHMLA100"
+PHASEMLA_VERSION = 1
 
 
 def fit_stringer_criticality(
@@ -477,4 +483,233 @@ def compute_per_head_spatial_bimodality(
         "global_close_comp_frac": round(float(np.mean(comps)), 4) if comps else 0.0,
         "global_head_margin_12": round(float(np.mean(m12s)), 5) if m12s else 0.0,
         "global_cv_mean": round(float(np.mean(cvs)), 5) if cvs else 0.0,
+    }
+
+
+def extract_natural_vcur_from_keqv_slot(
+    slot: ISWASlotState,
+    layer_ids: list[int],
+    skip_prefix: int = 32,
+    max_tokens: int = 0,
+) -> dict[int, np.ndarray]:
+    """Reconstruct natural Gemma 4 pre-RoPE V_cur [T, H_kv, 512] from a pure-FP16 K=V slot.
+
+    In Gemma 4 K=V fused cache (640 dims/head):
+      [0..127]   = K_rope (post-RoPE)
+      [128..319] = V_nope0 = natural V_cur[64..255]
+      [320..511] = V_nope1 = natural V_cur[320..511]
+      [512..575] = V_rsrc0 = natural V_cur[0..63]
+      [576..639] = V_rsrc1 = natural V_cur[256..319]
+    """
+    blk = slot.kv_base
+    n_tok = blk.cell_count if max_tokens <= 0 else min(blk.cell_count, max_tokens)
+    out: dict[int, np.ndarray] = {}
+    for idx, (k_type, k_row, raw) in enumerate(blk.k_layers):
+        if k_type != GGML_TYPE_F16:
+            raise ValueError(f"Expected pure-FP16 K=V slot layer, got ggml_type={k_type}")
+        row_elems = k_row // 2
+        if row_elems % 640 != 0:
+            raise ValueError(f"Expected 640*n_kv row width for K=V slot, got {row_elems}")
+        n_kv = row_elems // 640
+        arr = np.frombuffer(raw, dtype=np.float16, count=n_tok * row_elems).reshape(n_tok, n_kv, 640)
+        lo = min(skip_prefix, max(0, n_tok - 1))
+        x = arr[lo:].astype(np.float32)
+        v_nat = np.empty((x.shape[0], n_kv, 512), dtype=np.float32)
+        v_nat[:, :, 0:64] = x[:, :, 512:576]
+        v_nat[:, :, 64:256] = x[:, :, 128:320]
+        v_nat[:, :, 256:320] = x[:, :, 576:640]
+        v_nat[:, :, 320:512] = x[:, :, 320:512]
+        lid = layer_ids[idx] if idx < len(layer_ids) else idx
+        out[int(lid)] = v_nat
+    return out
+
+
+def fit_isotropic_full_mla_basis(
+    vcur_by_layer: dict[int, np.ndarray],
+    rank: int = 512,
+    balance: str = "hadamard",
+    rope_dims: int = 128,
+) -> dict[str, Any]:
+    """Law XIX: Fit Full-Value Joint Post-Hoc MLA Basis with Static Isotropic Hadamard Balancing.
+
+    Fits orthonormal U_r ([H_kv * 512, rank]) on natural pre-RoPE V_cur ([V_nope | V_rsrc]) across all
+    KV heads, then statically right-multiplies by Sylvester H_r (U_iso = U_r @ H_r) so latent coordinates
+    c_t = U_iso^T v_t are simultaneously a 2.67x-4.00x MLA latent AND block-isotropic (blkRMS ~ 1.05x)
+    for phase_q2 / phase_e8 quantization at ZERO extra runtime FLOPs.
+    """
+    if rank <= 0 or rank % 64 != 0:
+        raise ValueError(f"rank must be a positive multiple of 64, got {rank}")
+    first = next(iter(vcur_by_layer.values()))
+    n_kv = int(first.shape[1])
+    head_dim = int(first.shape[2])
+    if head_dim != 512:
+        raise ValueError(f"Expected Gemma 4 global head_dim=512, got {head_dim}")
+    total_dim = n_kv * head_dim
+    if rank > total_dim:
+        raise ValueError(f"rank={rank} exceeds total_dim={total_dim}")
+
+    if balance == "hadamard":
+        if (rank & (rank - 1)) == 0:
+            rot = make_sylvester_hadamard(rank)
+        else:
+            rng = np.random.default_rng(1337)
+            g = rng.standard_normal((rank, rank)).astype(np.float32)
+            rot, _ = np.linalg.qr(g)
+            rot = rot.astype(np.float32)
+    elif balance == "none":
+        rot = np.eye(rank, dtype=np.float32)
+    else:
+        raise ValueError(f"Unsupported balance mode: {balance}")
+
+    layers_out: dict[int, dict[str, Any]] = {}
+    for lid in sorted(vcur_by_layer.keys()):
+        v = vcur_by_layer[lid].reshape(-1, total_dim).astype(np.float64)
+        cov = (v.T @ v) / float(max(1, v.shape[0]))
+        evals, evecs = np.linalg.eigh(cov)
+        order = np.argsort(evals)[::-1]
+        evals = np.maximum(evals[order], 0.0)
+        u_raw = evecs[:, order[:rank]].astype(np.float32)
+        u_iso = (u_raw @ rot).astype(np.float32)
+
+        # Pre-split GPU-ready matrices in exact GGML row-major layout:
+        # u_enc: [rank, H*512]     -> GGML {H*512, rank}
+        # u_q:   [H, rank, 384]    -> GGML {384, rank, H}   (NoPE dims [64..255, 320..511])
+        # u_out: [H, 512, rank]    -> GGML {rank, 512, H}
+        u_enc = np.ascontiguousarray(u_iso.T)
+        u_h = u_iso.reshape(n_kv, head_dim, rank)
+        u_h_nope = np.concatenate([u_h[:, 64:256, :], u_h[:, 320:512, :]], axis=1)  # [H, 384, rank]
+        u_q = np.ascontiguousarray(u_h_nope.transpose(0, 2, 1))
+        u_out = np.ascontiguousarray(u_h)
+
+        # Diagnostics on calibration set
+        v32 = vcur_by_layer[lid].reshape(-1, total_dim).astype(np.float32)
+        c_raw = v32 @ u_raw
+        c_iso = v32 @ u_iso
+        nb = rank // 64
+        rms_raw = np.sqrt(np.mean(c_raw.reshape(-1, nb, 64) ** 2, axis=(0, 2))) + 1e-12
+        rms_iso = np.sqrt(np.mean(c_iso.reshape(-1, nb, 64) ** 2, axis=(0, 2))) + 1e-12
+        var_explained = float(np.sum(evals[:rank]) / (np.sum(evals) + 1e-12))
+
+        layers_out[int(lid)] = {
+            "layer_id": int(lid),
+            "u_enc": u_enc,
+            "u_q": u_q,
+            "u_out": u_out,
+            "var_explained": round(var_explained, 6),
+            "blk_rms_ratio_raw": round(float(rms_raw.max() / rms_raw.min()), 4),
+            "blk_rms_ratio_iso": round(float(rms_iso.max() / rms_iso.min()), 4),
+        }
+
+    return {
+        "n_head_kv": n_kv,
+        "head_dim": head_dim,
+        "rope_dims": int(rope_dims),
+        "rank": int(rank),
+        "balance": balance,
+        "layers": layers_out,
+    }
+
+
+def save_phasemla_basis(
+    basis: dict[str, Any],
+    path: str | Path,
+    dtype: str = "f16",
+) -> dict[str, Any]:
+    """Serialize Post-Hoc MLA basis into zero-pickle SHA-256 verified PHMLA100 binary for llama.cpp."""
+    if dtype == "f16":
+        dtype_code = 1
+        np_dt = np.float16
+    elif dtype == "f32":
+        dtype_code = 0
+        np_dt = np.float32
+    else:
+        raise ValueError(f"Unsupported dtype: {dtype}")
+
+    layers = basis["layers"]
+    layer_ids = sorted(layers.keys())
+    chunks: list[bytes] = []
+    for lid in layer_ids:
+        rec = layers[lid]
+        chunks.append(struct.pack("<i", int(lid)))
+        chunks.append(np.ascontiguousarray(rec["u_enc"].astype(np_dt)).tobytes())
+        chunks.append(np.ascontiguousarray(rec["u_q"].astype(np_dt)).tobytes())
+        chunks.append(np.ascontiguousarray(rec["u_out"].astype(np_dt)).tobytes())
+
+    payload = b"".join(chunks)
+    digest = hashlib.sha256(payload).digest()
+    header = struct.pack(
+        "<8sIIIIIII32s",
+        PHASEMLA_MAGIC,
+        PHASEMLA_VERSION,
+        len(layer_ids),
+        int(basis["n_head_kv"]),
+        int(basis["head_dim"]),
+        int(basis["rope_dims"]),
+        int(basis["rank"]),
+        dtype_code,
+        digest,
+    )
+    assert len(header) == 68
+    out_path = Path(path)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_bytes(header + payload)
+    return {
+        "path": str(out_path),
+        "n_bytes": len(header) + len(payload),
+        "n_layers": len(layer_ids),
+        "layer_ids": layer_ids,
+        "dtype": dtype,
+        "payload_sha256": digest.hex(),
+    }
+
+
+def load_phasemla_basis(path: str | Path) -> dict[str, Any]:
+    """Load and SHA-256 verify a PHMLA100 binary basis file."""
+    raw = Path(path).read_bytes()
+    if len(raw) < 68:
+        raise ValueError("PHMLA100 file too short")
+    magic, version, n_layers, n_kv, head_dim, rope_dims, rank, dtype_code, digest = struct.unpack_from(
+        "<8sIIIIIII32s", raw, 0
+    )
+    if magic != PHASEMLA_MAGIC:
+        raise ValueError(f"Bad PHMLA100 magic: {magic!r}")
+    if version != PHASEMLA_VERSION:
+        raise ValueError(f"Unsupported PHMLA version: {version}")
+    payload = raw[68:]
+    actual = hashlib.sha256(payload).digest()
+    if actual != digest:
+        raise ValueError("PHMLA100 SHA-256 integrity verification failed")
+
+    np_dt = np.float16 if dtype_code == 1 else np.float32
+    esize = 2 if dtype_code == 1 else 4
+    nope_dims = head_dim - rope_dims
+
+    off = 0
+    layers: dict[int, dict[str, np.ndarray]] = {}
+    for _ in range(n_layers):
+        (lid,) = struct.unpack_from("<i", payload, off)
+        off += 4
+        n_enc = rank * head_dim * n_kv
+        u_enc = np.frombuffer(payload, dtype=np_dt, count=n_enc, offset=off).reshape(rank, head_dim * n_kv).copy()
+        off += n_enc * esize
+        n_q = n_kv * rank * nope_dims
+        u_q = np.frombuffer(payload, dtype=np_dt, count=n_q, offset=off).reshape(n_kv, rank, nope_dims).copy()
+        off += n_q * esize
+        n_out = n_kv * head_dim * rank
+        u_out = np.frombuffer(payload, dtype=np_dt, count=n_out, offset=off).reshape(n_kv, head_dim, rank).copy()
+        off += n_out * esize
+        layers[int(lid)] = {"u_enc": u_enc, "u_q": u_q, "u_out": u_out}
+
+    if off != len(payload):
+        raise ValueError(f"Trailing bytes in PHMLA100 payload: {len(payload) - off}")
+
+    return {
+        "version": int(version),
+        "n_head_kv": int(n_kv),
+        "head_dim": int(head_dim),
+        "rope_dims": int(rope_dims),
+        "rank": int(rank),
+        "dtype": "f16" if dtype_code == 1 else "f32",
+        "payload_sha256": digest.hex(),
+        "layers": layers,
     }
