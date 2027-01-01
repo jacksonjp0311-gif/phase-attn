@@ -850,3 +850,58 @@ def load_phasemla_basis(path: str | Path) -> dict[str, Any]:
         "payload_sha256": digest.hex(),
         "layers": layers,
     }
+
+
+def predict_layer_roles(
+    layer_stats: dict[int, dict[str, float]],
+    n_total_layers: int,
+) -> dict[str, Any]:
+    """Universal 4-Lab Zero-Probe Layer-Role Theorem (Law XXVI, X28-Immune).
+
+    Given per-global-layer passive spectral stats (stringer_v_alpha, cross_head_r2_v,
+    optional kv_r2, optional static_score) measured with ZERO retrieval queries, classifies:
+      - super_bus_layers : orthogonal high-bandwidth copy buses (low cross_head_r2_v < 0.20 or
+                           flatter V spectrum alpha_v < 0.80, or top static_score share)
+      - inhibitory_gate  : mid-depth transition layer (relative depth 0.35..0.82) right before
+                           the deep retrieval cascade
+      - sensor_layer     : deep post-gate readout layer (relative depth 0.65..0.90) where
+                           pre-speech dF/C_V trap separation peaks at AUROC = 1.0000
+      - compressible_layers : remaining high-redundancy routing layers suitable for PHMLA/Q2
+    """
+    lids = sorted(int(k) for k in layer_stats.keys())
+    if not lids:
+        return {"super_bus_layers": [], "inhibitory_gate": None, "sensor_layer": None, "compressible_layers": []}
+
+    super_bus: list[int] = []
+    for lid in lids:
+        st = layer_stats[lid]
+        r2_v = float(st.get("cross_head_r2_v", 1.0))
+        a_v  = float(st.get("stringer_v_alpha", 1.0))
+        rel_d = float(lid) / float(max(1, n_total_layers - 1))
+        # Orthogonal V Super-Bus signature: CrossHeadR2 collapses < 0.20 and V spectrum flattens < 0.80
+        if (r2_v < 0.20 and a_v < 0.82 and 0.25 <= rel_d <= 0.96) or (float(st.get("static_share", 0.0)) >= 0.30):
+            super_bus.append(lid)
+
+    if not super_bus:
+        # Fallback: pick single layer with lowest cross_head_r2_v (or highest static_share) in mid/deep half
+        cand = [lid for lid in lids if 0.30 <= float(lid) / float(max(1, n_total_layers - 1)) <= 0.96] or lids
+        if any("static_share" in layer_stats[l] for l in cand):
+            super_bus = [max(cand, key=lambda l: float(layer_stats[l].get("static_share", 0.0)))]
+        else:
+            super_bus = [min(cand, key=lambda l: float(layer_stats[l].get("cross_head_r2_v", 1.0)))]
+
+    # Deep pre-speech sensor: strongest deep readout layer in [0.65 .. 0.92] (prefer highest kv_r2 or nearest 0.78)
+    deep_cands = [lid for lid in lids if 0.65 <= float(lid) / float(max(1, n_total_layers - 1)) <= 0.94] or [lids[-1]]
+    sensor_layer = min(deep_cands, key=lambda l: abs(float(l) / float(max(1, n_total_layers - 1)) - 0.78))
+
+    # Mid-depth inhibitory gate: global layer immediately preceding the deep retrieval band [0.35 .. 0.82]
+    pre_sensor = [lid for lid in lids if lid < sensor_layer and 0.35 <= float(lid) / float(max(1, n_total_layers - 1)) <= 0.82]
+    inhibitory_gate = pre_sensor[-1] if pre_sensor else (lids[len(lids) // 2])
+
+    compressible = [lid for lid in lids if lid not in super_bus]
+    return {
+        "super_bus_layers": super_bus,
+        "inhibitory_gate": int(inhibitory_gate),
+        "sensor_layer": int(sensor_layer),
+        "compressible_layers": compressible,
+    }

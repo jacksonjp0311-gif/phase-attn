@@ -630,11 +630,13 @@ def compose_pure_nope_iswa_cartridges(
     n_head_kv: int = 2,
     head_dim: int = 128,
     swa_freq_base: float = 500_000.0,
+    swa_neutral_slot: ISWASlotState | None = None,
 ) -> ISWASlotState:
     """Compose two frozen Pure-NoPE ISWA cartridges (e.g., Meta Muse-Glimmer) with ZERO global RoPE rotation.
 
-    All global layers (100% Pure NoPE) are concatenated via pure byte memcpy; only the tiny SWA tail
-    (<= n_swa cells) receives an exact LLAMA_ROPE_TYPE_NORM U(1) RoPE phase shift.
+    All global layers (100% Pure NoPE) are concatenated via pure byte memcpy.
+    When swa_neutral_slot is provided (Law XXVI X27-Commute), the SWA tail is replaced with that neutral
+    delimiter/anchor SWA state shifted to the end of the merged sequence, eliminating Mind-B SWA recency capture.
     """
     a_base = slot_a.kv_base
     b_base = _slice_kv_block(slot_b.kv_base, skip_b_prefix)
@@ -664,31 +666,32 @@ def compose_pure_nope_iswa_cartridges(
         v_layers=v_layers_ab,
     )
 
-    swa_b = slot_b.kv_swa
-    swa_shift = len(tokens_ab) - len(slot_b.tokens)
+    swa_src = swa_neutral_slot.kv_swa if swa_neutral_slot is not None else slot_b.kv_swa
+    swa_src_len = len(swa_neutral_slot.tokens) if swa_neutral_slot is not None else len(slot_b.tokens)
+    swa_shift = len(tokens_ab) - swa_src_len
     swa_k_shifted = [
         (
             kt,
             ks,
             shift_swa_rope_norm_f16(
-                kd, swa_b.cell_count, ks, delta_pos=swa_shift, n_head_kv=n_head_kv, head_dim=head_dim, freq_base=swa_freq_base
+                kd, swa_src.cell_count, ks, delta_pos=swa_shift, n_head_kv=n_head_kv, head_dim=head_dim, freq_base=swa_freq_base
             )
-            if (swa_shift != 0 and swa_b.cell_count > 0 and kt == GGML_TYPE_F16)
+            if (swa_shift != 0 and swa_src.cell_count > 0 and kt == GGML_TYPE_F16)
             else kd,
         )
-        for (kt, ks, kd) in swa_b.k_layers
+        for (kt, ks, kd) in swa_src.k_layers
     ]
     kv_swa_ab = KVCacheBlock(
-        n_stream=swa_b.n_stream,
-        cell_count=swa_b.cell_count,
-        pos=(swa_b.pos + swa_shift).astype(np.int32),
-        seq_ids=swa_b.seq_ids.copy(),
-        v_trans=swa_b.v_trans,
-        n_layer=swa_b.n_layer,
-        n_rot_k=swa_b.n_rot_k,
-        n_rot_v=swa_b.n_rot_v,
+        n_stream=swa_src.n_stream,
+        cell_count=swa_src.cell_count,
+        pos=(swa_src.pos + swa_shift).astype(np.int32),
+        seq_ids=swa_src.seq_ids.copy(),
+        v_trans=swa_src.v_trans,
+        n_layer=swa_src.n_layer,
+        n_rot_k=swa_src.n_rot_k,
+        n_rot_v=swa_src.n_rot_v,
         k_layers=swa_k_shifted,
-        v_layers=list(swa_b.v_layers),
+        v_layers=list(swa_src.v_layers),
     )
 
     return ISWASlotState(
@@ -697,6 +700,60 @@ def compose_pure_nope_iswa_cartridges(
         tokens=tokens_ab,
         kv_base=kv_base_ab,
         kv_swa=kv_swa_ab,
+    )
+
+
+def stamp_pure_nope_temporal_rank1(
+    slot: ISWASlotState,
+    span_ranges: list[tuple[int, int, float]],
+    k_time_dirs: list[np.ndarray],
+    v_time_dirs: list[np.ndarray],
+) -> ISWASlotState:
+    """Stamp rank-1 Pure-NoPE K+V Time-Cell coordinates onto specified cell spans (Law XXVI X27-Temporal).
+
+    Each tuple (c_start, c_end, delta_t) adds delta_t * u_k[l] and delta_t * u_v[l] along the calibrated
+    rank-1 dK/d(ln pos) and dV/d(ln pos) axes for FP16 global cells [c_start, c_end).
+    """
+    base = slot.kv_base
+    n_cells = base.cell_count
+    new_k = []
+    new_v = []
+    for li, ((kt, ks, kd), (vt, vs, vd)) in enumerate(zip(base.k_layers, base.v_layers)):
+        assert kt == GGML_TYPE_F16 and vt == GGML_TYPE_F16, "Rank-1 temporal stamping expects FP16 global layers"
+        dk = ks // 2
+        dv = vs // 2
+        ka = np.frombuffer(kd, dtype=np.float16).reshape(n_cells, dk).astype(np.float32).copy()
+        va = np.frombuffer(vd, dtype=np.float16).reshape(n_cells, dv).astype(np.float32).copy()
+        uk = np.asarray(k_time_dirs[li], dtype=np.float32).reshape(dk)
+        uv = np.asarray(v_time_dirs[li], dtype=np.float32).reshape(dv)
+        for c0, c1, dt in span_ranges:
+            c0_c = max(0, min(n_cells, int(c0)))
+            c1_c = max(c0_c, min(n_cells, int(c1)))
+            if c1_c <= c0_c or dt == 0.0:
+                continue
+            ka[c0_c:c1_c] += float(dt) * uk[None, :]
+            va[c0_c:c1_c] += float(dt) * uv[None, :]
+        new_k.append((kt, ks, ka.astype(np.float16).tobytes()))
+        new_v.append((vt, vs, va.astype(np.float16).tobytes()))
+
+    kv_base_new = KVCacheBlock(
+        n_stream=base.n_stream,
+        cell_count=base.cell_count,
+        pos=base.pos.copy(),
+        seq_ids=base.seq_ids.copy(),
+        v_trans=base.v_trans,
+        n_layer=base.n_layer,
+        n_rot_k=base.n_rot_k,
+        n_rot_v=base.n_rot_v,
+        k_layers=new_k,
+        v_layers=new_v,
+    )
+    return ISWASlotState(
+        magic=slot.magic,
+        version=slot.version,
+        tokens=list(slot.tokens),
+        kv_base=kv_base_new,
+        kv_swa=slot.kv_swa,
     )
 
 

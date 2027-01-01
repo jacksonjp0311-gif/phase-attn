@@ -1,8 +1,12 @@
-# PhaseAttn v15.0 Native `llama.cpp` Vulkan KV Cache Patch (`The Physics of Intelligence`: Laws I-XXIII, Universal Non-`K=V` `PHMLA200`, Vulkan Tiled `MMVQ`, & Roofline `DFlash-2`)
+# PhaseAttn v16.0 Native `llama.cpp` Vulkan Patch (`The Physics of Intelligence`: Laws I-XXVI, `O(N)` Bilinear Cumulant Sparse Attention, `PhaseWeight H64`, & Live Pre-Speech Immune Gate)
 
-This directory contains the self-contained patch against upstream `ggml-org/llama.cpp` (`commit 1579b0254`) implementing **PhaseAttn Engine v15.0** (`phaseattn_llamacpp_vulkan_v15_1579b0254.patch`, `7,473` lines, `378,809` bytes) across CPU (`ggml-base`/`ggml-cpu`) and GPU (`ggml-vulkan`):
+This directory contains the self-contained patch against upstream `ggml-org/llama.cpp` (`commit 1579b0254`) implementing **PhaseAttn Engine v16.0** (`phaseattn_llamacpp_vulkan_v16_1579b0254.patch`, `8,712` lines, `454,643` bytes) across CPU (`ggml-base`/`ggml-cpu`) and GPU (`ggml-vulkan`):
 
-- **NEW in v15.0 (`PhaseGlimmer`) - Universal Non-`K=V` Unified `[K|V]` True MLA (`PHMLA200`), Vulkan Tiled `MMVQ`, SIMD Tile-Boundary Live-EMA Roofline `DFlash-2`, & Pure-NoPE Live Steering:**
+- **NEW in v16.0 (Laws XXIV-XXVI) - `O(N)` Live Vulkan Bilinear Cumulant Sparse Attention, `PhaseWeight` `H64` + Native `dp4a` `MMVQ`/`MMVQ_ID`, & Live Pre-Speech Immune Speculation Gate:**
+  - **Law XXIV Live Vulkan Block-64 Bilinear Cumulant Sparse Attention (`PHASEATTN_MULTIPOLE=64`, `PHASEATTN_MULTIPOLE_MODE=cumulant|centroid|cauchy`):** Zero-leaf GPU Block-64 cumulant routing (`mu_B @ q + 0.5 * v_B @ q^2`, `0` CPU graph splits across `4,083` Vulkan nodes, `2.2 ms` router across 13 global layers = `0.04%` of a 512-tok ubatch) wired into both standard and Biphasic FP16 Frontier FlashAttention with hardware `MASK_OPT_ALL_NEG_INF` skipping. Unlocks the first live **`241,162`-token (`256K`) vault on `Muse-Glimmer-30B` (`10/10` grounded, `5/5` traps, `191.3 tok/s`, `11.05 t/s` decode, `98.3%` blocks skipped)**, **`2.68x` faster 120K prefill** (`568.9s vs 1526.4s`, `10/10 + 5/5`), and on **`Gemma 4 26B-A4B` at `116.5K`** achieves **`8.34x` faster prefill (`1821.7s -> 218.3s`, `533.8 tok/s`), `1.48x` faster decode (`29.17 t/s`), AND `+20%` higher accuracy than dense (`7/10 vs 5/10`)**.
+  - **Law XXV `PhaseWeight` `H64` Gauge Rotation + Native Vulkan `dp4a` `MMVQ`/`MMVQ_ID` (`PHASEATTN_PW_H64=1`):** Auto-wires native Vulkan register-butterfly `fwht.comp` for all `GGML_TYPE_PHASE_Q3`, `GGML_TYPE_PHASE_Q2`, and `GGML_TYPE_PHASE_E8` weight tensors, backed by new `dequant_phase_{q3,q2,e8}.comp`, native `dp4a` `mul_mat_vec_phase_*_q8_1_f32` / `mul_mat_vec_id_phase_*_q8_1_f32`, and CPU `ggml_vec_dot_phase_*_f32` kernels. Cuts `LFM3-1.7B` `phase_q3` PPL **`4.96x` (`202.08 -> 40.74`)**, shrinks `Gemma 4 26B` **`-29.9%` (`15.78 -> 11.06 GiB`) while beating `UD-Q4_K_M` on `CODE-EXEC-24` (`22/24 vs 21/24`, `40.97 t/s`)**, and shrinks `Muse-Glimmer-30B` **`-20.7%` (`14.61 -> 11.59 GiB`) tying `UD-Q4_K_XL` (`22/24`) at `31.37 t/s` (`+23.4%` faster with `DFlash-2`)**.
+  - **Law XXVI Live Pre-Speech Immune Speculation Gate (`PHASEATTN_IMMUNE_GATE=<layer>:<df|cv>:<thresh>:<lt|gt>`):** Atomic pre-speech trap gate in `llama-context.cpp` + `common/speculative.cpp` (`llama_phase_immune_status() == 2` skips speculative drafting). On 30K `Muse-Glimmer-30B + DFlash-2` (`39:df:0.50:lt`), achieves **`1.0000` AUROC (`TP=10, FP=0`), `0.0%` grounded overhead (`251 -> 251` drafts), and `-100.0%` wasted trap drafts (`70 -> 0`)** strictly before Token #0 (`G=10/10, T=10/10`). Backed by Receipt #20 (`bcdb5e0c051e3b56...`) and 12-page Monograph v7.
+- **v15.0 (`PhaseGlimmer`) - Universal Non-`K=V` Unified `[K|V]` True MLA (`PHMLA200`), Vulkan Tiled `MMVQ`, SIMD Tile-Boundary Live-EMA Roofline `DFlash-2`, & Pure-NoPE Live Steering:**
   - **Universal Non-`K=V` `PHMLA200` Codec (`PHASEATTN_MLA_BASIS=<path.phasemla>`):** Extends zero-decompression Matrix-Absorbed Vulkan FlashAttention to standard transformers with independent `W_K` and `W_V` (`Meta Muse-Glimmer-1.5-30B` 13 Pure-NoPE global layers) by jointly projecting `[K | V] -> c_t` (`r=256`, offline static `H_r` balancing) with separate absorbed query/output maps `U_q, U_out`. Cuts **`1,048,576`-token (`1M`) global KV `14.22x` (`13.000 GiB -> 0.914 GiB` glb / `0.933 GiB` tot, live `rc=0`)**, holds **`40/40` exact recall + `20/20` traps across `16K..120K` (`8.74 t/s` @ `118.2K`)**, and scores **`23/24` (`95.8%`) on blind `CODE-EXEC-24`** (beating Stock FP16 `21/24`).
   - **Vulkan Tiled `MMVQ` (`PHASEATTN_VK_TILED_MMVQ=24` in `ggml-vulkan.cpp`):** Fixes the AMD RDNA 3/3.5 `9 <= N <= 24` `coopmat MMQ` slowdown cliff by quantizing `src1` to `Q8_1_x4` once and dispatching `ceil(N/8)` concurrent 8-col `MMVQ` slices with zero intermediate barriers (`llama-bench` **`pp12: 29.75 -> 57.40 t/s` `1.93x`**, **`pp16: 39.02 -> 63.96 t/s` `1.64x`**, `pp24: 58.74 -> 67.21 t/s` `1.14x`), restoring `N=1` dot-product parity.
   - **Law XXII Zero-Waste Selective Feature Injection & SIMD Tile-Boundary Live-EMA Roofline `DFlash-2` (`PHASEATTN_DFLASH_TREE=auto`, `PHASEATTN_DFLASH_LINEAR_AUTO=1`):** Replaces stock fixed-`N=16` drafting (`5.80 t/s`, `0.61x` slower than base `9.47 t/s`) with live-EMA tile-boundary roofline selection over `{1, 4, 8, 16, 24}` plus multi-branch Lattice-Tree support (`+21.6%` accepted length, `159` branch hits @ `N=24`), hitting **`20.25 t/s` chat (`3.49x` vs stock `DFlash-2`)**, **`22.21 t/s` at `32K` depth** (`10/10 + 5/5`), and **`35.82 t/s` across blind `CODE-EXEC-24` (`186.1s` vs `838.1s` FP16 = `4.50x` wall speedup, identical `23/24`)**.
@@ -24,16 +28,33 @@ This directory contains the self-contained patch against upstream `ggml-org/llam
 - **Branchless `2 KB` Packed `int8x4` $E_8$ Vulkan LUT (`types.glsl`):** `2,048`-byte L0 constant-cache table (`max_err = 1.19e-09`), `2.10x` 32K decode speedup (`3.18 -> 6.67 t/s` on 31B), underpinned by exact `H64` $\subset$ $E_8$ Sylvester-Gosset symmetry (`64/64` rows map onto exact Type-B $E_8$ roots).
 - **Breakthrough #6 & #7 Preserved:** Gemma 4 Algebraic `K=V` Fusion (`PHASEATTN_GEMMA4_KEQV=1`, `1.60x` lossless pre-quant cut), Post-Restore Token-#1 Partial FP16 Frontier, `PHASEATTN_SWA_TYPE=phase_q3`, `Qwen4` 8x Compact QSA Indexer (`PHASEATTN_COMPACT_IDX=1`), `PHASEATTN_WATERFILL=qwen4_l35`, `PHASEATTN_V_MEAN_FILE`, KV-invariant LoRA hot-swap, and NVIDIA Vulkan coopmat2 guard.
 
-## Apply & Build (Recommended v15.0 Patch)
+## Apply & Build (Recommended v16.0 Patch)
 
 ```bash
 git clone https://github.com/ggml-org/llama.cpp.git phase-attn-llamacpp
 cd phase-attn-llamacpp
 git checkout 1579b0254
-git apply /path/to/phase-attn/llamacpp/phaseattn_llamacpp_vulkan_v15_1579b0254.patch
+git apply /path/to/phase-attn/llamacpp/phaseattn_llamacpp_vulkan_v16_1579b0254.patch
 
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DGGML_VULKAN=ON
 cmake --build build --target llama-server llama-cli llama-completion llama-perplexity llama-bench phaseattn-compose -j
+```
+
+## NEW: Engine v16.0 `O(N)` 256K Multipole + `PhaseWeight H64` + Live Immune Gate Recipes
+
+```bash
+# 1. Muse-Glimmer-30B Live 256K O(N) Bilinear Cumulant + PHMLA200 + PhaseWeight H64 + DFlash-2 + Live Immune Gate:
+PHASEATTN_MLA_BASIS=./glimmer_mix_r256_iso.phasemla PHASEATTN_FRONTIER=512 PHASEATTN_SWA_TYPE=phase_q3 \
+  PHASEATTN_ARCH_K_GAIN=1.13 PHASEATTN_ARCH_LSE_BIAS=0.0 PHASEATTN_MULTIPOLE=64 PHASEATTN_MULTIPOLE_MODE=cumulant \
+  PHASEATTN_PW_H64=1 PHASEATTN_IMMUNE_GATE=39:df:0.50:lt PHASEATTN_VK_TILED_MMVQ=24 PHASEATTN_DFLASH_LINEAR_AUTO=1 \
+  llama-server -m Muse-Glimmer-30B-PW-Q3-H64-Stein.gguf --spec-type draft-dflash2 \
+  --spec-draft-model dflash-Muse-Glimmer-1.5-30B-Q4_K_M.gguf --spec-draft-n-max 15 --kv-unified \
+  -c 262144 -fa on -ngl 99 -ctk phase_q2 -ctv phase_q2
+
+# 2. Gemma 4 26B-A4B (11.06 GiB PhaseWeight H64+Stein + O(N) Cumulant K=64 -> 8.34x 120K prefill, 22/24 CODE-24!):
+PHASEATTN_FRONTIER=512 PHASEATTN_SWA_TYPE=phase_q3 PHASEATTN_MULTIPOLE=64 PHASEATTN_MULTIPOLE_MODE=cumulant \
+  PHASEATTN_PW_H64=1 llama-server -m Gemma4-26B-A4B-PW-Q3-H64-Stein.gguf \
+  -ngl 99 -fa on -c 131072 -b 512 -ub 512 -ctk phase_q2 -ctv phase_q2 --reasoning-budget 0
 ```
 
 ## NEW: `PhaseGlimmer` 30B Full Stack (`PHMLA200` + Tiled `MMVQ` + Law XXII `DFlash-2`, v15.0)
