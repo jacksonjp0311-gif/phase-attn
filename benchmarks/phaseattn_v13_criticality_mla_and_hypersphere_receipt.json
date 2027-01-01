@@ -1,0 +1,548 @@
+{
+  "schema_version": "phaseattn.v13.criticality_mla_and_hypersphere.v1",
+  "receipt_number": 16,
+  "generated_utc": "2026-12-31T18:50:47Z",
+  "project": "PhaseAttn",
+  "engine_version": "13.0",
+  "base_llamacpp_commit": "1579b0254",
+  "hardware": {
+    "device": "ASUS ROG Flow Z13 (AMD Ryzen AI MAX+ 395)",
+    "gpu": "AMD Radeon 8060S (RDNA 3.5, 64 GB Unified VRAM, Vulkan 1.4)",
+    "os": "Windows 11 Pro"
+  },
+  "engine_v13_patch": {
+    "filename": "phaseattn_llamacpp_vulkan_v13_1579b0254.patch",
+    "bytes": 271539,
+    "lines": 5455,
+    "sha256": "4194d36d8d1562ae39293e8e5525f3ff478bffd74b163cb86b603045f9f8f0d2"
+  },
+  "gate0_engine_v13_upgrades": {
+    "pytest_passed": 36,
+    "single_pass_joint_cv_and_sectors": "llama-graph.cpp emits exact C_V (beta +/- 0.10) alongside all 16 per-head spatial sectors in one forward pass when splits + PHASEATTN_DIAG_CV=1 are active (zero overhead when unset)",
+    "qwen4_native_cv_probe": "src/models/qwen4exp.cpp emits exact pre-speech Specific Heat C_V on all 10 QSA global attention layers under PHASEATTN_DIAG_CV=1",
+    "criticality_module": "python/phase_attn/criticality.py (Stringer criticality fit, Post-Hoc MLA joint vs per-head basis, HSCR hypersphere restoration, unsupervised event-boundary segmentation, per-head spatial JSD bimodality)"
+  },
+  "gate1_law_xvi_zero_train_posthoc_mla_31b": {
+    "cross_head_entanglement_excavation": {
+      "gemma4_31b_heldout_r2_H123_to_H0": {
+        "L17": 0.8484,
+        "L29": 0.7057,
+        "L41": 0.9284,
+        "L47": 0.8356,
+        "L59": 0.9278
+      },
+      "gemma4_31b_cka_peak_L41": 0.866,
+      "gemma4_31b_L59_H1_antipodal_bos_cos": -0.79,
+      "wt2_31b_stringer_L41": {
+        "alpha": 0.9987,
+        "r2": 0.9914,
+        "eff_rank": 207.2,
+        "predicted_sleep_ratio": 2.0
+      }
+    },
+    "vault_tokens": 9045,
+    "live_31b_eval": {
+      "baseline_f16_1536": {
+        "grounded_ok": 10,
+        "trap_ok": 5,
+        "rank": 1536,
+        "dim_cut_x": 1.0,
+        "mean_wt2_var_cap": null,
+        "mean_vnope_rel_l2_err": null,
+        "mean_tps": 7.54
+      },
+      "mla_wt2_r768": {
+        "grounded_ok": 9,
+        "trap_ok": 5,
+        "rank": 768,
+        "dim_cut_x": 2.0,
+        "mean_wt2_var_cap": 0.9864,
+        "mean_vnope_rel_l2_err": 0.188,
+        "mean_tps": 7.6
+      },
+      "perhead_wt2_r768": {
+        "grounded_ok": 1,
+        "trap_ok": 5,
+        "rank": 768,
+        "dim_cut_x": 2.0,
+        "mean_wt2_var_cap": 0.8997,
+        "mean_vnope_rel_l2_err": 0.4165,
+        "mean_tps": 7.57
+      },
+      "mla_wt2_r512": {
+        "grounded_ok": 10,
+        "trap_ok": 5,
+        "rank": 512,
+        "dim_cut_x": 3.0,
+        "mean_wt2_var_cap": 0.9614,
+        "mean_vnope_rel_l2_err": 0.2903,
+        "mean_tps": 7.28
+      },
+      "perhead_wt2_r512": {
+        "grounded_ok": 0,
+        "trap_ok": 5,
+        "rank": 512,
+        "dim_cut_x": 3.0,
+        "mean_wt2_var_cap": 0.8133,
+        "mean_vnope_rel_l2_err": 0.532,
+        "mean_tps": 6.72
+      },
+      "mla_wt2_r384": {
+        "grounded_ok": 3,
+        "trap_ok": 5,
+        "rank": 384,
+        "dim_cut_x": 4.0,
+        "mean_wt2_var_cap": 0.9323,
+        "mean_vnope_rel_l2_err": 0.3661,
+        "mean_tps": 6.56
+      },
+      "perhead_wt2_r384": {
+        "grounded_ok": 0,
+        "trap_ok": 5,
+        "rank": 384,
+        "dim_cut_x": 4.0,
+        "mean_wt2_var_cap": 0.7468,
+        "mean_vnope_rel_l2_err": 0.5981,
+        "mean_tps": 6.04
+      },
+      "mla_wt2_r256": {
+        "grounded_ok": 0,
+        "trap_ok": 5,
+        "rank": 256,
+        "dim_cut_x": 6.0,
+        "mean_wt2_var_cap": 0.8746,
+        "mean_vnope_rel_l2_err": 0.4671,
+        "mean_tps": 6.14
+      },
+      "perhead_wt2_r256": {
+        "grounded_ok": 0,
+        "trap_ok": 5,
+        "rank": 256,
+        "dim_cut_x": 6.0,
+        "mean_wt2_var_cap": 0.6515,
+        "mean_vnope_rel_l2_err": 0.6724,
+        "mean_tps": 7.43
+      },
+      "mla_static_r768": {
+        "grounded_ok": 0,
+        "trap_ok": 5,
+        "rank": 768,
+        "dim_cut_x": 2.0,
+        "mean_wt2_var_cap": null,
+        "mean_vnope_rel_l2_err": 0.6452,
+        "mean_tps": 7.48
+      },
+      "mla_static_r512": {
+        "grounded_ok": 0,
+        "trap_ok": 5,
+        "rank": 512,
+        "dim_cut_x": 3.0,
+        "mean_wt2_var_cap": null,
+        "mean_vnope_rel_l2_err": 0.7513,
+        "mean_tps": 7.44
+      },
+      "mla_static_r384": {
+        "grounded_ok": 0,
+        "trap_ok": 5,
+        "rank": 384,
+        "dim_cut_x": 4.0,
+        "mean_wt2_var_cap": null,
+        "mean_vnope_rel_l2_err": 0.8037,
+        "mean_tps": 7.48
+      }
+    },
+    "honest_subfalsification_x16_weight_vs_act": "Zero-data static GGUF weight SVD collapsed 0/10 (rel_l2=0.645-0.751) because raw W_K is high-rank (er=923-1223); unsupervised activation covariance W_K Sigma_x W_K^T on 9.6K unrelated WikiText-2 tokens unlocks a 3.0x zero-shot Post-Hoc MLA bottleneck hitting 10/10 exact recall and 5/5 traps vs 0/10 for equal-budget independent per-head SVD.",
+    "falsification_gate_X16": {
+      "mla_3x_pass": true,
+      "mla_4x_pass": false,
+      "static_weight_3x_pass": false,
+      "r512_joint_vs_perhead_recall": [
+        10,
+        0
+      ],
+      "r384_joint_vs_perhead_recall": [
+        3,
+        0
+      ],
+      "r512_joint_vs_perhead_rel_err": [
+        0.2903,
+        0.532
+      ],
+      "r512_static_recall": 0,
+      "verdict": "PASS_POSTHOC_MLA_3X_BEATS_PERHEAD"
+    }
+  },
+  "gate2_law_xvii_hypersphere_conservation_and_event_boundaries": {
+    "hypersphere_conservation_law_60k_cpu": {
+      "radius_conserved_decile0_to_9": [
+        30.99,
+        31.06
+      ],
+      "glob_dev_contrast_decay": [
+        29.54,
+        25.41
+      ],
+      "local_contrast_decay": [
+        27.09,
+        24.45
+      ],
+      "squared_semantic_energy_loss_pct": 26.0,
+      "time_cell_growth_L17_508": [
+        -1.12,
+        -6.97
+      ],
+      "time_cell_growth_L23_193": [
+        -1.67,
+        1.78
+      ]
+    },
+    "part2a_hscr_39k_live": {
+      "baseline": {
+        "grounded_ok": 8,
+        "trap_ok": 10,
+        "mean_fact_l23_cv": 6.66,
+        "mean_trap_l23_cv": 8.67
+      },
+      "contrast_inflate_a0.25": {
+        "grounded_ok": 8,
+        "trap_ok": 10,
+        "mean_fact_l23_cv": 6.53,
+        "mean_trap_l23_cv": 8.52
+      },
+      "contrast_inflate_a0.50": {
+        "grounded_ok": 8,
+        "trap_ok": 10,
+        "mean_fact_l23_cv": 6.41,
+        "mean_trap_l23_cv": 8.39
+      },
+      "contrast_inflate_a0.75": {
+        "grounded_ok": 8,
+        "trap_ok": 10,
+        "mean_fact_l23_cv": 6.3,
+        "mean_trap_l23_cv": 8.26
+      },
+      "contrast_inflate_a1.00": {
+        "grounded_ok": 8,
+        "trap_ok": 10,
+        "mean_fact_l23_cv": 6.2,
+        "mean_trap_l23_cv": 8.07
+      },
+      "drift_recenter_a0.25": {
+        "grounded_ok": 7,
+        "trap_ok": 10,
+        "mean_fact_l23_cv": 5.37,
+        "mean_trap_l23_cv": 7.47
+      },
+      "drift_recenter_a0.50": {
+        "grounded_ok": 7,
+        "trap_ok": 10,
+        "mean_fact_l23_cv": 4.37,
+        "mean_trap_l23_cv": 6.57
+      },
+      "drift_recenter_a0.75": {
+        "grounded_ok": 5,
+        "trap_ok": 10,
+        "mean_fact_l23_cv": 4.25,
+        "mean_trap_l23_cv": 6.06
+      },
+      "drift_recenter_a1.00": {
+        "grounded_ok": 1,
+        "trap_ok": 10,
+        "mean_fact_l23_cv": 4.75,
+        "mean_trap_l23_cv": 5.84
+      },
+      "both_a0.25": {
+        "grounded_ok": 7,
+        "trap_ok": 10,
+        "mean_fact_l23_cv": 5.3,
+        "mean_trap_l23_cv": 7.35
+      },
+      "both_a0.50": {
+        "grounded_ok": 7,
+        "trap_ok": 10,
+        "mean_fact_l23_cv": 4.26,
+        "mean_trap_l23_cv": 6.38
+      },
+      "both_a0.75": {
+        "grounded_ok": 2,
+        "trap_ok": 10,
+        "mean_fact_l23_cv": 4.13,
+        "mean_trap_l23_cv": 5.83
+      },
+      "both_a1.00": {
+        "grounded_ok": 2,
+        "trap_ok": 10,
+        "mean_fact_l23_cv": 4.58,
+        "mean_trap_l23_cv": 5.61
+      }
+    },
+    "value_space_immutability_law_x17_hscr": "Direct KV-side V_nope drift recentering degraded recall 8/10 -> 1/10 because V_nope is simultaneously the W_O value readout space in K=V models, while contrast_inflate held 8/10 without healing fact_07. Proves steering must remain Query-side (Law XV) or verbatim-preserving RG Sleep (Law XI).",
+    "part2b_hippocampal_event_boundaries_26k_wt2": {
+      "n_true_wiki_headers": 129,
+      "n_detected_boundaries": 39,
+      "aligned_within_64tok": 34,
+      "alignment_pct": 87.2,
+      "stringer_L23": {
+        "alpha": 0.9916,
+        "r2": 0.9943,
+        "eff_rank": 166.08,
+        "predicted_sleep_ratio": 2.0
+      },
+      "31b_boundary_timecell_jump_x": 3.07,
+      "31b_L29_L47_boundary_sync_r": 0.948,
+      "sleep_runs": {
+        "uniform_4x": {
+          "grounded_ok": 7,
+          "trap_ok": 10,
+          "actual_ratio": 3.68,
+          "n_out": 7123,
+          "mean_fact_l23_cv": 5.88,
+          "mean_trap_l23_cv": 7.269
+        },
+        "boundary_4x": {
+          "grounded_ok": 7,
+          "trap_ok": 10,
+          "actual_ratio": 3.69,
+          "n_out": 7091,
+          "mean_fact_l23_cv": 5.814,
+          "mean_trap_l23_cv": 7.226
+        },
+        "uniform_8x": {
+          "grounded_ok": 7,
+          "trap_ok": 10,
+          "actual_ratio": 6.75,
+          "n_out": 3877,
+          "mean_fact_l23_cv": 5.2,
+          "mean_trap_l23_cv": 6.61
+        },
+        "boundary_8x": {
+          "grounded_ok": 7,
+          "trap_ok": 10,
+          "actual_ratio": 6.8,
+          "n_out": 3851,
+          "mean_fact_l23_cv": 5.218,
+          "mean_trap_l23_cv": 6.503
+        }
+      }
+    },
+    "falsification_gate_X17": {
+      "hscr_pass": false,
+      "best_hscr_tag": "39k_contrast_inflate_a0.25",
+      "best_hscr_grounded": 8,
+      "best_hscr_traps": 10,
+      "boundary_pass": true,
+      "alignment_pct": 87.2,
+      "verdict": "PARTIAL_BOUNDARY_CONFIRMED_X17_HSCR_FALSIFIED"
+    }
+  },
+  "gate3_law_xviii_large_n_confabulation_tomography": {
+    "part3a_fresh_22p5k_fp16_34queries": {
+      "n_tokens": 22504,
+      "counts": {
+        "clean_ok": 23,
+        "type2_confab": 0,
+        "type1_melt": 1,
+        "trap_ok": 10,
+        "trap_total": 10
+      },
+      "traps_cv_auroc": 1.0,
+      "clean_12_mean_cv23": 5.6421,
+      "nearmiss_12_mean_cv23": 6.2894,
+      "trap_10_mean_cv23": 8.4746,
+      "clean_12_mean_jsd23": 0.0295,
+      "nearmiss_12_mean_jsd23": 0.0405,
+      "pair01_melt_had_lowest_hm12": 0.29
+    },
+    "part3b_63p6k_4mind_collision_17queries": {
+      "counts": {
+        "clean_ok": 5,
+        "type2_confab": 7,
+        "trap_ok": 5
+      },
+      "traps_cv_auroc": 1.0,
+      "auroc_type2_vs_clean": {
+        "l23_cv": 0.6,
+        "global_cv": 0.8286,
+        "l23_jsd": 0.4571,
+        "l17_jsd": 0.4286,
+        "global_jsd": 0.3286,
+        "l23_split": 0.2571,
+        "global_split": 0.2857,
+        "l23_comp": 0.5286,
+        "global_comp": 0.7714,
+        "l23_hm12": 0.4286,
+        "global_hm12": 0.4286
+      },
+      "cure_blind_top1": "1/7",
+      "cure_stolen_mind": "2/7"
+    },
+    "triple_validated_cv_traps_71_queries": "Pre-speech C_V(L23) trap detection achieved 1.0000 AUROC across 39.3K FP16 (20q), 22.5K FP16 (34q), and 63.6K 4-Mind phase_q2 (17q) = 71/71 blind queries.",
+    "falsification_gate_X18": {
+      "traps_cv_auroc_22k_and_63k": [
+        1.0,
+        1.0
+      ],
+      "type2_best_feature_63k": "global_cv",
+      "type2_best_auroc_63k": 0.8286,
+      "type2_global_comp_auroc_63k": 0.7714,
+      "perhead_jsd_auroc_63k": 0.4571,
+      "verdict": "PARTIAL_GLOBAL_CV_083_TRAPS_100_X18_JSD_FALSIFIED (per-head JSD falsified at 0.457 because confabulating heads lock unanimously onto the wrong mind; all-layer global_cv achieves 0.8286 and global_comp 0.7714 on N=7 vs N=5, while C_V traps hit 1.0000 across all 71 queries)"
+    }
+  },
+  "gate4_cross_family_universality_qwen4_35b": {
+    "model": "Qwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf",
+    "part4a_wt2_8k_manifold": {
+      "n_tokens": 8192,
+      "n_global_layers": 10,
+      "layers": {
+        "L3": {
+          "V_stringer_alpha": 0.8528,
+          "V_stringer_r2": 0.9797,
+          "V_eff_rank": 169.59,
+          "Knope_stringer_alpha": 0.7665,
+          "Knope_stringer_r2": 0.9658,
+          "V_max_time_cell_r": 0.7117,
+          "V_n_time_cells_gt50": 4,
+          "V_cross_head_r2": 0.5248,
+          "V_bos_body_cos": 0.4037
+        },
+        "L7": {
+          "V_stringer_alpha": 0.8304,
+          "V_stringer_r2": 0.9918,
+          "V_eff_rank": 181.98,
+          "Knope_stringer_alpha": 0.7681,
+          "Knope_stringer_r2": 0.9948,
+          "V_max_time_cell_r": 0.6649,
+          "V_n_time_cells_gt50": 2,
+          "V_cross_head_r2": 0.577,
+          "V_bos_body_cos": 0.4173
+        },
+        "L11": {
+          "V_stringer_alpha": 0.9706,
+          "V_stringer_r2": 0.9754,
+          "V_eff_rank": 152.98,
+          "Knope_stringer_alpha": 1.0411,
+          "Knope_stringer_r2": 0.9956,
+          "V_max_time_cell_r": 0.5317,
+          "V_n_time_cells_gt50": 1,
+          "V_cross_head_r2": 0.685,
+          "V_bos_body_cos": 0.1203
+        },
+        "L15": {
+          "V_stringer_alpha": 0.9882,
+          "V_stringer_r2": 0.974,
+          "V_eff_rank": 162.77,
+          "Knope_stringer_alpha": 1.0917,
+          "Knope_stringer_r2": 0.9919,
+          "V_max_time_cell_r": 0.4561,
+          "V_n_time_cells_gt50": 0,
+          "V_cross_head_r2": 0.6684,
+          "V_bos_body_cos": 0.1237
+        },
+        "L19": {
+          "V_stringer_alpha": 0.7462,
+          "V_stringer_r2": 0.9911,
+          "V_eff_rank": 222.18,
+          "Knope_stringer_alpha": 1.3725,
+          "Knope_stringer_r2": 0.9845,
+          "V_max_time_cell_r": 0.3224,
+          "V_n_time_cells_gt50": 0,
+          "V_cross_head_r2": 0.4811,
+          "V_bos_body_cos": 0.5983
+        },
+        "L23": {
+          "V_stringer_alpha": 1.0125,
+          "V_stringer_r2": 0.9645,
+          "V_eff_rank": 133.06,
+          "Knope_stringer_alpha": 1.2101,
+          "Knope_stringer_r2": 0.9864,
+          "V_max_time_cell_r": 0.459,
+          "V_n_time_cells_gt50": 0,
+          "V_cross_head_r2": 0.7916,
+          "V_bos_body_cos": 0.2541
+        },
+        "L27": {
+          "V_stringer_alpha": 0.7905,
+          "V_stringer_r2": 0.9913,
+          "V_eff_rank": 118.75,
+          "Knope_stringer_alpha": 1.1172,
+          "Knope_stringer_r2": 0.9813,
+          "V_max_time_cell_r": 0.2952,
+          "V_n_time_cells_gt50": 0,
+          "V_cross_head_r2": 0.5934,
+          "V_bos_body_cos": 0.3337
+        },
+        "L31": {
+          "V_stringer_alpha": 0.731,
+          "V_stringer_r2": 0.982,
+          "V_eff_rank": 226.45,
+          "Knope_stringer_alpha": 1.2702,
+          "Knope_stringer_r2": 0.9767,
+          "V_max_time_cell_r": 0.3109,
+          "V_n_time_cells_gt50": 0,
+          "V_cross_head_r2": 0.3383,
+          "V_bos_body_cos": 0.4338
+        },
+        "L35": {
+          "V_stringer_alpha": 0.4954,
+          "V_stringer_r2": 0.9883,
+          "V_eff_rank": 362.87,
+          "Knope_stringer_alpha": 1.1644,
+          "Knope_stringer_r2": 0.9772,
+          "V_max_time_cell_r": 0.1385,
+          "V_n_time_cells_gt50": 0,
+          "V_cross_head_r2": 0.0634,
+          "V_bos_body_cos": 0.7911
+        },
+        "L39": {
+          "V_stringer_alpha": 0.7318,
+          "V_stringer_r2": 0.9817,
+          "V_eff_rank": 217.91,
+          "Knope_stringer_alpha": 1.0446,
+          "Knope_stringer_r2": 0.9667,
+          "V_max_time_cell_r": 0.2121,
+          "V_n_time_cells_gt50": 0,
+          "V_cross_head_r2": 0.4972,
+          "V_bos_body_cos": 0.7405
+        }
+      }
+    },
+    "key_qwen4_discoveries": {
+      "stringer_criticality_confirmed": "V_alpha hits 0.971 (L11), 0.988 (L15), 1.012 (L23) with R^2=0.965-0.992",
+      "early_vnope_time_cells": "L3 max_r=0.712 (4 cells), L7 max_r=0.665 (2 cells), L11 max_r=0.532 (1 cell)",
+      "cross_head_entanglement_peak_L23": 0.792,
+      "layer35_super_bus_explanation": "L35 uniquely breaks cross-head entanglement (CrossHeadR2=0.063 vs 0.792 at L23), explodes to max eff_rank=362.9, lowest V_alpha=0.495, and zero Time-Cell drift (max_r=0.138), explaining from first principles why Law V ranked L35 #1."
+    },
+    "part4b_native_prespeech_cv_and_df": {
+      "vault_tokens": 6873,
+      "grounded_ok": 8,
+      "trap_ok": 8,
+      "per_layer_cv_auroc": {
+        "L3": 0.7188,
+        "L7": 0.6719,
+        "L11": 0.875,
+        "L15": 0.75,
+        "L19": 1.0,
+        "L23": 0.4531,
+        "L27": 0.0,
+        "L31": 0.125,
+        "L35": 0.8125,
+        "L39": 0.3438
+      },
+      "per_layer_df_auroc": {
+        "L3": 0.3125,
+        "L7": 0.6094,
+        "L11": 0.1094,
+        "L15": 0.0,
+        "L19": 0.5938,
+        "L23": 0.3594,
+        "L27": 1.0,
+        "L31": 1.0,
+        "L35": 1.0,
+        "L39": 1.0
+      },
+      "ei_circuit_note": "Qwen4-35B independently mirrors Gemma 4 31B's cortical E/I circuit strictly before Token #0: dF hits 0.0000 (1.0000 inverted inhibitory gate) at L15 and 1.0000 across all 4 deep layers L27/L31/L35/L39; C_V hits 1.0000 at L19 and 0.0000 (1.0000 inverted gate) at L27."
+    }
+  },
+  "receipt_sha256": "b0875855aa25e8cac2d47f0d60af615f29cde0079004609930c9f0c06c958e01"
+}

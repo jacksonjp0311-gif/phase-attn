@@ -1,4 +1,4 @@
-r"""Render the 8-page 'Physics of Intelligence' Unified Monograph PDF (PhaseAttn Engine v12.0, Laws I-XV, 15 Receipts) via Edge Headless."""
+r"""Render the 9-page 'Physics of Intelligence' Unified Monograph PDF (PhaseAttn Engine v13.0, Laws I-XVIII, 16 Receipts) via Edge Headless."""
 
 from __future__ import annotations
 
@@ -466,6 +466,128 @@ def svg_fig7_four_phase_cv_and_cures() -> str:
 </svg>"""
 
 
+def svg_fig8_posthoc_mla_and_stringer() -> str:
+    # Panel A: Gemma 4 31B Zero-Train Post-Hoc MLA vs Equal-Budget Per-Head vs Static Weight SVD
+    rows = [
+        ("Full FP16 Baseline (1536d)", 10, "#18080e", "10/10 | 5/5 traps"),
+        ("Post-Hoc MLA r=768 (2.0x)", 9, "#d61335", "9/10 | err=0.188"),
+        ("Per-Head SVD r=768 (2.0x)", 1, "#94a3b8", "1/10 | err=0.417"),
+        ("Post-Hoc MLA r=512 (3.0x)", 10, "#ff1e42", "10/10 EXACT! (WT2->Vault)"),
+        ("Per-Head SVD r=512 (3.0x)", 0, "#94a3b8", "0/10 COLLAPSE (err=0.532)"),
+        ("Static Weight SVD (X16)", 0, "#64748b", "0/10 (needs W_K Sigma_x)"),
+    ]
+    a_svg = []
+    for i, (lbl, sc, col, note) in enumerate(rows):
+        y = 28 + i * 20
+        bw = max(3.5, (sc / 10.0) * 118.0)
+        a_svg.append(f'<text x="12" y="{y + 8.5}" font-size="5.8" font-weight="700" fill="#18080e">{lbl}</text>')
+        a_svg.append(f'<rect x="136" y="{y + 1}" width="118" height="9.5" rx="2" fill="#f3eaed"/>')
+        a_svg.append(f'<rect x="136" y="{y + 1}" width="{bw:.1f}" height="9.5" rx="2" fill="{col}"/>')
+        a_svg.append(f'<text x="258" y="{y + 8.2}" font-family="Consolas, monospace" font-size="5.3" font-weight="700" fill="{col}">{note}</text>')
+
+    # Panel B: Cross-Family Stringer Criticality (alpha ~ 1.0) & Qwen4 Layer-35 Super-Bus X-Ray
+    # Bar chart of V_alpha across 3 models/2 families + L35 anomaly highlight
+    pts = [
+        ("Gemma31B L41", 1.004, "#ff1e42", "R2=0.992, CH-R2=0.93"),
+        ("Gemma26B L23", 0.985, "#d61335", "R2=0.993, Grass32=0.59"),
+        ("Qwen4-35B L15", 0.988, "#0f5cc0", "R2=0.974, CH-R2=0.67"),
+        ("Qwen4-35B L23", 1.012, "#0f5cc0", "R2=0.965, CH-R2=0.79"),
+        ("Qwen4 L35 Bus!", 0.495, "#0d9488", "er=363, CH-R2=0.06(!)"),
+    ]
+    rx0, rw = 468, 126
+    x_crit = rx0 + (1.0 / 1.25) * rw
+    b_svg = [
+        f'<line x1="{x_crit:.1f}" y1="26" x2="{x_crit:.1f}" y2="144" stroke="#b45309" stroke-width="1.2" stroke-dasharray="3,2"/>',
+        f'<text x="{x_crit + 2:.1f}" y="33" font-family="Consolas, monospace" font-size="5.2" font-weight="700" fill="#b45309">alpha=1.0</text>',
+    ]
+    for i, (lbl, al, col, note) in enumerate(pts):
+        y = 38 + i * 21
+        bw = (al / 1.25) * rw
+        b_svg.append(f'<text x="390" y="{y + 8}" font-size="5.9" font-weight="700" fill="#18080e">{lbl}</text>')
+        b_svg.append(f'<rect x="{rx0}" y="{y + 1}" width="{rw}" height="9.5" rx="2" fill="#f3eaed"/>')
+        b_svg.append(f'<rect x="{rx0}" y="{y + 1}" width="{bw:.1f}" height="9.5" rx="2" fill="{col}"/>')
+        b_svg.append(f'<text x="{rx0 + bw + 3:.1f}" y="{y + 8}" font-family="Consolas, monospace" font-size="5.1" font-weight="700" fill="{col}">{al:.3f}</text>')
+        b_svg.append(f'<text x="598" y="{y + 8}" font-family="Consolas, monospace" font-size="5.0" fill="#47363e">{note}</text>')
+
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 710 164" width="100%">
+  <rect x="0" y="0" width="710" height="164" rx="6" fill="#fcf9fa" stroke="#e4ccd3" stroke-width="1"/>
+  <text x="190" y="15" text-anchor="middle" font-family="Segoe UI, Arial" font-size="7.7" font-weight="700" fill="#18080e">A. Law XVI: Zero-Train 3.0x Post-Hoc MLA on Live Gemma 4 31B</text>
+  {''.join(a_svg)}
+  <text x="190" y="156" text-anchor="middle" font-family="Consolas, monospace" font-size="5.4" fill="#b80b2a" font-weight="700">92.8% Cross-Head R2 (L41/L59) -&gt; 10/10 at 3x MLA vs 0/10 Per-Head!</text>
+
+  <line x1="382" y1="10" x2="382" y2="154" stroke="#e4ccd3"/>
+  <text x="546" y="15" text-anchor="middle" font-family="Segoe UI, Arial" font-size="7.7" font-weight="700" fill="#18080e">B. Cross-Family Stringer Criticality (alpha~1.0) &amp; Qwen4 L35 Bus</text>
+  {''.join(b_svg)}
+  <text x="546" y="156" text-anchor="middle" font-family="Consolas, monospace" font-size="5.4" fill="#0f5cc0" font-weight="700">Google Gemma 4 + Alibaba Qwen4-35B both lock to alpha=1.00!</text>
+</svg>"""
+
+
+def svg_fig9_hypersphere_and_qwen4_ei() -> str:
+    # Panel A: 60K FP16 Hypersphere Contrast Conservation (||V||=31.0 vs glob_dev 29.5->25.4)
+    dec_r = [30.99, 31.02, 31.03, 31.04, 31.04, 31.05, 31.06, 31.05, 31.05, 31.06]
+    dec_s = [29.54, 27.46, 26.77, 26.39, 26.07, 25.83, 25.75, 25.79, 25.41, 25.57]
+    lx0, lx1, ly0, ly1 = 40, 352, 28, 126
+    ymin, ymax = 24.0, 32.2
+
+    def _yl(v: float) -> float:
+        return ly1 - ((v - ymin) / (ymax - ymin)) * (ly1 - ly0)
+
+    pr, ps, ldots = [], [], []
+    for d in range(10):
+        px = lx0 + d * (lx1 - lx0) / 9.0
+        yr, ys = _yl(dec_r[d]), _yl(dec_s[d])
+        pr.append(f"{px:.1f},{yr:.1f}")
+        ps.append(f"{px:.1f},{ys:.1f}")
+        ldots.append(f'<circle cx="{px:.1f}" cy="{yr:.1f}" r="2.6" fill="#18080e"/>')
+        ldots.append(f'<circle cx="{px:.1f}" cy="{ys:.1f}" r="2.8" fill="#ff1e42"/>')
+        ldots.append(f'<text x="{px:.1f}" y="{ly1 + 10}" text-anchor="middle" font-family="Consolas, monospace" font-size="5.4" fill="#3a2f34">D{d}</text>')
+    ldots.append(f'<text x="{lx1 - 4:.1f}" y="{_yl(31.06) - 5:.1f}" text-anchor="end" font-family="Consolas, monospace" font-size="5.3" font-weight="700" fill="#18080e">||V||=31.0 conserved</text>')
+    ldots.append(f'<text x="{lx1 - 4:.1f}" y="{_yl(25.57) + 10:.1f}" text-anchor="end" font-family="Consolas, monospace" font-size="5.3" font-weight="700" fill="#c91032">||dV||: 29.5-&gt;25.4 (-26% E)</text>')
+
+    # Panel B: Cross-Family Alibaba Qwen4-35B Pre-Speech Cortical E/I Circuit (dF & C_V AUROC across L3..L39!)
+    ql = [("L3", 0.31, 0.72), ("L7", 0.61, 0.67), ("L11", 0.11, 0.88), ("L15!", 0.00, 0.75), ("L19*", 0.59, 1.00),
+          ("L23", 0.36, 0.45), ("L27!", 1.00, 0.00), ("L31", 1.00, 0.13), ("L35", 1.00, 0.81), ("L39", 1.00, 0.34)]
+    rx0, rx1, ry0, ry1 = 412, 694, 28, 126
+    pdf, pcv, rdots = [], [], []
+    for i, (lbl, adf, acv) in enumerate(ql):
+        px = rx0 + i * (rx1 - rx0) / (len(ql) - 1)
+        yd = ry1 - adf * (ry1 - ry0)
+        yc = ry1 - acv * (ry1 - ry0)
+        pdf.append(f"{px:.1f},{yd:.1f}")
+        pcv.append(f"{px:.1f},{yc:.1f}")
+        rdots.append(f'<circle cx="{px:.1f}" cy="{yd:.1f}" r="2.8" fill="#ff1e42" stroke="#fff" stroke-width="0.7"/>')
+        rdots.append(f'<rect x="{px - 2.3:.1f}" y="{yc - 2.3:.1f}" width="4.6" height="4.6" fill="#0f5cc0" stroke="#fff" stroke-width="0.6"/>')
+        rdots.append(f'<text x="{px:.1f}" y="{ry1 + 10}" text-anchor="middle" font-family="Consolas, monospace" font-size="5.2" fill="#3a2f34">{lbl}</text>')
+    # Mark L15 dF=0.00 and L27 C_V=0.00 inverted inhibitory gates!
+    x15 = rx0 + 3 * (rx1 - rx0) / 9.0
+    x27 = rx0 + 6 * (rx1 - rx0) / 9.0
+    rdots.append(f'<text x="{x15 - 10:.1f}" y="{ry1 - 4:.1f}" text-anchor="end" font-family="Consolas, monospace" font-size="5.0" font-weight="700" fill="#c91032">dF=0.00</text>')
+    rdots.append(f'<text x="{x27 + 10:.1f}" y="{ry1 - 4:.1f}" text-anchor="start" font-family="Consolas, monospace" font-size="5.0" font-weight="700" fill="#0f5cc0">CV=0.00</text>')
+
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 710 162" width="100%">
+  <rect x="0" y="0" width="710" height="162" rx="6" fill="#fcf9fa" stroke="#e4ccd3" stroke-width="1"/>
+  <text x="195" y="15" text-anchor="middle" font-family="Segoe UI, Arial" font-size="7.7" font-weight="700" fill="#18080e">A. Law XVII: 60K FP16 RMSNorm Hypersphere Contrast Crush</text>
+  <rect x="{lx0}" y="{ly0}" width="{lx1-lx0}" height="{ly1-ly0}" fill="#ffffff" stroke="#e6d6dc"/>
+  <polyline points="{' '.join(pr)}" fill="none" stroke="#18080e" stroke-width="1.8" stroke-dasharray="4,2"/>
+  <polyline points="{' '.join(ps)}" fill="none" stroke="#ff1e42" stroke-width="2.1"/>
+  {''.join(ldots)}
+  <text x="13" y="78" text-anchor="middle" transform="rotate(-90 13 78)" font-family="Segoe UI, Arial" font-size="6.2" fill="#4a3840">L2 Norm</text>
+  <text x="195" y="148" text-anchor="middle" font-family="Consolas, monospace" font-size="5.3" fill="#18080e">87.2% (34/39) WikiText-2 headers found unsupervised | 7/10 @ 8x Sleep</text>
+  <text x="195" y="157" text-anchor="middle" font-family="Consolas, monospace" font-size="5.2" fill="#5e4952">X17-HSCR falsified: V_nope is W_O readout (Value-Space Immutability)</text>
+
+  <line x1="382" y1="10" x2="382" y2="152" stroke="#e4ccd3"/>
+  <text x="546" y="15" text-anchor="middle" font-family="Segoe UI, Arial" font-size="7.7" font-weight="700" fill="#18080e">B. Cross-Family Qwen4-35B Pre-Speech E/I Circuit (Before Token #0)</text>
+  <rect x="{rx0}" y="{ry0}" width="{rx1-rx0}" height="{ry1-ry0}" fill="#ffffff" stroke="#e6d6dc"/>
+  <line x1="{rx0}" y1="{ry0 + (ry1-ry0)*0.5:.1f}" x2="{rx1}" y2="{ry0 + (ry1-ry0)*0.5:.1f}" stroke="#d8c4cc" stroke-dasharray="3,2"/>
+  <polyline points="{' '.join(pdf)}" fill="none" stroke="#ff1e42" stroke-width="2.0"/>
+  <polyline points="{' '.join(pcv)}" fill="none" stroke="#0f5cc0" stroke-width="1.6" stroke-dasharray="3,2"/>
+  {''.join(rdots)}
+  <text x="396" y="78" text-anchor="middle" transform="rotate(-90 396 78)" font-family="Segoe UI, Arial" font-size="6.2" fill="#4a3840">AUROC</text>
+  <text x="546" y="148" text-anchor="middle" font-family="Consolas, monospace" font-size="5.3" fill="#b80b2a" font-weight="700">Red=dF (L15=0.00, L27-39=1.00) | Blue=C_V (L19=1.00, L27=0.00)</text>
+  <text x="546" y="157" text-anchor="middle" font-family="Consolas, monospace" font-size="5.2" fill="#5e4952">71/71 Gemma4 C_V Traps=1.0000 | 63K Type-II global_cv=0.829 (X18-JSD)</text>
+</svg>"""
+
+
 def build_html() -> str:
     fig1 = svg_fig1_ei_circuit()
     fig2 = svg_fig2_multicartridge()
@@ -474,12 +596,14 @@ def build_html() -> str:
     fig5 = svg_fig5_chemical_potential_belief()
     fig6 = svg_fig6_time_cells_and_commutative_sinks()
     fig7 = svg_fig7_four_phase_cv_and_cures()
+    fig8 = svg_fig8_posthoc_mla_and_stringer()
+    fig9 = svg_fig9_hypersphere_and_qwen4_ei()
 
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<title>The Physics of Intelligence: Fifteen Laws of Finite-Energy Neural Memory</title>
+<title>The Physics of Intelligence: Eighteen Laws of Finite-Energy Neural Memory</title>
 <style>
   @page {{ size: letter; margin: 0; }}
   * {{ box-sizing: border-box; }}
@@ -653,47 +777,50 @@ def build_html() -> str:
 
 <!-- ==================== PAGE 1 ==================== -->
 <div class="page">
-  <div class="title-banner" style="padding:10px 15px 9px; margin-bottom:7px;">
-    <div class="venue">PhaseAttn Research Monograph (Engine v12.0) | 15 Laws | 15 Cross-Language SHA-256 Receipts | MIT / Apache-2.0</div>
-    <h1 style="font-size:13.8pt; margin:0 0 4px;">The Physics of Intelligence: Fifteen Thermodynamic, Geometric, and Algebraic Laws of Neural Memory</h1>
-    <div class="subtitle" style="font-size:8.0pt; margin-bottom:4px;">From Phase Memory Physics (Laws I-X) &amp; Active Cognitive Physics (Laws XI-XII) to Commutative Sink Algebra (Law XIII), Universal V_nope Time-Cells (Law XIV), and Specific-Heat Confabulation Control (Law XV)</div>
-    <div class="authors"><strong>James Jackson</strong> (<code>@unifiedenergy11</code>) &nbsp;|&nbsp; Hardware: AMD Radeon 8060S (Vulkan 1.4, RDNA 3.5) &nbsp;|&nbsp; <span>Receipt #15: cf635c90900e2fad...</span></div>
+  <div class="title-banner" style="padding:9px 14px 8px; margin-bottom:6px;">
+    <div class="venue">PhaseAttn Research Monograph (Engine v13.0) | 18 Laws | 16 Cross-Language SHA-256 Receipts | MIT / Apache-2.0</div>
+    <h1 style="font-size:13.4pt; margin:0 0 3.5px;">The Physics of Intelligence: Eighteen Thermodynamic, Geometric, and Algebraic Laws of Neural Memory</h1>
+    <div class="subtitle" style="font-size:7.7pt; margin-bottom:3.5px;">Laws I-XV + Zero-Train Post-Hoc MLA (Law XVI), Hypersphere Conservation &amp; Hippocampal Boundaries (Law XVII), and Cross-Family Criticality &amp; E/I Universality (Law XVIII)</div>
+    <div class="authors"><strong>James Jackson</strong> (<code>@unifiedenergy11</code>) &nbsp;|&nbsp; Hardware: AMD Radeon 8060S (Vulkan 1.4, RDNA 3.5) &nbsp;|&nbsp; <span>Receipt #16: b0875855aa25e8ca...</span></div>
   </div>
 
-  <div class="kpi-row" style="margin:4px 0 6px;">
-    <div class="kpi" style="padding:5px 7px;"><div class="kv" style="font-size:10.8pt;">0.008 nats</div><div class="kl">Commutative Algebra</div><div class="ks">A(+)B == B(+)A after S_0 (q2)</div></div>
-    <div class="kpi" style="padding:5px 7px;"><div class="kv" style="font-size:10.8pt;">r=0.96 / 0.93</div><div class="kl">Universal Time-Cells</div><div class="ks">26B MoE + 31B Dense (30 cells)</div></div>
-    <div class="kpi" style="padding:5px 7px;"><div class="kv" style="font-size:10.8pt;">1.0000 C_V</div><div class="kl">3-Regime Thermometer</div><div class="ks">Melt 5.0 | Clean 6.8 | Traps 8.7</div></div>
-    <div class="kpi" style="padding:5px 7px;"><div class="kv" style="font-size:10.8pt;">15 / 15</div><div class="kl">Rust+Python Receipts</div><div class="ks">5 Models, 4 Families, X1-X15</div></div>
+  <div class="kpi-row" style="margin:3px 0 5px;">
+    <div class="kpi" style="padding:4.5px 7px;"><div class="kv" style="font-size:10.4pt;">10/10 @ 3x</div><div class="kl">Zero-Train Post-Hoc MLA</div><div class="ks">31B 4-Head vs 0/10 Per-Head!</div></div>
+    <div class="kpi" style="padding:4.5px 7px;"><div class="kv" style="font-size:10.4pt;">alpha=1.00</div><div class="kl">Stringer Criticality</div><div class="ks">Gemma 31B/26B + Qwen4-35B</div></div>
+    <div class="kpi" style="padding:4.5px 7px;"><div class="kv" style="font-size:10.4pt;">71/71 C_V</div><div class="kl">1.0000 Trap AUROC</div><div class="ks">+ Qwen4 L15/L19/L27 E/I 1.00</div></div>
+    <div class="kpi" style="padding:4.5px 7px;"><div class="kv" style="font-size:10.4pt;">16 / 16</div><div class="kl">Rust+Python Receipts</div><div class="ks">5 Models, 4 Families, X1-X18</div></div>
   </div>
 
-  <div class="abstract-box" style="padding:6px 9px; margin-bottom:6px; font-size:7.4pt; line-height:1.27;">
-    <span class="abs-h">Abstract.</span> Across <strong>15 cryptographically verified bare-metal GPU receipts</strong>, <strong>5 unmodified open-weight models across 4 families</strong> (<code>Qwen2.5</code>, <code>Llama/SmolLM2</code>, <code>Qwen4-35B-A3B</code>, <code>Gemma 4 31B</code>, <code>Gemma 4 26B-A4B</code>), and <strong>15 openly published falsifications (X1-X15)</strong>, we establish <strong>Fifteen Laws of Finite-Energy Neural Memory</strong>. Building on Phase Memory Physics (Laws I-X) and Active Cognitive Physics (Laws XI-XII: Z-score RG Sleep beating pure FP16 <code>9/10 vs 8/10</code> at <code>2.35x</code> speed and scalar <code>dmu</code> belief steering across 2-4 native C++ minds), Engine v12.0 uncovers the intrinsic geometry and neural timekeeping of transformer KV manifolds with zero retraining: <strong>(Law XIII)</strong> factoring out the universal antipodal BOS/turn anchor <code>S_0</code> (<code>cos=1.000000</code>, <code>k=4</code> carrying <code>8.54</code> nats) cuts raw primacy asymmetry <code>-75.5%</code> (<code>f16</code>) to <code>-81.8%</code> (<code>phase_q2</code>) and renders mind composition <strong>commutative within <code>0.0083-0.0175</code> nats</strong> (<code>A(+)B == B(+)A</code> across 25.4K tokens); <strong>(Law XIV)</strong> both MoE <code>26B</code> (<code>r=0.963</code>) and Dense <code>31B</code> (<code>30</code> universal neurons, <code>r=0.930</code>) independently evolve a logarithmic <strong>subjective Shannon-entropy Time-Cell clock</strong> inside position-free <code>V_nope</code> that drives attention free energy (<code>+1.74</code> nats under surgery) while leaving <code>K_rope</code> episodic chronology invariant (<code>X14-Causal</code>); and <strong>(Law XV)</strong> exact pre-speech <strong>Attention Specific Heat <code>C_V(L23)</code></strong> cleanly separates the three major cognitive regimes by a wide chasm (<code>Melt 5.00</code>, <code>Clean 6.67-7.12</code>, <code>Traps 8.29-8.81</code>, <code>1.0000</code> AUROC across all 20 queries; single Type-II Confab <code>fact_02</code> sits at the upper grounded edge <code>7.135</code>, <code>+0.020</code> margin, <code>N=1</code>, while 63K <code>X12-Collision</code> spatial margin scores <code>0.686</code>), enabling zero-token <code>C_V</code>-triggered rank-1 Time-Cell debiasing (<code>fact_07 -&gt; ZX-9032-TITAN-36</code>, <code>9/10</code>, <code>0/10</code> traps triggered) plus causal neighbor-band cure of Type-II Confabulation (<code>fact_02 -&gt; ZX-7891-RUBY-80</code>) while honestly falsifying blind Riemannian whitening (<code>X15-Riemannian</code>).
+  <div class="abstract-box" style="padding:5px 8.5px; margin-bottom:5px; font-size:7.1pt; line-height:1.24;">
+    <span class="abs-h">Abstract.</span> Across <strong>16 cryptographically verified bare-metal GPU receipts</strong>, <strong>5 unmodified open-weight models across 4 families</strong> (<code>Qwen2.5</code>, <code>Llama/SmolLM2</code>, <code>Qwen4-35B-A3B</code>, <code>Gemma 4 31B</code>, <code>Gemma 4 26B-A4B</code>), and <strong>18 openly published falsifications (X1-X18)</strong>, we establish <strong>Eighteen Laws of Finite-Energy Neural Memory</strong> with zero weight retraining. Extending Laws I-XV (RG Sleep beating pure FP16 <code>9/10 vs 8/10</code> at <code>2.35x</code> speed, <code>0.0083</code>-nat commutative sink-factored mind algebra, universal <code>V_nope</code> Time-Cells, and pre-speech <code>C_V</code> cures), Engine v13.0 uncovers three deeper cross-family laws: <strong>(Law XVI)</strong> pretrained GQA KV heads are <code>84.8-92.8%</code> linearly entangled (<code>Gemma 4 31B L41/L59</code>), enabling <strong>Zero-Train Post-Hoc MLA</strong> calibrated strictly on 9.6K unrelated WikiText-2 tokens to hold <strong><code>10/10</code> exact recall + <code>5/5</code> traps at <code>3.0x</code> compression (<code>r=512/1536</code>)</strong> while equal-budget independent per-head SVD collapses to <code>0/10</code> (honest <code>X16-WeightVsAct</code>: raw weights fail <code>0/10</code>, activation covariance is essential); <strong>(Law XVII)</strong> RMSNorm conserves <code>||V_nope||=31.0</code> across 60K tokens so Time-Cell growth steals <code>-26.0%</code> of squared semantic contrast (<code>X17-HSCR</code> proves Value-Space Immutability), while unsupervised <code>V_nope</code> geodesic shockwaves align with <strong><code>87.2%</code> (<code>34/39</code>) of true Wikipedia headers</strong> (<code>3.07x</code> Time-Cell jumps) and hold <code>7/10</code> at <code>8x</code> WikiText-2 Sleep; and <strong>(Law XVIII)</strong> pre-speech <code>C_V</code> hits <strong><code>1.0000</code> AUROC across all 71 Gemma 4 queries</strong> (22.5K/39.3K FP16 &amp; 63.6K 4-Mind <code>q2</code>), all-layer <code>global_cv</code> separates <code>N=7</code> Type-II confabs at <code>0.829</code> AUROC (<code>X18-JSD</code> falsified at <code>0.457</code>), and Alibaba <strong><code>Qwen4-35B-A3B</code></strong> independently reproduces Stringer criticality (<code>alpha=0.988-1.012</code>), <code>L35</code> zero-redundancy Super-Bus geometry (<code>CrossHeadR2=0.063, er=362.9</code>), early <code>V</code> Time-Cells (<code>r=0.712</code>), and a <strong><code>1.0000</code> pre-speech cortical E/I circuit</strong> (<code>dF L15=0.00 -> L27-39=1.00</code>; <code>C_V L19=1.00 -> L27=0.00</code>).
   </div>
 
-  <h2 style="margin:5px 0 3.5px; font-size:9.2pt;"><span class="sec-num">1.</span>The Fifteen Laws of Finite-Energy Neural Memory (Unified Registry)</h2>
-  <table style="font-size:6.35pt; margin:3px 0 4px;">
-    <thead><tr><th style="padding:2.2px 4px;">Law</th><th style="padding:2.2px 4px;">Principle</th><th style="padding:2.2px 4px;">Exact Mathematical Invariant</th><th style="padding:2.2px 4px;">Verified Bare-Metal Receipt Result</th></tr></thead>
+  <h2 style="margin:4px 0 3px; font-size:8.9pt;"><span class="sec-num">1.</span>The Eighteen Laws of Finite-Energy Neural Memory (Unified Registry)</h2>
+  <table style="font-size:5.95pt; margin:2px 0 3px;">
+    <thead><tr><th style="padding:1.8px 3.5px;">Law</th><th style="padding:1.8px 3.5px;">Principle</th><th style="padding:1.8px 3.5px;">Exact Mathematical Invariant</th><th style="padding:1.8px 3.5px;">Verified Bare-Metal Receipt Result</th></tr></thead>
     <tbody>
-      <tr><td style="padding:2.0px 4px;"><strong>I</strong></td><td style="padding:2.0px 4px;">Lossless Gauge Reduction</td><td style="padding:2.0px 4px;">Quotient <code>U(1)</code> RoPE, NoPE shift, <code>8x</code> QSA, <code>1.60x</code> <code>K=V</code> before quantizing</td><td style="padding:2.0px 4px;"><code>6.6228==6.6228</code> QSA; <code>1.60x</code> Gemma 4 <code>K=V</code>; <code>0/10-&gt;10/10</code> SWA <code>U(1)</code></td></tr>
-      <tr><td style="padding:2.0px 4px;"><strong>II</strong></td><td style="padding:2.0px 4px;">Crystal Lattice Packing</td><td style="padding:2.0px 4px;"><code>H64</code> mixing + <code>2 KB</code> <code>E8</code> LUT; Sylvester-Gosset <code>H64 subset E8</code> (64/64)</td><td style="padding:2.0px 4px;"><code>2.10x</code> 32K Vulkan speed (<code>6.67 t/s</code>); weight kurtosis <code>6.08-&gt;3.36</code></td></tr>
-      <tr><td style="padding:2.0px 4px;"><strong>III</strong></td><td style="padding:2.0px 4px;">Biphasic Stability</td><td style="padding:2.0px 4px;">Isolate closed-loop FP16 L1 working frontier (<code>78.5%</code> mass) from archive</td><td style="padding:2.0px 4px;"><code>0.000000</code> L3 CPU diff; token-#1 post-restore wake-up (<code>0/10-&gt;10/10</code>)</td></tr>
-      <tr><td style="padding:2.0px 4px;"><strong>IV</strong></td><td style="padding:2.0px 4px;">Free-Energy Equalization</td><td style="padding:2.0px 4px;">Stein <code>dF = ((1-a)/2a) sigma^2</code> (<code>+0.4704</code> nats) &amp; <code>beta_ent = a^(-1/2)</code></td><td style="padding:2.0px 4px;"><code>+0.44..+0.50</code> nats live; <code>+0.0042</code> Q2; <code>~100x</code> MoE router entropy cut</td></tr>
-      <tr><td style="padding:2.0px 4px;"><strong>V</strong></td><td style="padding:2.0px 4px;">Depth Anatomy &amp; <code>.phasepkt</code></td><td style="padding:2.0px 4px;">Static spectral bus ranking (<code>Qwen4 L35</code>, <code>26B L23</code>) + signed packets</td><td style="padding:2.0px 4px;"><code>132 MB</code> Qwen4 32K (<code>1.65s</code>); <code>222 MiB</code> Gemma4 122K (<code>1.73s</code>, <code>954x</code>)</td></tr>
-      <tr><td style="padding:2.0px 4px;"><strong>VI</strong></td><td style="padding:2.0px 4px;">REM-Thermometer Auto-Bias</td><td style="padding:2.0px 4px;"><code>phi_f(h) = LSE_f - ln(n_front)</code> auto-calibrates negative-cone heads</td><td style="padding:2.0px 4px;"><code>40/40</code> across 31B+26B, <code>7.2148</code> PPL Qwen4, ZERO manual bias flags</td></tr>
-      <tr><td style="padding:2.0px 4px;"><strong>VII</strong></td><td style="padding:2.0px 4px;">3-Tier Fractal Hierarchy</td><td style="padding:2.0px 4px;"><code>L1 FP16[512] -&gt; L2 Q2[8K] -&gt; L3 E8[256K+]</code> exact 3-way Split-K LSE</td><td style="padding:2.0px 4px;"><code>0.299 GiB</code> 256K (<code>17.7x</code>), <code>+15.0%</code> faster than FP16, <code>20%</code> faster CODE</td></tr>
-      <tr><td style="padding:2.0px 4px;"><strong>VIII</strong></td><td style="padding:2.0px 4px;">FP16 E/I Cognitive Phase</td><td style="padding:2.0px 4px;">Causal pre-decision <code>dF = LSE_a - LSE_f</code> before Token #0 maps E/I phase</td><td style="padding:2.0px 4px;"><code>1.0000</code> AUROC (26B &amp; 31B); <code>L41(1.0)-&gt;L47(0.07 Inhib)-&gt;L53/59(1.0)</code></td></tr>
-      <tr><td style="padding:2.0px 4px;"><strong>IX</strong></td><td style="padding:2.0px 4px;">Associative Memory Algebra</td><td style="padding:2.0px 4px;">Independent <code>.phasepkt</code> minds compose via SWA <code>U(1)</code> + global LSE</td><td style="padding:2.0px 4px;"><code>32.4K</code> mount in <code>1.90s</code> (<code>82.3x</code>), <code>10/10</code> Single + <code>10/10</code> Cross-Hop</td></tr>
-      <tr><td style="padding:2.0px 4px;"><strong>X</strong></td><td style="padding:2.0px 4px;">L4 Sleep &amp; Multipole Law</td><td style="padding:2.0px 4px;">Cross-layer <code>V_nope</code> surprise protects spans + merges routine centroids</td><td style="padding:2.0px 4px;"><code>10/10</code> @ <code>8x</code> (<code>36.1 t/s</code>) &amp; <code>~88.6x</code> (<code>E8+4x</code>); <code>2.56x-4.00x</code> multipole</td></tr>
-      <tr><td style="padding:2.0px 4px;"><strong>XI</strong></td><td style="padding:2.0px 4px;">RG Sleep &amp; Pre-Speech Control</td><td style="padding:2.0px 4px;">Local Z-score RG removes <code>V_nope</code> decay; cooling <code>beta&gt;1</code> / Sys-2 rescue</td><td style="padding:2.0px 4px;">Beats FP16: <code>9/10 vs 8/10</code> (<code>26.4 t/s</code>), WT-2 <code>4x 8/10</code>, <code>0/80</code> trap leaks</td></tr>
-      <tr><td style="padding:2.0px 4px;"><strong>XII</strong></td><td style="padding:2.0px 4px;">Chemical Potential Algebra</td><td style="padding:2.0px 4px;">Log-Semiring Monoid <code>LSE(F_A+mu_A, F_B+mu_B)</code> + native C++ compose</td><td style="padding:2.0px 4px;"><code>10/10 A-&gt;B</code> dial; <code>92.9 ms</code> 4-Mind <code>51.5K</code> (<code>24/24</code>); live mute <code>3-&gt;0-&gt;3</code></td></tr>
-      <tr class="hi"><td style="padding:2.0px 4px;"><strong>XIII</strong></td><td style="padding:2.0px 4px;">Commutative Sink Algebra</td><td style="padding:2.0px 4px;">Factor universal antipodal <code>S_0</code> (<code>cos=1.000</code>): <code>F(A(+)B) == F(B(+)A)</code></td><td style="padding:2.0px 4px;"><strong>-75.5%/-81.8%</strong> asym cut; order shift <strong><code>0.0083</code> (q2) / <code>0.0175</code> (f16)</strong> nats</td></tr>
-      <tr class="hi"><td style="padding:2.0px 4px;"><strong>XIV</strong></td><td style="padding:2.0px 4px;">Universal <code>V_nope</code> Time-Cells</td><td style="padding:2.0px 4px;">Subjective Shannon-entropy log-clock <code>ln(N_eff)</code> drives <code>F</code> (+1.74 nats)</td><td style="padding:2.0px 4px;"><strong>30 cells</strong> in 31B (<code>r=0.930</code>) &amp; 6 in 26B (<code>r=0.963</code>); <code>K_rope</code> keeps order</td></tr>
-      <tr class="hi"><td style="padding:2.0px 4px;"><strong>XV</strong></td><td style="padding:2.0px 4px;">Specific-Heat Confab Control</td><td style="padding:2.0px 4px;"><code>C_V = d^2F/db^2</code> separates 4 phases; <code>C_V&lt;6</code> triggers rank-1 time debias</td><td style="padding:2.0px 4px;"><strong><code>1.0000</code> 4-phase <code>C_V</code></strong>; <code>f07</code> cured <code>0 tok</code> (<code>9/10</code>); <code>f02</code> cured <code>mu=-4</code></td></tr>
+      <tr><td style="padding:1.6px 3.5px;"><strong>I</strong></td><td style="padding:1.6px 3.5px;">Lossless Gauge Reduction</td><td style="padding:1.6px 3.5px;">Quotient <code>U(1)</code> RoPE, NoPE shift, <code>8x</code> QSA, <code>1.60x</code> <code>K=V</code></td><td style="padding:1.6px 3.5px;"><code>6.6228==6.6228</code> QSA; <code>1.60x</code> Gemma 4 <code>K=V</code>; <code>0/10-&gt;10/10</code> SWA <code>U(1)</code></td></tr>
+      <tr><td style="padding:1.6px 3.5px;"><strong>II</strong></td><td style="padding:1.6px 3.5px;">Crystal Lattice Packing</td><td style="padding:1.6px 3.5px;"><code>H64</code> mixing + <code>2 KB</code> <code>E8</code> LUT; Sylvester-Gosset <code>H64 subset E8</code></td><td style="padding:1.6px 3.5px;"><code>2.10x</code> 32K Vulkan speed (<code>6.67 t/s</code>); weight kurtosis <code>6.08-&gt;3.36</code></td></tr>
+      <tr><td style="padding:1.6px 3.5px;"><strong>III</strong></td><td style="padding:1.6px 3.5px;">Biphasic Stability</td><td style="padding:1.6px 3.5px;">Isolate closed-loop FP16 L1 working frontier (<code>78.5%</code> mass)</td><td style="padding:1.6px 3.5px;"><code>0.000000</code> L3 CPU diff; token-#1 post-restore wake-up (<code>0/10-&gt;10/10</code>)</td></tr>
+      <tr><td style="padding:1.6px 3.5px;"><strong>IV</strong></td><td style="padding:1.6px 3.5px;">Free-Energy Equalization</td><td style="padding:1.6px 3.5px;">Stein <code>dF = ((1-a)/2a) sigma^2</code> &amp; <code>beta_ent = a^(-1/2)</code></td><td style="padding:1.6px 3.5px;"><code>+0.44..+0.50</code> nats live; <code>+0.0042</code> Q2; <code>~100x</code> MoE router entropy cut</td></tr>
+      <tr><td style="padding:1.6px 3.5px;"><strong>V</strong></td><td style="padding:1.6px 3.5px;">Depth Anatomy &amp; <code>.phasepkt</code></td><td style="padding:1.6px 3.5px;">Static spectral bus ranking (<code>Qwen4 L35</code>, <code>26B L23</code>) + packets</td><td style="padding:1.6px 3.5px;"><code>132 MB</code> Qwen4 32K (<code>1.65s</code>); <code>222 MiB</code> Gemma4 122K (<code>1.73s</code>, <code>954x</code>)</td></tr>
+      <tr><td style="padding:1.6px 3.5px;"><strong>VI</strong></td><td style="padding:1.6px 3.5px;">REM-Thermometer Auto-Bias</td><td style="padding:1.6px 3.5px;"><code>phi_f(h) = LSE_f - ln(n_front)</code> auto-calibrates negative cones</td><td style="padding:1.6px 3.5px;"><code>40/40</code> across 31B+26B, <code>7.2148</code> PPL Qwen4, ZERO manual bias flags</td></tr>
+      <tr><td style="padding:1.6px 3.5px;"><strong>VII</strong></td><td style="padding:1.6px 3.5px;">3-Tier Fractal Hierarchy</td><td style="padding:1.6px 3.5px;"><code>L1 FP16[512] -&gt; L2 Q2[8K] -&gt; L3 E8[256K+]</code> 3-way Split-K LSE</td><td style="padding:1.6px 3.5px;"><code>0.299 GiB</code> 256K (<code>17.7x</code>), <code>+15.0%</code> faster than FP16, <code>20%</code> faster CODE</td></tr>
+      <tr><td style="padding:1.6px 3.5px;"><strong>VIII</strong></td><td style="padding:1.6px 3.5px;">FP16 E/I Cognitive Phase</td><td style="padding:1.6px 3.5px;">Causal pre-decision <code>dF = LSE_a - LSE_f</code> before Token #0</td><td style="padding:1.6px 3.5px;"><code>1.0000</code> AUROC (26B, 31B, Qwen4); <code>31B L47=0.07</code> &amp; <code>Q4 L15=0.00</code> Inhib</td></tr>
+      <tr><td style="padding:1.6px 3.5px;"><strong>IX</strong></td><td style="padding:1.6px 3.5px;">Associative Memory Algebra</td><td style="padding:1.6px 3.5px;">Independent <code>.phasepkt</code> minds compose via SWA <code>U(1)</code> + LSE</td><td style="padding:1.6px 3.5px;"><code>32.4K</code> mount in <code>1.90s</code> (<code>82.3x</code>), <code>10/10</code> Single + <code>10/10</code> Cross-Hop</td></tr>
+      <tr><td style="padding:1.6px 3.5px;"><strong>X</strong></td><td style="padding:1.6px 3.5px;">L4 Sleep &amp; Multipole Law</td><td style="padding:1.6px 3.5px;">Cross-layer <code>V_nope</code> surprise protects spans + merges centroids</td><td style="padding:1.6px 3.5px;"><code>10/10</code> @ <code>8x</code> (<code>36.1 t/s</code>) &amp; <code>~88.6x</code> (<code>E8+4x</code>); <code>2.56x-4.00x</code> multipole</td></tr>
+      <tr><td style="padding:1.6px 3.5px;"><strong>XI</strong></td><td style="padding:1.6px 3.5px;">RG Sleep &amp; Pre-Speech Control</td><td style="padding:1.6px 3.5px;">Local Z-score RG cures <code>V_nope</code> decay; cooling <code>beta&gt;1</code> / Sys-2</td><td style="padding:1.6px 3.5px;">Beats FP16: <code>9/10 vs 8/10</code> (<code>26.4 t/s</code>), WT-2 <code>4x 8/10</code>, <code>0/80</code> trap leaks</td></tr>
+      <tr><td style="padding:1.6px 3.5px;"><strong>XII</strong></td><td style="padding:1.6px 3.5px;">Chemical Potential Algebra</td><td style="padding:1.6px 3.5px;">Log-Semiring Monoid <code>LSE(F_A+mu_A, F_B+mu_B)</code> + C++ compose</td><td style="padding:1.6px 3.5px;"><code>10/10 A-&gt;B</code> dial; <code>92.9 ms</code> 4-Mind <code>51.5K</code> (<code>24/24</code>); live mute <code>3-&gt;0-&gt;3</code></td></tr>
+      <tr><td style="padding:1.6px 3.5px;"><strong>XIII</strong></td><td style="padding:1.6px 3.5px;">Commutative Sink Algebra</td><td style="padding:1.6px 3.5px;">Factor antipodal <code>S_0</code> (<code>cos=1.000</code>): <code>F(A(+)B) == F(B(+)A)</code></td><td style="padding:1.6px 3.5px;"><code>-75.5%/-81.8%</code> asym cut; order shift <code>0.0083</code> (q2) / <code>0.0175</code> (f16) nats</td></tr>
+      <tr><td style="padding:1.6px 3.5px;"><strong>XIV</strong></td><td style="padding:1.6px 3.5px;">Universal <code>V_nope</code> Time-Cells</td><td style="padding:1.6px 3.5px;">Subjective Shannon-entropy log-clock <code>ln(N_eff)</code> drives <code>F</code></td><td style="padding:1.6px 3.5px;">30 cells in 31B (<code>r=0.930</code>), 6 in 26B (<code>r=0.963</code>), 7 in Qwen4 (<code>r=0.712</code>)</td></tr>
+      <tr><td style="padding:1.6px 3.5px;"><strong>XV</strong></td><td style="padding:1.6px 3.5px;">Specific-Heat Confab Control</td><td style="padding:1.6px 3.5px;"><code>C_V = d^2F/db^2</code> separates regimes; <code>C_V&lt;6</code> triggers rank-1 cure</td><td style="padding:1.6px 3.5px;"><code>1.0000</code> <code>C_V</code> chasm; <code>f07</code> cured <code>0 tok</code> (<code>9/10</code>); <code>f02</code> cured <code>mu=-4</code></td></tr>
+      <tr class="hi"><td style="padding:1.6px 3.5px;"><strong>XVI</strong></td><td style="padding:1.6px 3.5px;">Zero-Train Post-Hoc MLA</td><td style="padding:1.6px 3.5px;">Cross-head latent SVD of <code>W_K Sigma_x W_K^T</code> (<code>92.8%</code> entang.)</td><td style="padding:1.6px 3.5px;"><strong><code>10/10</code> + <code>5/5</code> traps @ <code>3.0x</code></strong> (<code>r=512</code> 31B) vs <strong><code>0/10</code></strong> equal per-head!</td></tr>
+      <tr class="hi"><td style="padding:1.6px 3.5px;"><strong>XVII</strong></td><td style="padding:1.6px 3.5px;">Hypersphere &amp; Event Boundaries</td><td style="padding:1.6px 3.5px;"><code>||V_sem||^2 = R^2 - ||V_clk||^2</code>; Value-Space Immutability</td><td style="padding:1.6px 3.5px;"><code>-26%</code> 60K contrast crush; <strong><code>87.2%</code> (<code>34/39</code>) Wiki headers</strong>; <code>7/10</code> @ <code>8x</code> WT-2</td></tr>
+      <tr class="hi"><td style="padding:1.6px 3.5px;"><strong>XVIII</strong></td><td style="padding:1.6px 3.5px;">Cross-Family Criticality &amp; E/I</td><td style="padding:1.6px 3.5px;">Stringer <code>lambda_k ~ k^-1.0</code> across Google &amp; Alibaba families</td><td style="padding:1.6px 3.5px;"><strong><code>71/71</code> <code>1.0000</code> <code>C_V</code> traps</strong>; <code>global_cv=0.829</code>; Qwen4 <code>L35</code> bus &amp; <code>E/I=1.00</code></td></tr>
     </tbody>
   </table>
 
-  <div class="pfoot"><span>The Physics of Intelligence Monograph (PhaseAttn v12.0) | James Jackson</span><span>Page 1 of 8</span></div>
+  <div class="pfoot"><span>The Physics of Intelligence Monograph (PhaseAttn v13.0) | James Jackson</span><span>Page 1 of 9</span></div>
 </div>
 
 <!-- ==================== PAGE 2 ==================== -->
@@ -733,7 +860,7 @@ def build_html() -> str:
     Gate 1 cleanly distinguishes two physical failure modes in uncompressed FP16: <strong>Type-I Context-Rot Drop</strong> (<code>39.3K fact_07 -&gt; NOT_FOUND</code>), where weak archive free-energy pull (<code>df_m = +0.398</code> vs. <code>+0.475..+0.603</code>) and #1 MoE router entropy spike (<code>4.211</code>) announce failure strictly before Token #0; and <strong>Type-II Neighbor Confabulation</strong> (<code>39.3K fact_02</code> copying <code>fact_01</code>), where scalar <code>df_m = +0.548</code> locks strongly onto a wrong real neighbor. Furthermore, active negative-cone damping (<code>cone:0.20:1.0</code>) left pure-FP16 recall unchanged (<code>8/10</code>), confirming Law VI damping is specifically a mixed-precision quantization stabilizer.
   </div>
 
-  <div class="pfoot"><span>The Physics of Intelligence Monograph (PhaseAttn v10.0) | Law VIII (FP16 E/I Observatory)</span><span>Page 2 of 8</span></div>
+  <div class="pfoot"><span>The Physics of Intelligence Monograph (PhaseAttn v10.0) | Law VIII (FP16 E/I Observatory)</span><span>Page 2 of 9</span></div>
 </div>
 
 <!-- ==================== PAGE 3 ==================== -->
@@ -773,7 +900,7 @@ def build_html() -> str:
 
   <p><strong>Why Global Zero-Copy Worked Once SWA Aligned:</strong> In Gemma 4, the 25 local SWA layers (100% 256-dim RoPE) carry strict local positional syntax, whereas the 5 global <code>K=V</code> layers (75% exact NoPE) behave as a nearly position-invariant associative content bank. Under extreme <code>1.125b phase_e8</code>, adding global <code>K_rope</code> <code>U(1)</code> rotation lifted Mind B retrieval from <code>9/10 -&gt; 10/10</code> while revealing the honest <code>7/10</code> 4-field multi-hop floor of 1-bit E8. <em>Scope lock (<code>X7-SSM</code>):</em> non-commutative recurrent SSMs (e.g. Qwen4 DeltaNet) cannot merge states linearly, and independent cartridges never cross-attended during prefill, so synthesis occurs strictly at query time (latent full-attention RAG).</p>
 
-  <div class="pfoot"><span>The Physics of Intelligence Monograph (PhaseAttn v10.0) | Law IX (Associative Memory Algebra)</span><span>Page 3 of 8</span></div>
+  <div class="pfoot"><span>The Physics of Intelligence Monograph (PhaseAttn v10.0) | Law IX (Associative Memory Algebra)</span><span>Page 3 of 9</span></div>
 </div>
 
 <!-- ==================== PAGE 4 ==================== -->
@@ -812,7 +939,7 @@ def build_html() -> str:
   <h2><span class="sec-num">5.</span>Gate 4: MoE Router Thermodynamics &amp; <code>H64 subset E8</code> Weight-Space X-Ray</h2>
   <p>Auditing real <code>Gemma 4 26B-A4B</code> (<code>UD-Q4_K_M</code>, <code>15.769 GiB</code>) weights confirms Laws II and IV extend beyond KV caches straight into model parameters: <strong><code>84.77%</code> (<code>13.367 GiB</code>)</strong> reside in MoE experts, while all 30 MoE routers and norms occupy just <strong><code>0.042 GiB</code> (<code>43 MiB</code>, <code>0.27%</code>)</strong>. Applying <code>H64</code> collapses <code>blk.23.attn_k.weight</code> kurtosis from <code>6.082 -&gt; 3.363</code> and lifts every probed attention/MoE tensor right onto the universal theoretical constants (<code>alpha = 0.680</code> at <code>1.125b E8</code>, <code>0.888</code> at <code>2.25b Q2</code>), projecting future v11 crystal-expert footprints of <strong><code>8.384 GiB</code> (Q2 experts)</strong> or <strong><code>5.393 GiB</code> (E8 experts)</strong>. Across router matrices (<code>L23</code> highest condition number <code>11.671</code>, rank 8-to-9 margin <code>0.027-0.066</code>), unscaled <code>E8</code> perturbations cause <code>+0.052</code> nats entropy drift and <code>45-47%</code> expert flips, whereas Law IV variance-matched scaling (<code>beta = a^(-1/2)</code>) cuts router entropy drift <strong><code>~100x</code> (down to <code>+0.0001</code> nats)</strong>.</p>
 
-  <div class="pfoot"><span>The Physics of Intelligence Monograph (PhaseAttn v10.0) | Law X &amp; Gate 4 Weight/Router X-Ray</span><span>Page 4 of 8</span></div>
+  <div class="pfoot"><span>The Physics of Intelligence Monograph (PhaseAttn v10.0) | Law X &amp; Gate 4 Weight/Router X-Ray</span><span>Page 4 of 9</span></div>
 </div>
 
 <!-- ==================== PAGE 5 ==================== -->
@@ -831,27 +958,26 @@ def build_html() -> str:
     </tbody>
   </table>
 
-  <h2><span class="sec-num">7.</span>Complete Honest Falsification &amp; Operational Boundary Registry (<code>X1</code> - <code>X15</code>)</h2>
-  <div class="cols" style="font-size:7.65pt;">
+  <h2><span class="sec-num">7.</span>Complete Honest Falsification &amp; Operational Boundary Registry (<code>X1</code> - <code>X18</code>)</h2>
+  <div class="cols" style="font-size:7.2pt;">
     <div>
       <ul>
-        <li><strong>X1 - X4 (v1.0):</strong> Cross-head SLSC (<code>0/3</code>), <code>avg_pool(9)</code> high-pass, single-pass Logit-Lens (<code>0.50-0.61</code> AUROC), and blind query-agnostic token eviction (<code>H2O 0/5</code>, <code>SnapKV-blind 0/5</code>).</li>
-        <li><strong>X5 (v8.0):</strong> Naive late-rank static water-filling (<code>[L53, L41]</code>) failed <code>0/10</code> on Gemma 4 ISWA at <code>b=0</code>, revealing the Hybrid-SSM vs. ISWA Boundary Law (<code>[L59, L5]</code> <code>10/10</code>).</li>
-        <li><strong>X6 - X8 (v10.0):</strong> Active <code>cone:0.20</code> damping is neutral on pure FP16 (<code>8/10</code>); recurrent SSMs (<code>Qwen4</code> DeltaNet) are non-commutative (<code>X7</code>); unscaled Cauchy-Schwarz routing fails in <code>D=512</code> due to <code>sqrt(D)</code> blowup (<code>X8</code>), fixed by Law IV cumulants (<code>8/8</code>).</li>
-        <li><strong>X9-Drift (v11.0):</strong> Causal self-attention monotonically decays <code>V_nope</code> norms (<code>21.607 -&gt; 21.380</code>), starving later deciles under unnormalized surprise (<code>2308 vs 30</code>); local Z-score RG cures it (<code>9/10 &gt; 8/10</code> FP16; WT-2 <code>4x 8/10</code>).</li>
+        <li><strong>X1 - X5 (v1.0 - v8.0):</strong> Cross-head SLSC (<code>0/3</code>), <code>avg_pool(9)</code> high-pass, Logit-Lens (<code>0.50-0.61</code>), blind eviction (<code>H2O 0/5</code>), and late-rank water-filling on Gemma 4 ISWA (<code>X5</code>: <code>0/10</code> at <code>b=0</code>, cured by Law IV).</li>
+        <li><strong>X6 - X8 (v10.0):</strong> Active <code>cone:0.20</code> neutral on pure FP16 (<code>8/10</code>); recurrent SSMs (<code>Qwen4</code> DeltaNet) are non-commutative (<code>X7</code>); unscaled Cauchy-Schwarz fails in <code>D=512</code> (<code>X8</code>), fixed by Law IV cumulants (<code>8/8</code>).</li>
+        <li><strong>X9 - X12 (v11.0):</strong> Positional <code>V_nope</code> norm decay (<code>X9-Drift</code>, cured by Z-Score RG Sleep <code>9/10 &gt; 8/10</code> FP16); cooling misses Type-II confab (<code>X10</code>); BOS primacy biases Mind A <code>-1.05</code> nats (<code>X11</code>); identical synthetic keys collide across 4 minds (<code>X12</code>).</li>
+        <li><strong>X13 - X15 (v12.0):</strong> Single-token BOS explains only <code>15.8%</code> of primacy (<code>X13-Sink</code>, cured by <code>k=32</code> header); False-Time surgery swings <code>F</code> by <code>+1.74</code> nats without overriding <code>K_rope</code> order (<code>X14-Causal</code>); blind broad whitening crashes recall <code>8/10 -&gt; 0/10</code> (<code>X15-Riemannian</code>).</li>
       </ul>
     </div>
     <div>
       <ul>
-        <li><strong>X10 - X12 (v11.0):</strong> Cooling <code>beta&gt;1</code> rescues Type-I melting (<code>0/80</code> trap leaks) but not Type-II confabulation; BOS primacy biases Mind A by <code>-1.05</code> nats (<code>X11</code>); identical synthetic keys (<code>SOLO-M0-02</code> vs <code>SOLO-M3-02</code>) collide across 4 minds (<code>X12</code>), fixed by domain schemas (<code>24/24</code>).</li>
-        <li><strong>X13-Sink (v12.0 Gate 1):</strong> Single-token BOS (<code>k=1</code>) only removes <code>15.8%</code> of primacy; the true sink is a <strong>multi-token header</strong> (<code>k=4</code> holds <code>8.54</code> nats; <code>k=32</code> cuts asymmetry <code>-75.5%/-81.8%</code> and yields <code>0.0083-0.0175</code>-nat commutativity).</li>
-        <li><strong>X14-Causal (v12.0 Gate 2):</strong> Dense <code>31B</code> confirms 30 universal <code>V_nope</code> Time-Cells (<code>r=0.930</code>), and False-Time surgery swings live free energy by <strong><code>+1.7419</code> nats</strong>, yet episodic chronology stays anchored to <code>K_rope</code> (<code>10/10</code> invariant): <code>V_nope</code> time-cells are an attention-energy clock, not the sequence index.</li>
-        <li><strong>X15-Riemannian (v12.0 Gate 3):</strong> Unsupervised broad whitening (<code>top_pc_r8/16</code>, <code>fisher</code>) degrades live recall (<code>8/10 -&gt; 0/10</code> at <code>g=0.9</code>) because trained <code>W_Q</code> operates inside the anisotropy cone; only rank-1 <code>time_only</code> debiasing + neighbor suppression cure <code>fact_07</code> &amp; <code>fact_02</code>.</li>
+        <li><strong>X16-WeightVsAct (v13.0 Gate 1):</strong> Zero-data static GGUF weight SVD (<code>W_K</code> alone, <code>er=923-1223</code>) collapsed <code>0/10</code> (<code>rel_l2=0.65-0.75</code>). Cross-head Post-Hoc MLA requires activation covariance <code>W_K Sigma_x W_K^T</code>: 9.6K unrelated WikiText-2 tokens lift <code>3.0x</code> MLA to <strong><code>10/10</code> + <code>5/5</code> traps</strong> vs <code>0/10</code> equal-budget per-head SVD.</li>
+        <li><strong>X17-HSCR (v13.0 Gate 2):</strong> Direct KV-side <code>V_nope</code> drift recentering degraded <code>39.3K</code> FP16 recall <code>8/10 -&gt; 1/10</code> and contrast inflation held <code>8/10</code> without curing <code>fact_07</code>, establishing the <strong>Value-Space Immutability Law</strong> (in <code>K=V</code> caches, mutating <code>V</code> corrupts <code>W_O</code> readout).</li>
+        <li><strong>X18-JSD (v13.0 Gate 3):</strong> On <code>63.6K</code> 4-Mind <code>X12-Collision</code> (<code>N=7</code> Type-II confabs vs <code>5</code> clean), per-head <code>JSD_heads</code> scored only <code>0.457</code> AUROC because confabulating heads lock unanimously onto the wrong mind; all-layer <code>global_cv</code> reached <code>0.829</code> and <code>global_comp</code> reached <code>0.771</code>, while <code>C_V</code> traps held <code>1.0000</code> across all 71 queries.</li>
       </ul>
     </div>
   </div>
 
-  <div class="pfoot"><span>The Physics of Intelligence Monograph (PhaseAttn v12.0) | Isomorphism Matrix &amp; Falsifications X1-X15</span><span>Page 5 of 8</span></div>
+  <div class="pfoot"><span>The Physics of Intelligence Monograph (PhaseAttn v13.0) | Isomorphism Matrix &amp; Falsifications X1-X18</span><span>Page 5 of 9</span></div>
 </div>
 
 <!-- ==================== PAGE 6 (v11.0 ACTIVE COGNITIVE PHYSICS) ==================== -->
@@ -891,7 +1017,7 @@ P(Mind B | dmu) = sigmoid(F_B(q) - F_A(q) + dmu)</div>
     <div class="fig-cap"><strong>Figure 5 (Receipt #14, Gates 3 &amp; 4).</strong> (A) Live 9-point Fermi-Dirac belief flip curve across conflicting frozen minds (<code>10/10 A -&gt; 10/10 B</code>, matching Observatory primacy barrier <code>-1.05</code> nats). (B) Native C++ 4-Mind <code>51.5K</code> runtime achieving <code>24/24</code> 4-way synthesis and reversible zero-millisecond selective Mind-2 muting.</div>
   </div>
 
-  <div class="pfoot"><span>The Physics of Intelligence Monograph (PhaseAttn v12.0) | Active Cognitive Physics (Laws XI-XII)</span><span>Page 6 of 8</span></div>
+  <div class="pfoot"><span>The Physics of Intelligence Monograph (PhaseAttn v12.0) | Active Cognitive Physics (Laws XI-XII)</span><span>Page 6 of 9</span></div>
 </div>
 
 <!-- ==================== PAGE 7 (v12.0 NEURAL TIME, SYMMETRY & SPECIFIC HEAT) ==================== -->
@@ -924,33 +1050,65 @@ P(Mind B | dmu) = sigmoid(F_B(q) - F_A(q) + dmu)</div>
     <div class="fig-cap"><strong>Figure 7 (Receipt #15, Gates 3A-3D).</strong> (A) Exact pre-speech <code>C_V(L23)</code> thermometer separating Melt (<code>5.00</code>), Clean (<code>6.67-7.12</code>), Confab (<code>7.135</code>), and Traps (<code>8.29-8.81</code>) at <code>1.0000</code> AUROC. (B) Zero-token <code>C_V</code>-triggered Time-Cell debiasing (<code>9/10</code>) + upstream neighbor mute (<code>fact_02</code> cured) vs honest <code>X15-Riemannian</code> blind-whitening falsification.</div>
   </div>
 
-  <div class="pfoot"><span>The Physics of Intelligence Monograph (PhaseAttn v12.0) | Neural Time, Symmetry &amp; Specific Heat (Laws XIII-XV)</span><span>Page 7 of 8</span></div>
+  <div class="pfoot"><span>The Physics of Intelligence Monograph (PhaseAttn v13.0) | Neural Time, Symmetry &amp; Specific Heat (Laws XIII-XV)</span><span>Page 7 of 9</span></div>
 </div>
 
-<!-- ==================== PAGE 8 ==================== -->
+<!-- ==================== PAGE 8 (v13.0 POST-HOC MLA, CRITICALITY & CROSS-FAMILY UNIVERSALITY) ==================== -->
 <div class="page">
-  <h2><span class="sec-num">12.</span>Engine v12.0 Neural Time &amp; Specific-Heat Observatory Reproducibility Recipes</h2>
-  <div class="code-block"># 1. Build PhaseAttn Engine v12.0 on upstream llama.cpp (commit 1579b0254, Vulkan / CPU / CUDA):
+  <h2><span class="sec-num">12.</span>Law XVI: Zero-Train Post-Hoc MLA (<code>92.8%</code> Cross-Head Entanglement) &amp; Stringer Criticality</h2>
+  <div class="cols" style="font-size:7.6pt;">
+    <div>
+      <p><strong>Pretrained GQA Heads Are Linearly Entangled (Gate 1, <code>X16 PASS</code>):</strong> On held-out unseen WikiText-2 tokens in dense 60-layer <code>Gemma 4 31B</code> (4 KV heads, 1,536 <code>V_nope</code> dims), Heads 1-3 linearly reconstruct Head 0 at <strong><code>R^2=0.9284</code> (<code>L41</code>)</strong> and <strong><code>0.9278</code> (<code>L59</code>)</strong> (CKA peak <code>0.866</code> at <code>L41</code>; Head 1 rotates antipodal to BOS <code>cos=-0.79</code> at <code>L59</code>). Fitting a single shared orthonormal cross-head basis <code>U_r</code> <em>strictly zero-shot on 9.6K WikiText-2 prose</em> and projecting a brand-new <code>9,045</code>-tok live <code>31B</code> vault through <strong><code>r=512</code> (<code>3.0x</code> cut!)</strong> achieved <strong><code>10/10</code> exact recall and <code>5/5</code> traps</strong> (<code>rel_l2=0.290</code>, <code>96.1%</code> var) while equal-budget independent per-head SVD (<code>128</code> dims/head) collapsed to <strong><code>0/10</code></strong> (<code>rel_l2=0.532</code>). Raw weight SVD collapsed <code>0/10</code> (<code>X16-WeightVsAct</code>), proving entanglement lives in <code>W_K Sigma_x W_K^T</code>.</p>
+    </div>
+    <div>
+      <p><strong>Stringer Criticality Across Google &amp; Alibaba Families (Gates 1 &amp; 4):</strong> Just like mammalian visual cortex (Stringer et al., <em>Nature</em> 2019), natural-prose KV manifolds self-organize right onto the critical power-law boundary <code>lambda_k ~ k^-1.00</code> at retrieval layers across <strong>both completely independent model families</strong>: <strong>Gemma 4 31B</strong> (<code>L41 alpha=1.004, R2=0.992</code>), <strong>Gemma 4 26B</strong> (<code>L23 alpha=0.985, R2=0.993</code>), and <strong>Alibaba Qwen4-35B-A3B</strong> (<code>L11=0.971, L15=0.988, L23=1.012</code>, <code>CrossHeadR2=0.792</code>). Strikingly, <strong>Qwen4 Layer 35</strong> breaks every trend: <code>CrossHeadR2</code> plunges to <code>0.063</code>, effective rank explodes to <code>362.9</code> (<code>V_alpha=0.495</code>), and Time-Cell drift vanishes (<code>max_r=0.138</code>), proving from first principles why Law V ranked <code>L35</code> #1 as Qwen4's orthogonal Super-Bus.</p>
+    </div>
+  </div>
+  <div class="fig-wrap" style="margin:3px 0 4px;">
+    {fig8}
+    <div class="fig-cap"><strong>Figure 8 (Receipt #16, Gates 1 &amp; 4A).</strong> (A) Live <code>Gemma 4 31B</code> Zero-Train <code>3.0x</code> Post-Hoc MLA (<code>10/10</code> exact, <code>5/5</code> traps, fit blind on WikiText-2) vs equal-budget per-head SVD (<code>0/10</code>) and static weight SVD (<code>0/10</code>). (B) Cross-family Stringer criticality (<code>alpha ~ 1.00</code>) across Google Gemma 4 and Alibaba Qwen4-35B plus Qwen4's orthogonal Layer-35 Super-Bus.</div>
+  </div>
+
+  <h2><span class="sec-num">13.</span>Laws XVII &amp; XVIII: Hypersphere Conservation, Event Boundaries &amp; Cross-Family E/I Proof</h2>
+  <div class="cols" style="font-size:7.6pt;">
+    <div>
+      <p><strong>Hypersphere Conservation &amp; Hippocampal Boundaries (Gate 2, <code>X17</code> Split):</strong> Across <code>59,661</code> pure-FP16 tokens, RMSNorm conserves total radius <code>||V_nope||=30.99..31.06</code> (<code>+/-0.1%</code>), so Time-Cell growth (<code>tc17#508: -1.12 -&gt; -6.97</code>) steals <strong><code>-26.0%</code> of squared semantic contrast</strong> (<code>29.54 -&gt; 25.41</code>). Direct KV-side drift recentering broke recall <code>8/10 -&gt; 1/10</code> (honest <code>X17-HSCR</code>: <strong>Value-Space Immutability</strong> because <code>V_nope</code> feeds <code>W_O</code>). Meanwhile, unsupervised <code>V_nope</code> geodesic shockwaves (<code>r(L29,L47)=0.948</code>, <code>3.07x</code> Time-Cell jump) aligned with <strong><code>87.2%</code> (<code>34/39</code>) of true Wikipedia <code>= Header =</code> boundaries</strong> with zero text parsing, and Boundary-Anchored Z-Score RG Sleep held <code>7/10</code> + <code>10/10</code> traps all the way to <strong><code>8x</code></strong> on dense <code>26.2K</code> WikiText-2 prose.</p>
+    </div>
+    <div>
+      <p><strong>71/71 <code>C_V</code> Traps, Large-N Confab &amp; Qwen4 E/I Circuit (Gates 3 &amp; 4B):</strong> Pre-speech <code>C_V(L23)</code> trap separation held <strong><code>1.0000</code> AUROC across all 71 blind Gemma 4 queries</strong> (<code>39.3K</code> FP16, fresh <code>22.5K</code> FP16 34q, and <code>63.6K</code> 4-Mind <code>q2</code> 17q). On <code>63.6K</code> <code>N=7</code> real Type-II confabs vs <code>5</code> clean, per-head <code>JSD_heads</code> falsified at <code>0.457</code> (<code>X18-JSD</code>: confabulating heads lock unanimously onto the wrong mind), while all-layer <code>global_cv</code> achieved <strong><code>0.8286</code></strong> and <code>global_comp</code> <code>0.7714</code>. Finally, native Engine v13.0 probes on <strong>Alibaba <code>Qwen4-35B-A3B</code></strong> confirmed early <code>V</code> Time-Cells (<code>L3 r=0.712</code>) and an exact <strong><code>1.0000</code> pre-speech cortical E/I circuit</strong>: <code>dF</code> flips <code>L15=0.00</code> (Inhibitory) -&gt; <code>L27/31/35/39=1.00</code> and <code>C_V</code> flips <code>L19=1.00</code> -&gt; <code>L27=0.00</code> (Inhibitory).</p>
+    </div>
+  </div>
+  <div class="fig-wrap" style="margin:3px 0 4px;">
+    {fig9}
+    <div class="fig-cap"><strong>Figure 9 (Receipt #16, Gates 2, 3 &amp; 4B).</strong> (A) Exact 60K pure-FP16 RMSNorm Hypersphere radius conservation (<code>31.0</code>) crushing semantic contrast <code>-26%</code> as Time-Cells grow. (B) Cross-family Alibaba <code>Qwen4-35B-A3B</code> pre-speech E/I circuit mirroring Google Gemma 4 31B strictly before Token #0.</div>
+  </div>
+
+  <div class="pfoot"><span>The Physics of Intelligence Monograph (PhaseAttn v13.0) | Post-Hoc MLA, Criticality &amp; Qwen4 E/I (Laws XVI-XVIII)</span><span>Page 8 of 9</span></div>
+</div>
+
+<!-- ==================== PAGE 9 ==================== -->
+<div class="page">
+  <h2><span class="sec-num">14.</span>Engine v13.0 Cross-Family Observatory &amp; Post-Hoc MLA Reproducibility Recipes</h2>
+  <div class="code-block"># 1. Build PhaseAttn Engine v13.0 on upstream llama.cpp (commit 1579b0254, Vulkan / CPU / CUDA):
 git clone https://github.com/ggml-org/llama.cpp.git phase-attn-llamacpp &amp;&amp; cd phase-attn-llamacpp
-git checkout 1579b0254 &amp;&amp; git apply /path/to/phase-attn/llamacpp/phaseattn_llamacpp_vulkan_v12_1579b0254.patch
+git checkout 1579b0254 &amp;&amp; git apply /path/to/phase-attn/llamacpp/phaseattn_llamacpp_vulkan_v13_1579b0254.patch
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DGGML_VULKAN=ON
 cmake --build build --target llama-server llama-completion phaseattn-compose -j
 
-# 2. Launch Engine v12.0 with Specific-Heat C_V Observatory, Rank-1 Time-Cell Q_nope Projector &amp; 16-Sector Control:
-echo "splits=32,12830 mus=0.0,0.0,0.0 q_cone_gamma=0.90 q_cone_layers=5,11,17,23,29" &gt; live_ctrl.txt
-PHASEATTN_GEMMA4_KEQV=1 PHASEATTN_FRONTIER=512 PHASEATTN_DIAG_CV=1 PHASEATTN_Q_CONE_FILE=./pcon_time1.bin \\
-  PHASEATTN_LIVE_CTRL=./live_ctrl.txt PHASEATTN_DIAG_FILE=./obs.ndjson \\
-  ./build/bin/llama-server -m gemma-4-26B-A4B-it-UD-Q4_K_M.gguf -c 40960 -fa on -ngl 99 -ctk f16 -ctv f16
+# 2. Launch Single-Pass Joint C_V + 16-Sector Per-Head Tomography (Gemma 4 OR Alibaba Qwen4-35B QSA!):
+PHASEATTN_FRONTIER=512 PHASEATTN_COMPACT_IDX=1 PHASEATTN_DIAG_CV=1 PHASEATTN_DIAG_FILE=./obs.ndjson \\
+  ./build/bin/llama-server -m Qwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf -c 16384 -fa on -ngl 99 -ctk f16 -ctv f16
 
-# 3. Run all 31 CPU unit tests &amp; independently verify all 15 cross-language SHA-256 receipts:
+# 3. Run all 36 CPU unit tests &amp; independently verify all 16 cross-language SHA-256 receipts:
 pytest -q tests/
 for r in benchmarks/*receipt*.json; do ./rust/target/release/phaseattn-gpu verify-receipt "$r"; done</div>
 
-  <h2><span class="sec-num">13.</span>Complete Cryptographic Receipt Registry (15 / 15 Python + Rust <code>[VALID]</code>)</h2>
-  <table style="font-size:6.45pt;">
-    <thead><tr><th>#</th><th>Sealed Receipt File (<code>benchmarks/</code>)</th><th>Verified Hardware &amp; Experimental Scope</th><th>Rust SHA-256 Prefix</th></tr></thead>
+  <h2><span class="sec-num">15.</span>Complete Cryptographic Receipt Registry (16 / 16 Python + Rust <code>[VALID]</code>)</h2>
+  <table style="font-size:6.15pt;">
+    <thead><tr><th style="padding:2px 4px;">#</th><th style="padding:2px 4px;">Sealed Receipt File (<code>benchmarks/</code>)</th><th style="padding:2px 4px;">Verified Hardware &amp; Experimental Scope</th><th style="padding:2px 4px;">Rust SHA-256 Prefix</th></tr></thead>
     <tbody>
-      <tr class="hi"><td>15</td><td><code>phaseattn_v12_neural_time_and_geometry_receipt.json</code></td><td>v12.0: Law XIII Commutative Sink Algebra (0.0083/0.0175 nats, -81.8% asym), Law XIV 31B Universal Time-Cells (30 cells, r=0.930, +1.74 nats energy clock, X14-Causal), Law XV 4-Phase C_V (1.0000 AUROC), 0-tok Time Cure (f07) &amp; Neighbor Cure (f02), X15-Riemannian</td><td><code>cf635c90900e2fad...</code></td></tr>
+      <tr class="hi"><td style="padding:1.8px 4px;">16</td><td style="padding:1.8px 4px;"><code>phaseattn_v13_criticality_mla_and_hypersphere_receipt.json</code></td><td style="padding:1.8px 4px;">v13.0: Law XVI Zero-Train 3x Post-Hoc MLA (31B 10/10 vs 0/10 per-head, 92.8% R2, X16-WeightVsAct), Law XVII Hypersphere -26% Crush + 87.2% Wiki Boundaries + 8x 7/10 Sleep (X17-HSCR), Law XVIII 71/71 C_V=1.00 + Qwen4-35B Stringer/L35/E-I=1.00 (X18-JSD)</td><td style="padding:1.8px 4px;"><code>b0875855aa25e8ca...</code></td></tr>
+      <tr><td style="padding:1.8px 4px;">15</td><td style="padding:1.8px 4px;"><code>phaseattn_v12_neural_time_and_geometry_receipt.json</code></td><td style="padding:1.8px 4px;">v12.0: Law XIII Commutative Sink Algebra (0.0083/0.0175 nats, -81.8% asym), Law XIV 31B Universal Time-Cells (30 cells, r=0.930, +1.74 nats energy clock, X14-Causal), Law XV C_V Thermometer (1.0000), 0-tok Time Cure (f07) &amp; Neighbor Cure (f02), X15-Riemannian</td><td style="padding:1.8px 4px;"><code>cf635c90900e2fad...</code></td></tr>
       <tr><td>14</td><td><code>phaseattn_v11_cognitive_physics_receipt.json</code></td><td>v11.0: Law XI Z-Score RG Sleep beats FP16 (9/10 vs 8/10, 2.35x, WT-2 4x 8/10), Pre-Speech Interrupts (0/80 trap leaks), Law XII Belief Dial (10/10 A-&gt;B), C++ 4-Mind 51.5K (92.9ms, 24/24) + Live Mute</td><td><code>c29df1ef229930dc...</code></td></tr>
       <tr><td>13</td><td><code>phaseattn_v10_intelligence_physics_receipt.json</code></td><td>v10.0: Law VIII FP16 E/I Circuit (1.0000 AUROC), Law IX Multi-Cartridge (10/10 4-field @ 1.90s, 82.3x), Law X L4 Sleep (10/10 @ 8x &amp; ~88.6x E8, 7x WT-2), Gate 4 X-Ray, X6-X8</td><td><code>942be23667dd00d9...</code></td></tr>
       <tr><td>12</td><td><code>phaseattn_v9_fractal_thermodynamics_receipt.json</code></td><td>v9.0: H64 subset E8, Live LSE Probes, Zero-Flag REM-Thermometer (40/40+7.2148), 3-Tier Fractal &amp; 26B-A4B (0.299G @ 256K, 128K 1.73s)</td><td><code>9bcf1cbbf39d06e3...</code></td></tr>
@@ -968,12 +1126,12 @@ for r in benchmarks/*receipt*.json; do ./rust/target/release/phaseattn-gpu verif
     </tbody>
   </table>
 
-  <div class="theorem-box" style="padding:5px 8px; margin:4px 0; font-size:7.35pt;">
+  <div class="theorem-box" style="padding:4.5px 7.5px; margin:3.5px 0; font-size:7.15pt;">
     <div class="th-title">Open Science &amp; Attribution Statement</div>
-    All PhaseAttn Engine v12.0 patches, native C++ composer, Python Observatory / Neurophysics / Multi-Cartridge / L4 Sleep modules, 31 unit tests, and 15 cryptographic receipts are open-source (MIT / Apache-2.0) at <code>github.com/jacksonjp0311-gif/phase-attn</code>. Base model weights remain Apache-2.0 (Google DeepMind <code>google/gemma-4-*</code>, Unsloth GGUFs, Alibaba Qwen Team). Every single metric in this monograph is machine-reproducible with zero weight retraining.
+    All PhaseAttn Engine v13.0 patches, native C++ composer, Python Observatory / Neurophysics / Criticality / Multi-Cartridge / L4 Sleep modules, 36 unit tests, and 16 cryptographic receipts are open-source (MIT / Apache-2.0) at <code>github.com/jacksonjp0311-gif/phase-attn</code>. Base model weights remain Apache-2.0 (Google DeepMind <code>google/gemma-4-*</code>, Unsloth GGUFs, Alibaba Qwen Team). Every single metric in this monograph is machine-reproducible with zero weight retraining.
   </div>
 
-  <div class="pfoot"><span>The Physics of Intelligence Monograph (PhaseAttn v12.0) | MIT / Apache-2.0 | 15 SHA-256 Receipts</span><span>Page 8 of 8</span></div>
+  <div class="pfoot"><span>The Physics of Intelligence Monograph (PhaseAttn v13.0) | MIT / Apache-2.0 | 16 SHA-256 Receipts</span><span>Page 9 of 9</span></div>
 </div>
 
 </body>

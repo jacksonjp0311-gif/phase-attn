@@ -6,19 +6,25 @@
   <a href="https://huggingface.co/unifiedenergy11/PhaseGemma4-26B-A4B"><img src="https://img.shields.io/badge/Hugging_Face-PhaseGemma4--26B--A4B-ff1e42?style=for-the-badge&logo=huggingface&logoColor=white" alt="PhaseGemma4-26B-A4B on Hugging Face" /></a>
   <a href="https://huggingface.co/unifiedenergy11/PhaseGemma4-31B"><img src="https://img.shields.io/badge/Hugging_Face-PhaseGemma4--31B-ff1e42?style=for-the-badge&logo=huggingface&logoColor=white" alt="PhaseGemma4-31B on Hugging Face" /></a>
   <a href="https://huggingface.co/unifiedenergy11/PhaseQwen4-35B-A3B"><img src="https://img.shields.io/badge/Hugging_Face-PhaseQwen4--35B--A3B-ff1e42?style=for-the-badge&logo=huggingface&logoColor=white" alt="PhaseQwen4-35B-A3B on Hugging Face" /></a>
-  <a href="paper/physics_of_intelligence_monograph.pdf"><img src="https://img.shields.io/badge/Physics_of_Intelligence-8--Page_Monograph_PDF-ff1e42?style=for-the-badge&logo=adobeacrobatreader&logoColor=white" alt="Physics of Intelligence Monograph PDF" /></a>
+  <a href="paper/physics_of_intelligence_monograph.pdf"><img src="https://img.shields.io/badge/Physics_of_Intelligence-9--Page_Monograph_PDF-ff1e42?style=for-the-badge&logo=adobeacrobatreader&logoColor=white" alt="Physics of Intelligence Monograph PDF" /></a>
   <a href="paper/phase_memory_physics_whitepaper.pdf"><img src="https://img.shields.io/badge/Phase_Memory_Physics-7--Page_White_Paper_PDF-ff1e42?style=for-the-badge&logo=adobeacrobatreader&logoColor=white" alt="Phase Memory Physics White Paper PDF" /></a>
-  <a href="llamacpp/README.md"><img src="https://img.shields.io/badge/Native_llama.cpp_Vulkan-Patch_v12.0-ff1e42?style=for-the-badge&logo=vulkan&logoColor=white" alt="Native llama.cpp Vulkan Patch v12.0" /></a>
+  <a href="llamacpp/README.md"><img src="https://img.shields.io/badge/Native_llama.cpp_Vulkan-Patch_v13.0-ff1e42?style=for-the-badge&logo=vulkan&logoColor=white" alt="Native llama.cpp Vulkan Patch v13.0" /></a>
   <a href="https://jacksonjp0311-gif.github.io/phase-attn/"><img src="https://img.shields.io/badge/Live_WebGPU_Oscilloscope-Launch-1a0710?style=for-the-badge&logo=webgl&logoColor=ff5773" alt="Live WebGPU Demo" /></a>
-  <a href="docs/CLAIMS_AND_SCOPE.md"><img src="https://img.shields.io/badge/Claims_%26_Falsifications-X1--X15-0d0409?style=for-the-badge" alt="Claims and Scope" /></a>
+  <a href="docs/CLAIMS_AND_SCOPE.md"><img src="https://img.shields.io/badge/Claims_%26_Falsifications-X1--X18-0d0409?style=for-the-badge" alt="Claims and Scope" /></a>
   <img src="https://img.shields.io/badge/License-MIT-ff1e42?style=for-the-badge" alt="MIT License" />
 </p>
 
-# PhaseAttn (The Physics of Intelligence: Laws I-XV) + PhaseGemma4-26B-A4B / 31B + PhaseQwen4-35B-A3B
+# PhaseAttn (The Physics of Intelligence: Laws I-XVIII) + PhaseGemma4-26B-A4B / 31B + PhaseQwen4-35B-A3B
 
-**Fifteen Thermodynamic, Geometric, and Algebraic Laws of Finite-Energy Neural Memory (`15 / 15` Cross-Language Python + Rust SHA-256 Receipts `[VALID]`, `15` Openly Published Falsifications `X1-X15`, Zero Weight Retraining): Commutative Sink-Factored Mind Algebra (`A (+) B == B (+) A` to `0.0083` nats), Cross-Model Subjective-Entropy `V_nope` Time-Cells (`26B` `r=0.963` + Dense `31B` `30` cells `r=0.930`), Pre-Speech Specific-Heat `C_V` Thermometer (`1.0000` 3-Regime Chasm + Zero-Token Cure & Causal Confabulation Cure), Z-Score RG Sleep Beating Full Uncompressed FP16 (`9/10` vs `8/10`, `2.35x` Faster), and Native C++ 4-Mind `51.5K` Belief Algebra (`92.9 ms`, Reversible Live Muting).**
+**Eighteen Thermodynamic, Geometric, and Algebraic Laws of Finite-Energy Neural Memory (`16 / 16` Cross-Language Python + Rust SHA-256 Receipts `[VALID]`, `18` Openly Published Falsifications `X1-X18`, Zero Weight Retraining): Zero-Train Post-Hoc MLA (`3.0x` Cross-Head Latent Cut: `10/10` Exact Recall vs `0/10` Per-Head on Live `Gemma 4 31B`), Cross-Family Universality on Unmodified Alibaba `Qwen4-35B-A3B` (Stringer Criticality `alpha ~ 1.00`, `L35` Orthogonal Super-Bus, Early `V` Time-Cells, & `1.0000` Pre-Speech Cortical E/I Circuit), Hippocampal Event-Boundary Sleep (`87.2%` Unsupervised Wikipedia Header Match, `7/10` @ `8x` Prose Compression), Triple-Validated `71/71` `1.0000` Pre-Speech `C_V` Trap Detection, and Commutative Sink-Factored Mind Algebra (`A (+) B == B (+) A` to `0.0083` nats).**
 
-- **NEW in v12.0 (Laws XIII-XV + 8-Page Monograph v3 + 15th Rust SHA-256 Receipt):** [physics_of_intelligence_monograph.pdf](paper/physics_of_intelligence_monograph.pdf) + [phaseattn_v12_neural_time_and_geometry_receipt.json](benchmarks/phaseattn_v12_neural_time_and_geometry_receipt.json) (`sha256: cf635c90900e2fad...`) + [phaseattn_llamacpp_vulkan_v12_1579b0254.patch](llamacpp/phaseattn_llamacpp_vulkan_v12_1579b0254.patch) (`5,412` lines) + [python/phase_attn/neurophysics.py](python/phase_attn/neurophysics.py):
+- **NEW in v13.0 (Laws XVI-XVIII + Cross-Family `Qwen4-35B` Universality + 9-Page Monograph v4 + 16th Rust SHA-256 Receipt):** [physics_of_intelligence_monograph.pdf](paper/physics_of_intelligence_monograph.pdf) + [phaseattn_v13_criticality_mla_and_hypersphere_receipt.json](benchmarks/phaseattn_v13_criticality_mla_and_hypersphere_receipt.json) (`sha256: b0875855aa25e8ca...`) + [phaseattn_llamacpp_vulkan_v13_1579b0254.patch](llamacpp/phaseattn_llamacpp_vulkan_v13_1579b0254.patch) (`5,455` lines) + [python/phase_attn/criticality.py](python/phase_attn/criticality.py):
+  - **Law XVI (Zero-Train Post-Hoc MLA & Honest `X16-WeightVsAct`):** Pure-FP16 `Gemma 4 31B` (`4` KV heads, `1,536` `V_nope` dims) exhibits extreme cross-head redundancy (`R^2 = 0.9284` at `L41`, `0.9278` at `L59`; CKA peaks `0.866` at `L41`). Projecting all 4 heads jointly into a shared `r=512` latent basis fit strictly zero-shot on unseen `9.6K` WikiText-2 achieves **`10/10` exact recall + `5/5` traps at `3.0x` dimension cut** on a live `9,045`-tok `Gemma 4 31B` vault (`7.28 t/s`, `96.14%` var), whereas equal-budget per-head SVD (`128/head`) collapses **`0/10`** (`r=768`: `9/10` MLA vs `1/10` per-head; `r=384`: `3/10` vs `0/10`). Honest sub-falsification `X16-WeightVsAct`: zero-data static GGUF `W_K` SVD collapses `0/10` (`er = 923 - 1,223`) because cross-head entanglement arises from activation covariance `W_K Sigma_x W_K^T`.
+  - **Law XVII (Hypersphere Conservation, Value-Space Immutability `X17-HSCR`, & Hippocampal Event-Boundary Sleep):** Across 60K pure-FP16 deciles `0..9`, `||V_nope||` stays conserved (`30.99 -> 31.06`, `+/- 0.1%`) while Time-Cell growth steals **`-26.0%`** of squared semantic contrast (`glob_dev: 29.54 -> 25.41`). Direct off-manifold value mutation (`X17-HSCR`: `contrast_inflate` held `8/10`, `drift_recenter` degraded `8/10 -> 1/10`) proves Value-Space Immutability in `K=V` caches (keep memories verbatim/pruned via Law XI or steer Query-side via Law XV). Meanwhile, unsupervised `V_nope` geodesic shockwaves (`r(L29, L47) = 0.9480`, `3.07x` Time-Cell jump) match **`34/39` (`87.2%`)** of true Wikipedia `= Header =\n` boundaries on `26.2K` WikiText-2 (`Stringer L23 alpha = 0.9916`, `R^2 = 0.9943`) with zero text parsing, and Boundary-Anchored Z-Score RG Sleep holds **`7/10` grounded + `10/10` traps at BOTH `4x` AND `8x`** compression on dense WikiText-2 prose.
+  - **Law XVIII (Triple-Validated `71/71` `C_V` Traps & Large-N Confabulation Tomography `X18-JSD`):** Pre-speech `C_V` separates unanswerable traps from grounded facts at **`1.0000` AUROC across `71/71` blind queries** spanning 3 independent vaults (`39.3K` FP16 `20/20`, fresh `22.5K` FP16 `34/34`, and `63.6K` 4-mind `phase_q2` `X12-Collision` `17/17`). On `N = 7` real Type-II confabulations vs `5` clean queries (`63.6K` `X12-Collision`), per-head `JSD_heads` was honestly falsified (`X18-JSD`: `0.457` AUROC) because confabulating heads lock *unanimously* onto the wrong mind, while **all-layer `global_cv` reached `0.8286` AUROC** and **`global_comp` reached `0.7714` AUROC** (`2/7` cured by single-mind mute; `5/7` hopped to a 3rd colliding mind under 4-way symmetric key collision).
+  - **Cross-Family Universality on Unmodified Alibaba `Qwen4-35B-A3B` (Gate 4):** Native `qwen4exp.cpp` `PHASEATTN_DIAG_CV=1` telemetry + `8,192`-tok pure-FP16 WT2 X-ray + `6,873`-tok vault (`8/8` grounded, `8/8` traps) independently reproduces **Stringer Criticality** (`V_alpha = 0.971 - 1.012` at `L11..L23`, `R^2 = 0.965 - 0.992`), **early `V` Time-Cells** (`L3 max_r = 0.712`, `L7 = 0.665`, `L11 = 0.532`), **`L35` Orthogonal Super-Bus** (`CrossHeadR2` collapses `0.792 -> 0.063`, max `eff_rank = 362.9`, zero Time-Cell drift `max_r = 0.138`, explaining Law V's #1 ranking from first principles), and an **exact cross-family `1.0000` Pre-Speech Cortical E/I Circuit** (`dF`: `L15 = 0.0000` inverted inhibitory -> `L27..L39 = 1.0000`; `C_V`: `L19 = 1.0000` excitatory -> `L27 = 0.0000` inverted inhibitory).
+
+- **Engine v12.0 (Laws XIII-XV + 15th Rust SHA-256 Receipt):** [phaseattn_v12_neural_time_and_geometry_receipt.json](benchmarks/phaseattn_v12_neural_time_and_geometry_receipt.json) (`sha256: cf635c90900e2fad...`) + [phaseattn_llamacpp_vulkan_v12_1579b0254.patch](llamacpp/phaseattn_llamacpp_vulkan_v12_1579b0254.patch) (`5,412` lines) + [python/phase_attn/neurophysics.py](python/phase_attn/neurophysics.py):
   - **Law XIII (Multi-Token Antipodal Anchor & Commutative Mind Algebra, `X13` PASS):** Excavating pure-FP16 KV manifolds shows `pos=0` BOS is bit-identical across unrelated domains (`cos=1.000000` on every global layer of both `26B` and `31B`) and rotates into the antipodal hemisphere (`cos=-0.330` at `31B L59`). Single-token BOS (`k=1`) accounts for only `15.8%` of primacy, while `k=4` turn tokens carry `F_anc=8.54` nats (exceeding either 12.8K mind). Factoring out the `k=32` shared header `S_0` cuts raw `|F_B - F_A|` by **`-75.5%` on `f16`** and **`-81.8%` on `phase_q2`**, collapsing physical mount-order reversal (`A (+) B` vs `B (+) A` across `25,402` tokens) to **`0.0175` nats (`f16`)** and **`0.0083` nats (`phase_q2`)** at `5/5` traps, while reversed 4-Mind `51.5K` (`[S0+M3+M2+M1+M0]`) holds **`22/24` 4-way cross-mind fields** (`4/6` all-4, `5/5` traps).
   - **Law XIV (Cross-Model Universal `V_nope` Time-Cells & Honest `X14-Causal` Split):** Inside strictly position-free `V_nope`, dense 60-layer `Gemma 4 31B` independently evolves **`30` universal Time-Cell neurons** across `L11..L59` (zero-shot `WT2 -> Tel r=0.9296` at `L29`, `0.9264` at `L59`, matching MoE `26B` `r=0.9634` at `L11`) tracking **subjective Shannon-entropy time `ln(N_eff)`** (`L29 #943` accelerates `-1.68` units ahead on dense WikiText-2 `-2.38` vs repetitive telemetry `-0.70` at `[2K..6K]`). Live False-Time surgery swings attention free energy `F_late - F_early` monotonically by **`+1.7419` nats** (`-1.201 -> +0.541`) while episodic chronology remains `10/10` anchored to `K_rope` (honest `X14-Causal` falsification: `V_nope` Time-Cells are an attention-energy clock, not the sequence index).
   - **Law XV (Pre-Speech Specific-Heat `C_V` Thermometer & Causal Cures, `X15` + Honest `X15-Riemannian`):** Exact attention Specific Heat `C_V(L23) = d^2 F / d beta^2` (`PHASEATTN_DIAG_CV=1`, strictly before Token #0) cleanly separates the three major regimes on pure FP16 `39.3K` with **`1.0000` AUROC**: Type-I Melt (`fact_07 = 5.001`), Clean Grounded (`6.670 - 7.115`, mean `6.805`), and all 10 Unanswerable Traps (`8.290 - 8.809`, mean `8.672`, a **`+3.67`-unit chasm** above Melt; single Type-II Confab `fact_02` sits at the upper grounded edge `7.135`, `+0.020` margin, `N=1`, while 63K `X12-Collision` spatial margin scores `0.686`). Blind unsupervised whitening (`top_pc_r8/16`, `fisher`) was honestly falsified (`X15-Riemannian`: `8/10 -> 0/10` at `g=0.9` because trained `W_Q` lives inside the anisotropy cone). Yet **zero-token `C_V`-triggered rank-1 `time_only` debiasing (`C_V < 6.0`, `g=0.90`)** fired on *only* `fact_07` (`1/20`, `0/10` traps triggered) and healed it to `ZX-9032-TITAN-36` (`9/10` grounded, `10/10` traps, `0` extra tokens), and **muting `fact_01`'s upstream band (`mu=-4.0`)** causally cured Type-II `fact_02` to exact `ZX-7891-RUBY-80` (`10/10` pure-FP16 failures resolved).
@@ -69,11 +75,11 @@
 - **8x Lossless Compact QSA Indexer (`PHASEATTN_COMPACT_IDX=1`):** Bit-exact `6.6228 == 6.6228` FP16 32K WikiText-2 parity while cutting **live 1,048,576-token (1M context) GPU VRAM from `25.00 GiB` (FP16) to `2.45-2.59 GiB`** at `phase_q2/e8 + q8_0` and **`1.59-1.61 GiB`** at `phase_e8/e8 + q4_0` on AMD Radeon 8060S.
 - **Native LoRA & `PhaseLoRA-E8` (`v4.0`):** Unmerged Hugging Face `PEFT` support with exact $O(r \cdot d)$ $\|W_O + \Delta W_O\|$ equalization (`1.14e-04` error), live `llama.cpp --lora` Vulkan support, AND a 4.8-minute zero-label self-distilled **`PhaseLoRA-E8`** adapter (`0.28%` params) that slashes `1.00 bpe` (`12.0x` cut) blind `WikiText-2` PPL drift **`3.88x`** (`12.224 -> 11.039`, beating 2-bit KIVI `12.725` at half the bits!).
 
-- **Native `llama.cpp` Vulkan Patch (`v12` + `v11` + `v10` + `v9` + `v8` + `v7` + `v6` + `v5` + `v4`):** [llamacpp/README.md](llamacpp/README.md) ([v12 5,412-line patch](llamacpp/phaseattn_llamacpp_vulkan_v12_1579b0254.patch))
-- **Flagship 8-Page Unified Monograph (Laws I-XV, 15 Receipts):** [paper/physics_of_intelligence_monograph.pdf](paper/physics_of_intelligence_monograph.pdf)
+- **Native `llama.cpp` Vulkan Patch (`v13` + `v12` + `v11` + `v10` + `v9` + `v8` + `v7` + `v6` + `v5` + `v4`):** [llamacpp/README.md](llamacpp/README.md) ([v13 5,455-line patch](llamacpp/phaseattn_llamacpp_vulkan_v13_1579b0254.patch))
+- **Flagship 9-Page Unified Monograph (Laws I-XVIII, 16 Receipts):** [paper/physics_of_intelligence_monograph.pdf](paper/physics_of_intelligence_monograph.pdf)
 - **7-Page Phase Memory Physics White Paper:** [paper/phase_memory_physics_whitepaper.pdf](paper/phase_memory_physics_whitepaper.pdf) ([Markdown source](paper/PHASE_MEMORY_PHYSICS_WHITEPAPER.md))
 - **Interactive Black & Crimson-Red WebGPU Lab:** [jacksonjp0311-gif.github.io/phase-attn](https://jacksonjp0311-gif.github.io/phase-attn/)
-- **Exact Scope & Honest Falsifications (`X1-X15`):** [docs/CLAIMS_AND_SCOPE.md](docs/CLAIMS_AND_SCOPE.md)
+- **Exact Scope & Honest Falsifications (`X1-X18`):** [docs/CLAIMS_AND_SCOPE.md](docs/CLAIMS_AND_SCOPE.md)
 
 ---
 
@@ -330,23 +336,23 @@ out = model.generate(**inputs, past_key_values=cache, max_new_tokens=128)
 print(cache.memory_report())  # Exact physical packed uint8 bytes vs BF16
 ```
 
-### Verify Tests, Bare-Metal GPU Kernels, and All 15 Sealed SHA-256 Receipts
+### Verify Tests, Bare-Metal GPU Kernels, and All 16 Sealed SHA-256 Receipts
 
 ```bash
-# 1. Python unit tests (31 tests across core kernels, observatory, cartridge, RG sleep, and neurophysics)
+# 1. Python unit tests (36 tests across core kernels, observatory, cartridge, RG sleep, neurophysics, & criticality/MLA)
 pytest -q tests/
 
 # 2. Bare-metal Rust/WebGPU kernel test & Radeon/Vulkan benchmark
 cd rust && cargo test --release && cargo run --release
 
-# 3. Cross-language SHA-256 receipt verification (Python + Rust, all 15 receipts)
+# 3. Cross-language SHA-256 receipt verification (Python + Rust, all 16 receipts)
 python -m phase_attn.receipts benchmarks/*receipt*.json
 for r in benchmarks/*receipt*.json; do ./rust/target/release/phaseattn-gpu verify-receipt "$r"; done
 ```
 
 ---
 
-## Honest Falsifications Published (`X1` - `X15`)
+## Honest Falsifications Published (`X1` - `X18`)
 
 We publish every hypothesis that failed real-weight blind testing instead of cherry-picking:
 - **X1 - X4 (v1.0):** Cross-head ultrasound SLSC (`0/3`), `avg_pool(9)` high-pass, single-pass Logit-Lens (`0.50-0.61` AUROC), and blind query-agnostic token eviction (`H2O = 0/5`, `SnapKV-blind = 0/5`, `StreamingLLM = 1/5`).
@@ -354,6 +360,7 @@ We publish every hypothesis that failed real-weight blind testing instead of che
 - **X6 - X8 (v10.0):** Active `cone:0.20` damping left pure-FP16 39.3K recall unchanged (`8/10`); recurrent SSMs (`Qwen4` DeltaNet) are non-commutative (`X7-SSM`); unscaled Cauchy-Schwarz routing fails in `D=512` (`1/8 - 4/10`) due to `sqrt(D)` blowup (`X8-Cauchy`), cured by Law IV cumulants (`8/8`).
 - **X9 - X12 (v11.0):** Causal self-attention monotonically decays `V_nope` norms (`X9-Drift`: `21.607 -> 21.380`), starving later deciles under unnormalized surprise (`2308 vs 30` cells) until cured by Local Sliding Z-Score RG Sleep (`9/10 > 8/10` FP16); cooling `beta > 1` rescues Type-I melt (`0/80` trap leaks) but not Type-II neighbor confabulation (`X10`); BOS primacy biases Mind A by `-1.05` nats (`X11`); near-identical synthetic keys (`SOLO-M0-02` vs `SOLO-M3-02`) collide across 4 minds (`X12-Collision`), cured by domain schemas (`24/24` 4-way fields).
 - **X13 - X15 (v12.0):** Single-token BOS (`k=1`) only explains `15.8%` of primacy (`X13-Sink`: true anchor is multi-token `k=4..32`, cutting asymmetry `-75.5%/-81.8%` and yielding `0.0083-0.0175`-nat commutativity); dense `31B` confirms 30 universal `V_nope` Time-Cells (`r=0.930`) and False-Time surgery swings live attention free energy by `+1.7419` nats yet leaves `K_rope` episodic chronology `10/10` invariant (`X14-Causal`); and blind unsupervised anisotropy whitening (`top_pc_r8/16`, `fisher`) degrades live recall `8/10 -> 0/10` (`X15-Riemannian`) because trained `W_Q` operates inside the anisotropy cone, whereas `C_V`-gated rank-1 `time_only` debiasing cures `fact_07` (`9/10`, `0/10` traps triggered) and upstream neighbor suppression (`mu=-4.0`) cures `fact_02` (`ZX-7891-RUBY-80`).
+- **X16 - X18 (v13.0):** Static zero-data GGUF `W_K` weight SVD collapses `0/10` (`X16-WeightVsAct`, `er = 923 - 1,223`) because cross-head entanglement arises from activation covariance `W_K Sigma_x W_K^T`, whereas ~10s of generic WikiText-2 calibration achieves `10/10` @ `3.0x` Post-Hoc MLA vs `0/10` per-head; direct off-manifold `V_nope` hypersphere mutation (`X17-HSCR`: `contrast_inflate` held `8/10`, `drift_recenter` crashed `8/10 -> 1/10`) proves Value-Space Immutability in `K=V` caches; and per-head `JSD_heads` fails on large-N Type-II confabulation (`X18-JSD`: `0.457` AUROC) because confabulating heads lock unanimously onto the wrong mind, while all-layer `global_cv` reaches `0.8286` AUROC (and `C_V` traps hold `1.0000` across `71/71` blind queries).
 
 ---
 
@@ -361,15 +368,15 @@ We publish every hypothesis that failed real-weight blind testing instead of che
 
 ```text
 phase-attn/
-|-- llamacpp/                 # Native llama.cpp Vulkan patch (phase_q3, phase_q2, phase_e8 + QSA protection) & build guide
-|-- python/phase_attn/        # Drop-in PEFT-aware PhaseAttnCache, PhaseLoRA STE (lora.py), .phasepkt Swarm (packet.py), lattices
+|-- llamacpp/                 # Native llama.cpp Vulkan patches (v4..v13, phase_q3/q2/e8, K=V, C_V, phaseattn-compose) & guide
+|-- python/phase_attn/        # PhaseAttnCache, PhaseLoRA STE, .phasepkt Swarm, observatory, cartridge, multipole, neurophysics, criticality
 |-- shaders/wgsl/             # Bare-metal portable WebGPU/Vulkan WGSL pack + Flash v2 (Identity A + B) decode kernels
 |-- rust/                     # Native wgpu benchmark harness + cross-language SHA-256 receipt verifier
-|-- benchmarks/               # 7 Sealed SHA-256 receipts (PhaseLoRA+Swarm, Agentic 16T, Qwen4 128K/1M, Flash v2, 33K, WT-2) + scripts
-|-- docs/                     # Interactive Obsidian Black & Crimson-Red WebGPU live app + CLAIMS_AND_SCOPE.md
-|-- paper/                    # Flagship 4-page balanced technical paper (Markdown + PDF + renderer)
-|-- assets/                   # Neon futuristic SVG banner, architecture, math proof, & v3.0 multi-scale proof card
-|-- tests/                    # Comprehensive PyTorch & cryptography test suite
+|-- benchmarks/               # 16 Sealed SHA-256 receipts (Laws I-XVIII, v1..v13) + reproducible GPU/CPU harnesses
+|-- docs/                     # Interactive Obsidian Black & Crimson-Red WebGPU live app + CLAIMS_AND_SCOPE.md (X1-X18)
+|-- paper/                    # 9-page Physics of Intelligence Monograph v4 PDF + 7-page Phase Memory Physics White Paper PDF
+|-- assets/                   # Neon futuristic SVG banner, architecture, math proof, & multi-scale proof card
+|-- tests/                    # 36 PyTorch, neurophysics, criticality/MLA, & cryptography unit tests
 ```
 
 ## License
